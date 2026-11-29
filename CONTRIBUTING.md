@@ -29,12 +29,12 @@ For the compiled server, run `npm run build:api` then `npm run start:api`. The b
 
 The public repository opens on `main`, but contributions start from `dev`. `main` only receives releases.
 
-1. Fork `Osiris-Balonga/242places` on GitHub, then clone your fork and register the original repository as `upstream`:
+1. Fork `242places/242places` on GitHub, then clone your fork and register the original repository as `upstream`:
 
    ```sh
    git clone https://github.com/<your-account>/242places.git
    cd 242places
-   git remote add upstream https://github.com/Osiris-Balonga/242places.git
+   git remote add upstream https://github.com/242places/242places.git
    ```
 
 2. Create a task branch from the original `dev`, not from your fork's `main`:
@@ -54,9 +54,9 @@ The public repository opens on `main`, but contributions start from `dev`. `main
    git push -u origin docs/import-guide
    ```
 
-5. Open the pull request against the original repository, with base `Osiris-Balonga/242places:dev` and head `<your-account>:docs/import-guide`. GitHub suggests `main` by default: change the base to `dev`. You can also open the comparison directly:
+5. Open the pull request against the original repository, with base `242places/242places:dev` and head `<your-account>:docs/import-guide`. GitHub suggests `main` by default: change the base to `dev`. You can also open the comparison directly:
 
-   `https://github.com/Osiris-Balonga/242places/compare/dev...<your-account>:242places:docs/import-guide`
+   `https://github.com/242places/242places/compare/dev...<your-account>:242places:docs/import-guide`
 
    Fill in the pull request template and link the issue (for example `Closes #46`). Reviews are requested on the pull request itself; mention the maintainer in a comment if no reviewer has been assigned.
 

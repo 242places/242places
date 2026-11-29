@@ -29,12 +29,12 @@ Pour le serveur compilé, lancez `npm run build:api`, puis `npm run start:api`. 
 
 Le dépôt public s'ouvre sur `main`, mais les contributions partent de `dev`. `main` ne reçoit que les livraisons.
 
-1. Forkez `Osiris-Balonga/242places` sur GitHub, clonez votre fork et enregistrez le dépôt original sous le nom `upstream` :
+1. Forkez `242places/242places` sur GitHub, clonez votre fork et enregistrez le dépôt original sous le nom `upstream` :
 
    ```sh
    git clone https://github.com/<votre-compte>/242places.git
    cd 242places
-   git remote add upstream https://github.com/Osiris-Balonga/242places.git
+   git remote add upstream https://github.com/242places/242places.git
    ```
 
 2. Créez une branche de tâche depuis le `dev` original, et non depuis le `main` de votre fork :
@@ -54,9 +54,9 @@ Le dépôt public s'ouvre sur `main`, mais les contributions partent de `dev`. `
    git push -u origin docs/import-guide
    ```
 
-5. Ouvrez la pull request vers le dépôt original, avec pour base `Osiris-Balonga/242places:dev` et pour tête `<votre-compte>:docs/import-guide`. GitHub propose `main` par défaut : remplacez la base par `dev`. Vous pouvez aussi ouvrir directement la comparaison :
+5. Ouvrez la pull request vers le dépôt original, avec pour base `242places/242places:dev` et pour tête `<votre-compte>:docs/import-guide`. GitHub propose `main` par défaut : remplacez la base par `dev`. Vous pouvez aussi ouvrir directement la comparaison :
 
-   `https://github.com/Osiris-Balonga/242places/compare/dev...<votre-compte>:242places:docs/import-guide`
+   `https://github.com/242places/242places/compare/dev...<votre-compte>:242places:docs/import-guide`
 
    Remplissez le modèle de pull request et liez l'issue (par exemple `Closes #46`). La revue se demande sur la pull request elle-même ; mentionnez le mainteneur dans un commentaire si aucun relecteur n'a été désigné.
 
