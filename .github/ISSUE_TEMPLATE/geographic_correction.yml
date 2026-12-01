@@ -1,6 +1,7 @@
 name: Geographic correction / Correction géographique
 description: Report a wrong name, parent or missing place / Signaler un nom, un rattachement ou un lieu manquant
 title: "[Correction] "
+labels: ["data"]
 body:
   - type: markdown
     attributes:

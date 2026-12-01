@@ -46,7 +46,7 @@ The public repository opens on `main`, but contributions start from `dev`. `main
 
    The branch name must start with a supported prefix: `feature/`, `feat/`, `fix/`, `chore/`, `docs/`, `refactor/`, `test/` or `ci/`. A pull request from any other branch name is rejected by the `Branch policy` check.
 
-3. Make your change, then run the applicable checks (see [Local setup](#local-setup)). `npm run check` is the minimum; add `npm run test:api` or `npm run test:acceptance` when your change touches the API or exports.
+3. Make your change, then run the applicable checks (see [Local setup](#local-setup)). `npm run check` is the minimum and already runs the API tests; add `npm run test:acceptance` when your change touches the API or exports. `npm run test:postgres` needs a local database (see [the database guide](docs/local-database.md)).
 
 4. Push the branch to your fork:
 
@@ -58,7 +58,7 @@ The public repository opens on `main`, but contributions start from `dev`. `main
 
    `https://github.com/242places/242places/compare/dev...<your-account>:242places:docs/import-guide`
 
-   Fill in the pull request template and link the issue (for example `Closes #46`). Reviews are requested on the pull request itself; mention the maintainer in a comment if no reviewer has been assigned.
+   Fill in the pull request template and link the issue (for example `Refs #46`). Closing keywords such as `Closes #46` only take effect when a pull request merges into `main`, so an issue fixed in `dev` is closed by hand after the merge. Request reviewers from the **Reviewers** box of the pull request; mention the maintainer in a comment if you cannot assign one. A pull request to `dev` needs two approvals before it can be merged.
 
 6. If `dev` moves before your pull request is merged, update your branch with a merge rather than a force push:
 
