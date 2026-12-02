@@ -20,10 +20,14 @@ export default async function RootLayout({
   children: React.ReactNode;
 }) {
   const h = await headers();
+  const nonce = h.get("x-242places-csp-nonce") ?? undefined;
   return (
     <html lang={h.get("x-242places-locale") ?? "en"} suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script
+          nonce={nonce}
+          dangerouslySetInnerHTML={{ __html: themeScript }}
+        />
       </head>
       <body>
         <Providers>{children}</Providers>
