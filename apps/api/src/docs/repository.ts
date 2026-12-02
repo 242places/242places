@@ -11,7 +11,7 @@ export function registerRepository(app: FastifyInstance, fetchRepository: Reposi
       expires = Date.now() + 300_000;
       cached = (async () => {
         try {
-          const response = await fetchRepository('https://api.github.com/repos/Osiris-Balonga/242places', {
+          const response = await fetchRepository('https://api.github.com/repos/242places/242places', {
             headers: { Accept: 'application/vnd.github+json', 'User-Agent': '242Places' },
             signal: AbortSignal.timeout(2000),
           });
