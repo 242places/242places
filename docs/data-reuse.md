@@ -19,21 +19,30 @@ The edition lists eight sources. A record can cite several sources; the counts b
 | `law-2003-03` — Law 2003-03 | Legal basis for administrative organisation | 0 | Same as above | Same as above |
 | `copyright-1982-24` — Law 24-82 on copyright | Legal basis for reusing official texts | 0 | Same as above | Same as above |
 | `cg-par-tsieme-2024-01` — Brazzaville stormwater drainage programme, resettlement action plan | Neighborhood names and parents observed by municipalities in January 2024 | 24 | `NOASSERTION`: only factual labels are reused; no text, table layout or graphics are reproduced | République du Congo — government project report, municipal data January 2024 |
-| `cg-administrative-cascade-2026-11-14` — Administrative cascade | Villages, rural and urban communities, neighborhoods, districts | 4,335 | `NOASSERTION`: received on 14 November 2026 from a public-administration contact; no written reuse terms are recorded | Public-administration contact, as confirmed by the maintainer |
+| `cg-administrative-cascade-2026-11-14` — Administrative cascade | Villages, rural and urban communities, neighborhoods, districts | 4,335 | `NOASSERTION`: supplied by the maintainer on 14 November 2026 from a public-administration contact; no written reuse terms are recorded | Public-administration contact, as confirmed by the maintainer |
 
 Every generated export lists these sources with their URL, terms, credit and revision in `README.txt`. The API returns the same fields from `GET /v1/dataset`. Keep that list, or a link to it, when you redistribute the data.
 
 ### Open questions
 
-- **Administrative cascade.** No written reuse terms are recorded. The cascade contains factual administrative records. If its originating administration publishes or confirms terms, record them in the source entry and in this guide.
+- **Administrative cascade.** No written reuse terms are recorded. The cascade contains factual administrative records. Its records are withheld from public outputs (see below). If its originating administration publishes or confirms terms, record them in the source entry and in this guide, then restore the records.
 - **Drainage programme report.** The report has no stated licence. Only factual names and parents are reused. Reproducing its text, tables or maps would need separate permission.
 - **Facts versus database.** Individual administrative facts are generally not protected as such. A substantial extraction of a compiled list can raise separate database questions in some jurisdictions. Reusers distributing the full dataset outside the Republic of the Congo should check the rules that apply to them.
 
 ## Distribution by layer
 
+The maintainer decided the distribution policy on #49 (30 November 2026). Public outputs contain only records backed by documented open terms. A record whose sources are all `NOASSERTION` is withheld from:
+
+- public API responses;
+- downloadable editions;
+- the data bundled with the CLI;
+- any output presented as open or reusable.
+
+Withheld records stay in the editorial and review history with their provenance and status. They return to public distribution only after documented reuse terms are confirmed. Public consumers receive an explicit open subset; they do not have to filter records themselves.
+
 This review classifies each layer of edition `cg-reference-2026-11-14.1` by the strongest source behind its records.
 
-| Layer | Records | Backed by an official text | Drainage report only | Cascade only |
+| Layer | Records | Public: official text | Withheld: drainage report only | Withheld: cascade only |
 |---|---|---|---|---|
 | Country | 1 | 1 | 0 | 0 |
 | Departments | 15 | 15 | 0 | 0 |
@@ -45,16 +54,16 @@ This review classifies each layer of edition `cg-reference-2026-11-14.1` by the 
 | Neighborhoods | 782 | 228 | 22 | 532 |
 | Villages | 3,285 | 0 | 0 | 3,285 |
 
-- **Official-text records (376):** eligible for open distribution with the credit above.
-- **Drainage report and cascade records (3,977):** distributed in the current edition with their credit and the `NOASSERTION` status. Reusers who need documented open terms for every record can filter on the evidence `sourceId` and keep only official-text records.
+- **Public (376 records):** every record backed by an official text, distributed with the credit above. These records form a closed hierarchy: the parent of each one is also public, so the subset has no orphans.
+- **Withheld (3,977 records):** every village, every rural community, 43 of the 47 urban communities and 554 of the 782 neighborhoods. The three districts known only from the cascade (Mouyondzi, Okoyo, Tchiamba-Nzassi) are withheld with their descendants.
 
-Each record's evidence lists its `sourceId`, so a reuser can apply the same classification to any export that includes evidence (`--audit`).
+Edition `cg-reference-2026-11-14.1` still ships all 4,353 records. The exclusion takes effect with the release that implements it in the API, the exports and the CLI.
 
 ## Contributions from residents
 
 Public proposals (corrections, new places, observations) are planned. These rules apply when they open.
 
-**What a contributor agrees to.** By submitting, a contributor confirms the proposal is their own observation or comes from a source they may share, and allows the project to publish the accepted facts under the dataset's terms. Coordinates must not be copied from a map or service whose terms forbid it, such as commercial map applications.
+**What a contributor agrees to.** By submitting, a contributor confirms the proposal is their own observation or comes from a source they may share. Accepted original facts, observations and coordinates are dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). This covers only what the contributor is entitled to submit. Third-party material (photographs, documents, maps, screenshots, imported datasets) keeps its own terms and is never placed under CC0 automatically. Coordinates must not be copied from a map or service whose terms forbid it, such as commercial map applications.
 
 **What can be published:**
 
@@ -78,7 +87,15 @@ This edition contains no OpenStreetMap data. Geometry from OpenStreetMap is plan
 The ODbL asks for two things:
 
 1. **Attribution.** Credit "© OpenStreetMap contributors" with a link to `https://www.openstreetmap.org/copyright`, and make clear that the data is available under the ODbL.
-2. **Share-alike for databases.** A database derived from OpenStreetMap that is distributed or used publicly must be offered under the ODbL. Keeping OpenStreetMap geometry in its own layer, separate from the administrative facts above, keeps each part under its own terms.
+2. **Share-alike for databases.** A database derived from OpenStreetMap that is distributed or used publicly must be offered under the ODbL.
+
+The OpenStreetMap Foundation's [Collective Database Guideline](https://osmfoundation.org/wiki/Licence/Community_Guidelines/Collective_Database_Guideline_Guideline) states when OpenStreetMap data and other data combined in one database stay independent, forming a collective database rather than a derivative one: "so long as the data used for a particular data type is either all OSM or all non-OSM within the same regional cut". The project follows that rule:
+
+- geometry for a given layer and area comes either entirely from OpenStreetMap or entirely from other sources;
+- names, parents and identifiers never come from OpenStreetMap;
+- an API response that returns both keeps each data type from a single side.
+
+Filling gaps in the project's names from OpenStreetMap, or merging and de-duplicating the two datasets, falls outside the guideline and could place the combined data under the ODbL. Such a change needs its own licensing review.
 
 How the project will meet these obligations:
 
