@@ -1,19 +1,22 @@
+/**
+ * Caches a catalog load. A rejected load is evicted so the next call can
+ * retry, while concurrent callers share the same in-flight promise.
+ */
 export function createCatalogCache<T>(load: () => Promise<T>): () => Promise<T> {
   let pending: Promise<T> | undefined;
-  return () => {
-    if (pending === undefined) {
-      const start = () => {
-        try {
-          return Promise.resolve(load());
-        } catch (error) {
-          return Promise.reject(error);
-        }
-      };
-      pending = start().catch((error: unknown) => {
-        pending = undefined;
-        throw error;
-      });
-    }
-    return pending;
+
+  const evict = () => {
+    pending = undefined;
   };
+
+  return () =>
+    (pending ??= startLoad(load).catch((error: unknown) => {
+      evict();
+      throw error;
+    }));
+}
+
+/** Normalizes a synchronous loader throw into a rejected promise. */
+async function startLoad<T>(load: () => Promise<T>): Promise<T> {
+  return load();
 }
