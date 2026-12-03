@@ -1,0 +1,49 @@
+{
+  "maxFunctionLines": 60,
+  "issueKeywords": ["Refs", "Closes", "Fixes"],
+  "exemptRelease": { "base": "main", "head": "dev" },
+  "requiredSections": [
+    {
+      "key": "behavior",
+      "label": "Behavior",
+      "headings": ["behavior", "behavior / comportement", "comportement"],
+      "placeholders": [
+        "Describe the problem and resulting behavior. / Décrire le problème et le comportement obtenu."
+      ]
+    },
+    {
+      "key": "validation",
+      "label": "Validation",
+      "headings": ["validation", "validation / vérification", "vérification"],
+      "placeholders": [
+        "List checks actually run and material limits. For behavior changes, include the red/green evidence. / Indiquer les vérifications exécutées et limites. Pour les comportements, préciser la preuve rouge/vert."
+      ]
+    },
+    {
+      "key": "compatibility",
+      "label": "Compatibility",
+      "headings": [
+        "compatibility",
+        "compatibility / compatibilité",
+        "compatibilité"
+      ],
+      "placeholders": [
+        "Note contract, format, source-license, and migration impact. Update the English and French guides together. / Signaler les impacts de contrat, format, licence source et migration. Actualiser les guides anglais et français ensemble."
+      ]
+    }
+  ],
+  "pairedDocs": {
+    "directories": ["docs/"],
+    "exactPairs": [
+      ["README.md", "README.fr.md"],
+      ["CONTRIBUTING.md", "CONTRIBUTING.fr.md"],
+      ["SECURITY.md", "SECURITY.fr.md"],
+      ["media/README.md", "media/README.fr.md"]
+    ],
+    "englishSuffix": ".md",
+    "frenchSuffix": ".fr.md"
+  },
+  "sourceExtensions": [".ts", ".tsx", ".mts", ".js", ".mjs", ".jsx"],
+  "sourcePatterns": ["^src/", "^apps/[^/]+/src/", "^\\.github/scripts/", "^scripts/"],
+  "testPatterns": ["^tests/", "^apps/[^/]+/tests/", "\\.test\\.[cm]?[jt]sx?$"]
+}
