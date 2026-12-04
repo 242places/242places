@@ -50,6 +50,38 @@ touch "$scratch/role-created"
 for query in 'SELECT * FROM editorial.probe' 'INSERT INTO published.probe VALUES (NULL)' 'INSERT INTO editorial.probe VALUES (2)'; do
   if PGUSER="$reader" sql -c "$query"; then echo "Unexpected reader privilege" >&2; exit 1; fi
 done
+# Staff access (migration 002): the ledger entry, constraints, least privilege and no public reader access.
+[[ "$(value "SELECT count(*) FROM migration.applied WHERE version='002'")" == 1 ]]
+sql <<'SQL'
+INSERT INTO editorial.staff_member (email, roles) VALUES ('reviewer@example.test', ARRAY['reviewer']);
+SET ROLE places_editor;
+UPDATE editorial.staff_member SET oidc_subject = 'synthetic-subject' WHERE email = 'reviewer@example.test';
+INSERT INTO editorial.staff_session (token_hash, staff_member_id, expires_at)
+    SELECT decode(repeat('ab', 32), 'hex'), id, now() + interval '1 hour' FROM editorial.staff_member;
+UPDATE editorial.staff_session SET revoked_at = now();
+INSERT INTO editorial.staff_login_attempt (state_hash, binding_hash, nonce, code_verifier, expires_at)
+    VALUES (decode(repeat('01', 32), 'hex'), decode(repeat('02', 32), 'hex'), 'synthetic-nonce', repeat('v', 43), now() + interval '10 minutes');
+DELETE FROM editorial.staff_login_attempt WHERE nonce = 'synthetic-nonce';
+SQL
+for statement in \
+    "INSERT INTO editorial.staff_member (email, roles) VALUES ('intruder@example.test', ARRAY['publisher'])" \
+    "UPDATE editorial.staff_member SET roles = ARRAY['publisher']" \
+    "UPDATE editorial.staff_member SET revoked_at = NULL" \
+    "DELETE FROM editorial.staff_member" \
+    "UPDATE editorial.staff_session SET expires_at = now() + interval '1 year'" \
+    "DELETE FROM editorial.staff_session" \
+    "UPDATE editorial.staff_login_attempt SET nonce = 'other'"; do
+  if sql -c "SET ROLE places_editor; $statement"; then echo "Unexpected editor privilege: $statement" >&2; exit 1; fi
+done
+for statement in \
+    "INSERT INTO editorial.staff_member (email, roles) VALUES ('Mixed@Example.test', ARRAY['reviewer'])" \
+    "INSERT INTO editorial.staff_member (email, roles) VALUES ('other@example.test', ARRAY['administrator'])" \
+    "INSERT INTO editorial.staff_member (email, roles) VALUES ('reviewer@example.test', ARRAY['publisher'])"; do
+  if sql -c "$statement"; then echo "Unexpected staff constraint violation accepted: $statement" >&2; exit 1; fi
+done
+for table in staff_member staff_session staff_login_attempt; do
+  if PGUSER="$reader" sql -c "SELECT count(*) FROM editorial.$table"; then echo "Unexpected reader access to $table" >&2; exit 1; fi
+done
 pg_dump -Fc -f "$archive" "$PGDATABASE"
 createdb --template=template0 "$restored"
 touch "$scratch/restore-created"
