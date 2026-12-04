@@ -61,6 +61,35 @@ test("production gateway serves the public site, native docs and actual Congo da
       const response = await fetch(origin + "/" + locale + path);
       assert.equal(response.status, 200, path);
       const html = await response.text();
+      const policy = response.headers.get("content-security-policy");
+      const scriptSrc = policy
+        ?.split("; ")
+        .find((directive) => directive.startsWith("script-src"));
+      assert.ok(scriptSrc?.includes("'nonce-"), "nonce script-src: " + path);
+      assert.ok(
+        !scriptSrc?.includes("'unsafe-inline'"),
+        "no inline scripts: " + path,
+      );
+      const nonce = policy?.match(/'nonce-([^']+)'/)?.[1];
+      const inlineScripts = [...html.matchAll(/<script\b[^>]*>/gi)]
+        .map(([tag]) => tag)
+        .filter((tag) => !/\bsrc\s*=/i.test(tag));
+      assert.ok(inlineScripts.length > 0, "inline scripts present: " + path);
+      for (const tag of inlineScripts)
+        assert.ok(
+          nonce && tag.includes('nonce="' + nonce + '"'),
+          "nonce on every inline script: " + path,
+        );
+      assert.equal(
+        response.headers.get("strict-transport-security"),
+        "max-age=300",
+        "HSTS: " + path,
+      );
+      assert.match(
+        response.headers.get("permissions-policy") ?? "",
+        /camera=\(\)/,
+        "Permissions-Policy: " + path,
+      );
       assert.match(html, new RegExp('<html[^>]+lang="' + locale + '"'));
       assert.match(html, /242Places/);
       assert.match(html, /skyline.webp/);
@@ -75,6 +104,12 @@ test("production gateway serves the public site, native docs and actual Congo da
       assert.match(html, /hrefLang="fr"|hreflang="fr"/);
       if (path.startsWith("/explore"))
         assert.match(html, /name="robots" content="noindex, follow"/);
+      if (path === "" || path.startsWith("/places"))
+        assert.match(
+          html,
+          /<script type="application\/ld\+json" nonce="[^"]+"/,
+          "nonce on structured data: " + path,
+        );
       if (path.startsWith("/places")) {
         assert.match(html, /Bacongo/);
         assert.match(
