@@ -14,7 +14,7 @@ import {
 } from "./ui/sheet";
 import { Button } from "./ui/button";
 import { text, type Locale } from "@/lib/i18n";
-const github = "https://github.com/Osiris-Balonga/242places";
+const github = "https://github.com/242places/242places";
 export function Header({ locale }: { locale: Locale }) {
   const path = usePathname();
   const links = [
