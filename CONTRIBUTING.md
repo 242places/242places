@@ -80,6 +80,19 @@ Releases are separate: the maintainer opens a pull request from the original rep
 
 Branch protection is enforced by repository settings; a workflow file alone is not protection. Availability and effective settings must be verified when configuring the repository.
 
+### Automated PR checks (`242[gate]`)
+
+Every pull request runs `.github/workflows/pr-gate.yml` (`242[gate]`), configured in `.github/scripts/pr-gate-config.json`. It posts or updates a single summary report on the pull request (or in the workflow job summary on read-only fork runs).
+
+- **Contract failures (check fails)**:
+  - **Linked issue**: pull requests to `dev` must reference an existing GitHub issue using `Refs #<number>`, `Closes #<number>`, or `Fixes #<number>` (referencing a pull request or a non-existent issue fails; `dev` -> `main` release pull requests are exempt).
+  - **Template sections**: the pull request body must include non-empty `Behavior`, `Validation`, and `Compatibility` sections with real content beyond the template placeholders.
+  - **Paired documentation**: modifying any file under `docs/` or paired root guides (`README`, `CONTRIBUTING`, `SECURITY`, `media/README`) requires updating both the English `.md` and French `.fr.md` files in the same pull request.
+- **Non-blocking warnings**:
+  - Modifying source files without adding or updating tests.
+  - Functions overlapping modified diff lines that exceed the configured `maxFunctionLines` threshold (`60`), reported with `path:line`.
+- **How to fix a failure**: edit the pull request description to add a valid issue reference (prefer `Refs #<number>` for `dev`) and fill all three template sections, or commit the missing EN/FR documentation counterpart and push to update the check.
+
 ## Tests before behavior changes
 
 Write a focused test from the expected behavior or reproduced bug, run it and observe a meaningful failure, then implement and refactor with tests green. For example, an import change should demonstrate the second run leaves unchanged records untouched, not merely check that a helper was called.
