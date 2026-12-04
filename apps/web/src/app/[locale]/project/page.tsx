@@ -277,7 +277,7 @@ export default async function Project({
         </div>
         <a
           className="docs-link"
-          href="https://github.com/Osiris-Balonga/242places"
+          href="https://github.com/242places/242places"
         >
           {text(locale, "Contribuer sur GitHub", "Contribute on GitHub")}
         </a>
