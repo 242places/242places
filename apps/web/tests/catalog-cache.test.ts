@@ -48,6 +48,24 @@ test("concurrent first calls share one load", async () => {
   assert.equal(calls, 1);
 });
 
+test("concurrent callers share one rejection and one retry", async () => {
+  let calls = 0;
+  const catalog = createCatalogCache(async () => {
+    calls += 1;
+    if (calls === 1) throw new Error("shared failure");
+    return { id: calls };
+  });
+
+  const first = catalog();
+  const second = catalog();
+  await assert.rejects(first, /shared failure/);
+  await assert.rejects(second, /shared failure/);
+  assert.equal(calls, 1);
+
+  assert.deepEqual(await catalog(), { id: 2 });
+  assert.equal(calls, 2);
+});
+
 test("a resolved load stays cached", async () => {
   let calls = 0;
   const catalog = createCatalogCache(async () => {
