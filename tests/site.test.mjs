@@ -71,10 +71,15 @@ test("production gateway serves the public site, native docs and actual Congo da
         "no inline scripts: " + path,
       );
       const nonce = policy?.match(/'nonce-([^']+)'/)?.[1];
-      assert.ok(
-        nonce && html.includes('nonce="' + nonce + '"'),
-        "nonce applied to inline scripts: " + path,
-      );
+      const inlineScripts = [...html.matchAll(/<script\b[^>]*>/gi)]
+        .map(([tag]) => tag)
+        .filter((tag) => !/\bsrc\s*=/i.test(tag));
+      assert.ok(inlineScripts.length > 0, "inline scripts present: " + path);
+      for (const tag of inlineScripts)
+        assert.ok(
+          nonce && tag.includes('nonce="' + nonce + '"'),
+          "nonce on every inline script: " + path,
+        );
       assert.equal(
         response.headers.get("strict-transport-security"),
         "max-age=300",
