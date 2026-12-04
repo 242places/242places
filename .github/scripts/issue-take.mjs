@@ -41,6 +41,13 @@ export function evaluateTake(issue, login) {
   return { eligible: true, reason: 'eligible' };
 }
 
+/** The assignee endpoint returns the updated issue. A 201 does not prove the user was assigned. */
+export function assignmentConfirmed(response, login) {
+  return assigneesOf(response ?? {}).some(
+    (assignee) => String(assignee).toLowerCase() === login.toLowerCase(),
+  );
+}
+
 /** Short human message, in French and English, tagging the commenter. */
 export function takeMessage(login, decision) {
   const who = `@${login}`;
@@ -55,6 +62,8 @@ export function takeMessage(login, decision) {
       return `${BOT} Merci ${who}. Cette issue est verrouillée, je ne peux pas l'assigner. / Thanks ${who}. This issue is locked, so I cannot assign it.`;
     case 'blocked':
       return `${BOT} Merci ${who}. Cette issue porte le label ${decision.label}, je ne peux pas l'assigner. / Thanks ${who}. This issue has the ${decision.label} label, so I cannot assign it.`;
+    case 'assignment_failed':
+      return `${BOT} Merci ${who}. GitHub n'a pas confirmé l'assignation, aucun changement n'a été appliqué. / Thanks ${who}. GitHub did not confirm the assignment, so no change was applied.`;
     default:
       return `${BOT} Cette demande ne peut pas être traitée. / This request cannot be processed.`;
   }
@@ -62,6 +71,25 @@ export function takeMessage(login, decision) {
 
 function api(args) {
   return execFileSync('gh', ['api', ...args], { encoding: 'utf8' });
+}
+
+const FIELDS =
+  '{state,locked,pull_request,assignees:[.assignees[].login],labels:[.labels[].name]}';
+
+function readIssue(path) {
+  return JSON.parse(api([path, '--jq', FIELDS]));
+}
+
+/** Assign the user, then trust only the issue returned by the API. */
+function assign(path, login) {
+  const response = JSON.parse(
+    api(['--method', 'POST', `${path}/assignees`, '-f', `assignees[]=${login}`]),
+  );
+  return assignmentConfirmed(response, login);
+}
+
+function comment(path, body) {
+  api(['--method', 'POST', `${path}/comments`, '-f', `body=${body}`]);
 }
 
 function run() {
@@ -76,13 +104,25 @@ function run() {
   if (!number) return;
 
   const path = `repos/${repository}/issues/${number}`;
-  const issue = JSON.parse(api([path, '--jq', '{state,locked,pull_request,assignees:[.assignees[].login],labels:[.labels[].name]}']));
-  const decision = evaluateTake(issue, login);
+  let decision = evaluateTake(readIssue(path), login);
+  let requestFailed = false;
   if (decision.eligible) {
-    api(['--method', 'POST', `${path}/assignees`, '-f', `assignees[]=${login}`]);
+    try {
+      if (!assign(path, login)) {
+        decision = { eligible: false, reason: 'assignment_failed' };
+      }
+    } catch (error) {
+      requestFailed = true;
+      decision = { eligible: false, reason: 'assignment_failed' };
+      console.error(
+        `${BOT} assignment request failed for ${repository}#${number}`,
+        error,
+      );
+    }
   }
-  api(['--method', 'POST', `${path}/comments`, '-f', `body=${takeMessage(login, decision)}`]);
+  comment(path, takeMessage(login, decision));
   console.log(`${BOT} ${decision.reason} for ${repository}#${number}`);
+  if (requestFailed) process.exitCode = 1;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

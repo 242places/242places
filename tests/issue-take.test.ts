@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   BOT,
+  assignmentConfirmed,
   evaluateTake,
   isTakeCommand,
   takeMessage,
@@ -65,6 +66,21 @@ test('blocking labels are case insensitive', () => {
   );
 });
 
+test('assignment is confirmed only when the response names the user', () => {
+  assert.equal(
+    assignmentConfirmed({ assignees: [{ login: 'alice' }] }, 'alice'),
+    true,
+  );
+  assert.equal(assignmentConfirmed({ assignees: ['Alice'] }, 'alice'), true);
+  assert.equal(
+    assignmentConfirmed({ assignees: [{ login: 'bob' }] }, 'alice'),
+    false,
+  );
+  assert.equal(assignmentConfirmed({ assignees: [] }, 'alice'), false);
+  assert.equal(assignmentConfirmed({}, 'alice'), false);
+  assert.equal(assignmentConfirmed(undefined, 'alice'), false);
+});
+
 test('messages are short, bilingual and tag the people concerned', () => {
   const success = takeMessage('alice', { eligible: true, reason: 'eligible' });
   assert.match(success, /^242\[take\]/);
@@ -78,5 +94,11 @@ test('messages are short, bilingual and tag the people concerned', () => {
   assert.match(assigned, /@alice/);
   assert.match(assigned, /@bob/);
   assert.doesNotMatch(assigned, /—|😀/);
+  const failed = takeMessage('alice', {
+    eligible: false,
+    reason: 'assignment_failed',
+  });
+  assert.match(failed, /@alice/);
+  assert.match(failed, /did not confirm/);
   assert.equal(BOT, '242[take]');
 });
