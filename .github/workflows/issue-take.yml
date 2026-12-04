@@ -8,6 +8,9 @@ permissions:
   contents: read
   issues: write
 
+# GitHub keeps one pending run per group. With three quick /take comments, the
+# middle pending run can be cancelled without a reply. The command is safe to
+# repeat once the remaining run has finished.
 concurrency:
   group: take-${{ github.event.issue.number }}
   cancel-in-progress: false
