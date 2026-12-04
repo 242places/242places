@@ -1,0 +1,6 @@
+# Sensitive automation, schema, and migration paths require a maintainer review.
+.github/workflows/ @Osiris-Balonga @JBixx @dzeko003 @Espoir-Loem @lafondcodeur
+.github/scripts/ @Osiris-Balonga @JBixx @dzeko003 @Espoir-Loem @lafondcodeur
+.github/CODEOWNERS @Osiris-Balonga @JBixx @dzeko003 @Espoir-Loem @lafondcodeur
+database/migrations/ @Osiris-Balonga @JBixx @dzeko003 @Espoir-Loem @lafondcodeur
+apps/api/src/schemas/ @Osiris-Balonga @JBixx @dzeko003 @Espoir-Loem @lafondcodeur
