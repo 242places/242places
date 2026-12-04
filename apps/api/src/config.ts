@@ -7,10 +7,12 @@ export interface ServerConfig {
   trustedProxies: false | string[];
 }
 
-function positiveInteger(value: string | undefined, fallback: number, name: string, max = Number.MAX_SAFE_INTEGER): number {
+export function positiveInteger(
+  value: string | undefined, fallback: number, name: string, max = Number.MAX_SAFE_INTEGER, min = 1,
+): number {
   if (value === undefined) return fallback;
-  if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) > max) {
-    throw new Error(`Invalid ${name}: expected an integer from 1 to ${max}`);
+  if (!/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) > max || Number(value) < min) {
+    throw new Error(`Invalid ${name}: expected an integer from ${min} to ${max}`);
   }
   return Number(value);
 }
