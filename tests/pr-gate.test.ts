@@ -239,3 +239,165 @@ test("fork PR dry run without write token skips commenting without failing", asy
   });
   assert.equal(forbiddenOutcome.action, "skipped");
 });
+
+test("comment lookup paginates past 100 comments before deciding to create or update", async () => {
+  const calls: Array<{ url: string; method: string }> = [];
+  const page1 = Array.from({ length: 100 }, (_, i) => ({
+    id: i + 1,
+    body: `Comment ${i + 1}`,
+  }));
+  const page2 = [{ id: 101, body: "<!-- 242-gate-report -->\nOld summary" }];
+  const fakeFetch = async (url: string, init: RequestInit = {}) => {
+    const method = init.method ?? "GET";
+    calls.push({ url, method });
+    if (method === "GET") {
+      if (url.includes("page=2")) return new Response(JSON.stringify(page2), { status: 200 });
+      return new Response(JSON.stringify(page1), { status: 200 });
+    }
+    return new Response(JSON.stringify({ id: 101 }), { status: 200 });
+  };
+
+  const outcome = await upsertPrComment({
+    fetchImpl: fakeFetch,
+    repo: "242places/242places",
+    prNumber: 99,
+    token: "ghs_test",
+    body: "<!-- 242-gate-report -->\nNew summary",
+  });
+
+  assert.equal(outcome.action, "updated");
+  assert.equal(calls.length, 3);
+  assert.equal(calls[2]?.method, "PATCH");
+  assert.match(calls[2]?.url ?? "", /\/issues\/comments\/101$/);
+});
+
+test("issue-link failure reports actual base branch instead of hardcoding dev", async () => {
+  const bodyWithoutIssue = validBody.replace("Refs #79\n\n", "");
+  const result = await evaluatePrGate({
+    eventName: "pull_request",
+    event: makePrEvent({ base: "main", head: "fix/hotfix", body: bodyWithoutIssue }),
+    changedFiles: ["tests/pr-gate.test.ts"],
+  });
+  assert.equal(result.ok, false);
+  const failure = result.failures.find((f) => f.rule === "issue-link");
+  assert.ok(failure);
+  assert.match(failure.message, /PR to main must reference an issue/);
+});
+
+test("API file fallback keeps removed files for EN/FR pairing and flags truncated lists", async () => {
+  const { resolveChangedFilesFromApi } = await import("../.github/scripts/pr-gate.mjs");
+  const warnings: string[] = [];
+  const fakeFetch = async (url: string) => {
+    if (url.includes("page=1")) {
+      return new Response(
+        JSON.stringify([
+          { filename: "docs/api.fr.md", status: "removed" },
+          ...Array.from({ length: 99 }, (_, i) => ({ filename: `src/f${i}.ts`, status: "modified" })),
+        ]),
+        { status: 200 },
+      );
+    }
+    return new Response(
+      JSON.stringify(Array.from({ length: 100 }, (_, i) => ({ filename: `src/g${i}.ts`, status: "modified" }))),
+      { status: 200 },
+    );
+  };
+  const files = await resolveChangedFilesFromApi({
+    fetchImpl: fakeFetch,
+    apiBase: "https://api.github.com",
+    repo: "242places/242places",
+    prNumber: 99,
+    token: "ghs_test",
+    maxPages: 2,
+    warn: (msg: string) => warnings.push(msg),
+  });
+  assert.ok(files.includes("docs/api.fr.md"));
+  assert.equal(files.length, 200);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0] ?? "", /truncated|200/i);
+});
+
+test("linked issue verification fails on missing issue or pull request, warns on API errors", async () => {
+  const missingResult = await evaluatePrGate({
+    eventName: "pull_request",
+    event: makePrEvent(),
+    changedFiles: ["tests/pr-gate.test.ts"],
+    fetchIssue: async () => ({ ok: false, status: 404, data: null }),
+  });
+  assert.equal(missingResult.ok, false);
+  assert.ok(
+    missingResult.failures.some(
+      (f) => f.rule === "issue-link" && /#79.*does not exist/i.test(f.message),
+    ),
+  );
+
+  const prInsteadResult = await evaluatePrGate({
+    eventName: "pull_request",
+    event: makePrEvent(),
+    changedFiles: ["tests/pr-gate.test.ts"],
+    fetchIssue: async () => ({
+      ok: true,
+      status: 200,
+      data: { number: 79, title: "Some PR", pull_request: { url: "..." } },
+    }),
+  });
+  assert.equal(prInsteadResult.ok, false);
+  assert.ok(
+    prInsteadResult.failures.some(
+      (f) => f.rule === "issue-link" && /#79.*pull request/i.test(f.message),
+    ),
+  );
+
+  const forbiddenResult = await evaluatePrGate({
+    eventName: "pull_request",
+    event: makePrEvent(),
+    changedFiles: ["tests/pr-gate.test.ts"],
+    fetchIssue: async () => ({ ok: false, status: 403, data: null }),
+  });
+  assert.equal(forbiddenResult.ok, true);
+  assert.ok(
+    forbiddenResult.warnings.some((w) => w.rule === "issue-verification"),
+  );
+});
+
+test("function length warnings are scoped to functions overlapping diff lines", async () => {
+  const { parseUnifiedDiffLines } = await import("../.github/scripts/pr-gate.mjs");
+  const untouchedLong = [
+    "export function untouchedLong() {",
+    ...Array.from({ length: 12 }, (_, i) => `  const a${i} = ${i};`),
+    "  return a0;",
+    "}",
+  ];
+  const editedLong = [
+    "export function editedLong() {",
+    ...Array.from({ length: 12 }, (_, i) => `  const b${i} = ${i};`),
+    "  return b0;",
+    "}",
+  ];
+  const sampleCode = [...untouchedLong, "", ...editedLong, ""].join("\n");
+  const diffOutput = [
+    "diff --git a/src/sample.ts b/src/sample.ts",
+    "--- a/src/sample.ts",
+    "+++ b/src/sample.ts",
+    "@@ -20,0 +20,1 @@",
+    "+  const touched = true;",
+  ].join("\n");
+
+  const changedLinesByFile = parseUnifiedDiffLines(diffOutput);
+  const result = await evaluatePrGate({
+    eventName: "pull_request",
+    event: makePrEvent(),
+    changedFiles: ["src/sample.ts", "tests/sample.test.ts"],
+    changedLinesByFile,
+    readFile: async (file) => (file === "src/sample.ts" ? sampleCode : ""),
+    configOverrides: { maxFunctionLines: 10 },
+  });
+
+  assert.equal(result.ok, true);
+  const lengthWarnings = result.warnings.filter((w) => w.rule === "function-length");
+  assert.equal(lengthWarnings.length, 1);
+  assert.match(lengthWarnings[0]?.message ?? "", /src\/sample\.ts:17/);
+  assert.match(lengthWarnings[0]?.message ?? "", /editedLong/);
+});
+
+

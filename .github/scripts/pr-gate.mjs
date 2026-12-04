@@ -167,7 +167,43 @@ function isInspectableFunction(node) {
   );
 }
 
-export function findLongFunctionsInSource(filePath, content, maxFunctionLines) {
+export function parsePatchHunkRanges(patch) {
+  const ranges = [];
+  for (const line of String(patch ?? "").split(/\r?\n/)) {
+    const match = line.match(/^@@\s+-\d+(?:,\d+)?\s+\+(\d+)(?:,(\d+))?\s+@@/);
+    if (!match) continue;
+    const start = Number(match[1]);
+    const count = match[2] === undefined ? 1 : Number(match[2]);
+    const end = count > 0 ? start + count - 1 : start;
+    ranges.push({ start, end });
+  }
+  return ranges;
+}
+
+export function parseUnifiedDiffLines(diffText) {
+  const byFile = new Map();
+  let currentFile = null;
+  for (const line of String(diffText ?? "").split(/\r?\n/)) {
+    if (line.startsWith("+++ ")) {
+      const target = line.slice(4).trim();
+      currentFile = target === "/dev/null" ? null : normalizePath(target.replace(/^b\//, ""));
+      if (currentFile && !byFile.has(currentFile)) byFile.set(currentFile, []);
+      continue;
+    }
+    if (currentFile && line.startsWith("@@ ")) {
+      byFile.get(currentFile).push(...parsePatchHunkRanges(line));
+    }
+  }
+  return byFile;
+}
+
+function overlapsDiff(start, end, changedRanges) {
+  if (!Array.isArray(changedRanges)) return true;
+  if (changedRanges.length === 0) return false;
+  return changedRanges.some((range) => range.end >= start && range.start <= end);
+}
+
+export function findLongFunctionsInSource(filePath, content, maxFunctionLines, changedRanges) {
   const scriptKind = filePath.endsWith(".tsx") || filePath.endsWith(".jsx")
     ? ts.ScriptKind.TSX
     : ts.ScriptKind.TS;
@@ -178,7 +214,7 @@ export function findLongFunctionsInSource(filePath, content, maxFunctionLines) {
       const start = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
       const end = sourceFile.getLineAndCharacterOfPosition(node.getEnd()).line + 1;
       const length = end - start + 1;
-      if (length > maxFunctionLines) {
+      if (length > maxFunctionLines && overlapsDiff(start, end, changedRanges)) {
         findings.push({
           rule: "function-length",
           path: filePath,
@@ -194,7 +230,7 @@ export function findLongFunctionsInSource(filePath, content, maxFunctionLines) {
   return findings;
 }
 
-async function collectLengthWarnings(changedFiles, readFileFn, config) {
+async function collectLengthWarnings(changedFiles, readFileFn, config, changedLinesByFile) {
   if (!readFileFn) return [];
   const warnings = [];
   const exts = new Set(config.sourceExtensions ?? []);
@@ -208,19 +244,20 @@ async function collectLengthWarnings(changedFiles, readFileFn, config) {
       content = null;
     }
     if (typeof content === "string") {
-      warnings.push(...findLongFunctionsInSource(file, content, config.maxFunctionLines));
+      const ranges = changedLinesByFile instanceof Map ? changedLinesByFile.get(file) : undefined;
+      warnings.push(...findLongFunctionsInSource(file, content, config.maxFunctionLines, ranges));
     }
   }
   return warnings;
 }
 
-function checkObjectiveContract({ isRelease, prBody, changedFiles, config }) {
+function checkObjectiveContract({ isRelease, baseRef, prBody, changedFiles, config }) {
   const failures = [];
   const linkedIssues = extractLinkedIssues(prBody, config.issueKeywords);
   if (!isRelease && linkedIssues.length === 0) {
     failures.push({
       rule: "issue-link",
-      message: `PR to ${config.exemptRelease?.head ?? "dev"} must reference an issue using ${config.issueKeywords.join(", ")} (e.g. Refs #79).`,
+      message: `PR to ${baseRef} must reference an issue using ${config.issueKeywords.join(", ")} (e.g. Refs #79).`,
     });
   }
   const sections = validatePrSections(prBody, config.requiredSections);
@@ -242,10 +279,38 @@ function checkObjectiveContract({ isRelease, prBody, changedFiles, config }) {
   return { failures, linkedIssues, sections };
 }
 
+async function verifyLinkedIssues(linkedIssues, fetchIssue, failures, warnings) {
+  if (!fetchIssue || linkedIssues.length === 0) return;
+  for (const issue of linkedIssues) {
+    let response;
+    try {
+      response = await fetchIssue(issue.number);
+    } catch {
+      warnings.push({ rule: "issue-verification", message: `Could not verify linked issue #${issue.number} via GitHub API.` });
+      continue;
+    }
+    const hasEnvelope = response && typeof response === "object" && "status" in response;
+    const status = hasEnvelope ? response.status : response ? 200 : 404;
+    const data = hasEnvelope ? response.data : response;
+    if (status === 404 || status === 410 || (status === 200 && !data)) {
+      failures.push({ rule: "issue-link", message: `Linked issue #${issue.number} does not exist.` });
+    } else if (status >= 200 && status < 300) {
+      if (data?.pull_request) {
+        failures.push({ rule: "issue-link", message: `Referenced #${issue.number} is a pull request, not an issue.` });
+      } else {
+        issue.details = data;
+      }
+    } else {
+      warnings.push({ rule: "issue-verification", message: `Could not verify linked issue #${issue.number} (HTTP ${status}).` });
+    }
+  }
+}
+
 export async function evaluatePrGate({
   eventName,
   event,
   changedFiles = [],
+  changedLinesByFile,
   readFile: readFileFn,
   fetchIssue,
   configOverrides = {},
@@ -255,17 +320,20 @@ export async function evaluatePrGate({
   }
   const config = loadGateConfig(configOverrides);
   const pr = event.pull_request;
-  const isRelease = pr.base?.ref === config.exemptRelease.base && pr.head?.ref === config.exemptRelease.head;
-  const { failures, linkedIssues, sections } = checkObjectiveContract({ isRelease, prBody: pr.body ?? "", changedFiles, config });
-  if (fetchIssue && linkedIssues.length > 0) {
-    for (const issue of linkedIssues) {
-      issue.details = await fetchIssue(issue.number).catch(() => null);
-    }
-  }
+  const baseRef = pr.base?.ref ?? config.exemptRelease.head;
+  const isRelease = baseRef === config.exemptRelease.base && pr.head?.ref === config.exemptRelease.head;
+  const { failures, linkedIssues, sections } = checkObjectiveContract({
+    isRelease,
+    baseRef,
+    prBody: pr.body ?? "",
+    changedFiles,
+    config,
+  });
   const warnings = [];
+  if (!isRelease) await verifyLinkedIssues(linkedIssues, fetchIssue, failures, warnings);
   const testWarning = checkSourceWithoutTests(changedFiles, config);
   if (testWarning) warnings.push(testWarning);
-  warnings.push(...(await collectLengthWarnings(changedFiles, readFileFn, config)));
+  warnings.push(...(await collectLengthWarnings(changedFiles, readFileFn, config, changedLinesByFile)));
   const failuresByRule = failures.reduce((acc, item) => ({ ...acc, [item.rule]: (acc[item.rule] ?? 0) + 1 }), {});
   return {
     skipped: false,
@@ -314,6 +382,22 @@ function githubHeaders(token) {
   return headers;
 }
 
+async function findReportComment({ fetchImpl, apiBase, repo, prNumber, headers }) {
+  for (let page = 1; ; page += 1) {
+    const url = `${apiBase}/repos/${repo}/issues/${prNumber}/comments?per_page=100&page=${page}`;
+    const listRes = await fetchImpl(url, { headers });
+    if (listRes.status === 401 || listRes.status === 403) {
+      return { skipped: true, reason: `http-${listRes.status}` };
+    }
+    if (!listRes.ok) throw new Error(`Failed to list PR comments: HTTP ${listRes.status}`);
+    const comments = await listRes.json();
+    if (!Array.isArray(comments) || comments.length === 0) return { skipped: false, comment: null };
+    const existing = comments.find((c) => typeof c.body === "string" && c.body.includes(REPORT_MARKER));
+    if (existing) return { skipped: false, comment: existing };
+    if (comments.length < 100) return { skipped: false, comment: null };
+  }
+}
+
 export async function upsertPrComment({
   fetchImpl = fetch,
   apiBase = "https://api.github.com",
@@ -324,11 +408,9 @@ export async function upsertPrComment({
 }) {
   if (!token || !repo || !prNumber) return { action: "skipped", reason: "missing-token-or-target" };
   const headers = githubHeaders(token);
-  const listRes = await fetchImpl(`${apiBase}/repos/${repo}/issues/${prNumber}/comments?per_page=100`, { headers });
-  if (listRes.status === 401 || listRes.status === 403) return { action: "skipped", reason: `http-${listRes.status}` };
-  if (!listRes.ok) throw new Error(`Failed to list PR comments: HTTP ${listRes.status}`);
-  const comments = await listRes.json();
-  const existing = Array.isArray(comments) ? comments.find((c) => typeof c.body === "string" && c.body.includes(REPORT_MARKER)) : null;
+  const lookup = await findReportComment({ fetchImpl, apiBase, repo, prNumber, headers });
+  if (lookup.skipped) return { action: "skipped", reason: lookup.reason };
+  const existing = lookup.comment;
   const targetUrl = existing
     ? `${apiBase}/repos/${repo}/issues/comments/${existing.id}`
     : `${apiBase}/repos/${repo}/issues/${prNumber}/comments`;
@@ -342,29 +424,57 @@ export async function upsertPrComment({
   return { action: existing ? "updated" : "created" };
 }
 
-async function resolveChangedFiles(event, { repo, prNumber, token, apiBase }) {
-  const baseSha = event.pull_request?.base?.sha;
-  const headSha = event.pull_request?.head?.sha;
-  if (baseSha && headSha) {
-    try {
-      const output = execFileSync("git", ["diff", "--name-only", `${baseSha}...${headSha}`], { encoding: "utf8" });
-      return output.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-    } catch {
-      // Fall back to GitHub REST API when git history is unavailable.
-    }
-  }
+export async function resolveChangedFilesFromApi({
+  fetchImpl = fetch,
+  apiBase = "https://api.github.com",
+  repo,
+  prNumber,
+  token,
+  maxPages = 10,
+  warn = console.warn,
+  changedLinesByFile,
+}) {
   const files = [];
-  for (let page = 1; page <= 3; page += 1) {
-    const res = await fetch(`${apiBase}/repos/${repo}/pulls/${prNumber}/files?per_page=100&page=${page}`, {
+  for (let page = 1; page <= maxPages; page += 1) {
+    const res = await fetchImpl(`${apiBase}/repos/${repo}/pulls/${prNumber}/files?per_page=100&page=${page}`, {
       headers: githubHeaders(token),
     });
     if (!res.ok) break;
     const batch = await res.json();
     if (!Array.isArray(batch) || batch.length === 0) break;
-    for (const item of batch) if (item.status !== "removed") files.push(item.filename);
-    if (batch.length < 100) break;
+    for (const item of batch) {
+      files.push(item.filename);
+      if (changedLinesByFile instanceof Map && item.patch) {
+        changedLinesByFile.set(normalizePath(item.filename), parsePatchHunkRanges(item.patch));
+      }
+    }
+    if (batch.length < 100) return files;
+    if (page === maxPages) {
+      warn(`242[gate] PR file list truncated at ${files.length} files (${maxPages} pages).`);
+    }
   }
   return files;
+}
+
+async function resolveChangedContext(event, { repo, prNumber, token, apiBase }) {
+  const baseSha = event.pull_request?.base?.sha;
+  const headSha = event.pull_request?.head?.sha;
+  if (baseSha && headSha) {
+    try {
+      const namesOutput = execFileSync("git", ["diff", "--name-only", `${baseSha}...${headSha}`], { encoding: "utf8" });
+      const changedFiles = namesOutput.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+      const diffOutput = execFileSync("git", ["diff", "-U0", `${baseSha}...${headSha}`], {
+        encoding: "utf8",
+        maxBuffer: 10 * 1024 * 1024,
+      });
+      return { changedFiles, changedLinesByFile: parseUnifiedDiffLines(diffOutput) };
+    } catch {
+      // Fall back to GitHub REST API when git history is unavailable.
+    }
+  }
+  const changedLinesByFile = new Map();
+  const changedFiles = await resolveChangedFilesFromApi({ apiBase, repo, prNumber, token, changedLinesByFile });
+  return { changedFiles, changedLinesByFile };
 }
 
 export async function runPrGateCli(env = process.env) {
@@ -378,17 +488,19 @@ export async function runPrGateCli(env = process.env) {
   const prNumber = event.pull_request?.number;
   const token = env.GITHUB_TOKEN ?? "";
   const apiBase = env.GITHUB_API_URL ?? "https://api.github.com";
-  const changedFiles = await resolveChangedFiles(event, { repo, prNumber, token, apiBase });
+  const { changedFiles, changedLinesByFile } = await resolveChangedContext(event, { repo, prNumber, token, apiBase });
   const fetchIssue = repo
     ? async (num) => {
         const res = await fetch(`${apiBase}/repos/${repo}/issues/${num}`, { headers: githubHeaders(token) });
-        return res.ok ? res.json() : null;
+        const data = res.ok ? await res.json() : null;
+        return { ok: res.ok, status: res.status, data };
       }
     : undefined;
   const result = await evaluatePrGate({
     eventName,
     event,
     changedFiles,
+    changedLinesByFile,
     readFile: (file) => readFile(file, "utf8"),
     fetchIssue,
   });
