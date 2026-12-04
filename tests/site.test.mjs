@@ -110,13 +110,14 @@ test("production gateway serves the public site, native docs and actual Congo da
           bacongoId,
           "neighborhoods",
         );
+        assert.ok(neighborhoods > 0, "Bacongo has neighborhoods");
         assert.match(
           html,
           locale === "fr"
             ? new RegExp(
-                "Le référentiel y recense " + neighborhoods + " quartiers",
+                "Le référentiel y recense " + neighborhoods + " quartiers?",
               )
-            : new RegExp(neighborhoods + " recorded neighborhoods"),
+            : new RegExp(neighborhoods + " recorded neighborhoods?"),
         );
       }
       if (path === "") {
