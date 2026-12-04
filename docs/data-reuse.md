@@ -25,24 +25,26 @@ Every generated export lists these sources with their URL, terms, credit and rev
 
 ### Open questions
 
-- **Administrative cascade.** No written reuse terms are recorded. The cascade contains factual administrative records. Its records are withheld from public outputs (see below). If its originating administration publishes or confirms terms, record them in the source entry and in this guide, then restore the records.
+- **Administrative cascade.** No written reuse terms are recorded. The cascade contains factual administrative records. Under the policy below, its records will be withheld from public outputs. If its originating administration publishes or confirms terms, record them in the source entry and in this guide, and keep or restore the records in public outputs.
 - **Drainage programme report.** The report has no stated licence. Only factual names and parents are reused. Reproducing its text, tables or maps would need separate permission.
 - **Facts versus database.** Individual administrative facts are generally not protected as such. A substantial extraction of a compiled list can raise separate database questions in some jurisdictions. Reusers distributing the full dataset outside the Republic of the Congo should check the rules that apply to them.
 
 ## Distribution by layer
 
-The maintainer decided the distribution policy on #49 (30 November 2026). Public outputs contain only records backed by documented open terms. A record whose sources are all `NOASSERTION` is withheld from:
+Edition `cg-reference-2026-11-14.1` still ships all 4,353 records, including those whose sources are all `NOASSERTION`. The policy below is not applied yet: it takes effect with the release that implements it in the API, the exports and the CLI.
+
+The maintainer decided this policy on #49 (30 November 2026). Starting with that release, public outputs will contain only records backed by documented open terms. A record whose sources are all `NOASSERTION` will be withheld from:
 
 - public API responses;
 - downloadable editions;
 - the data bundled with the CLI;
 - any output presented as open or reusable.
 
-Withheld records stay in the editorial and review history with their provenance and status. They return to public distribution only after documented reuse terms are confirmed. Public consumers receive an explicit open subset; they do not have to filter records themselves.
+Withheld records will stay in the editorial and review history with their provenance and status. They will return to public distribution only after documented reuse terms are confirmed. Public consumers will receive an explicit open subset; they will not have to filter records themselves.
 
-This review classifies each layer of edition `cg-reference-2026-11-14.1` by the strongest source behind its records.
+This review classifies each layer of edition `cg-reference-2026-11-14.1` by the strongest source behind its records, and shows what the policy will keep public or withhold.
 
-| Layer | Records | Public: official text | Withheld: drainage report only | Withheld: cascade only |
+| Layer | Records | To stay public: official text | To withhold: drainage report + cascade | To withhold: cascade only |
 |---|---|---|---|---|
 | Country | 1 | 1 | 0 | 0 |
 | Departments | 15 | 15 | 0 | 0 |
@@ -54,10 +56,8 @@ This review classifies each layer of edition `cg-reference-2026-11-14.1` by the 
 | Neighborhoods | 782 | 228 | 22 | 532 |
 | Villages | 3,285 | 0 | 0 | 3,285 |
 
-- **Public (376 records):** every record backed by an official text, distributed with the credit above. These records form a closed hierarchy: the parent of each one is also public, so the subset has no orphans.
-- **Withheld (3,977 records):** every village, every rural community, 43 of the 47 urban communities and 554 of the 782 neighborhoods. The three districts known only from the cascade (Mouyondzi, Okoyo, Tchiamba-Nzassi) are withheld with their descendants.
-
-Edition `cg-reference-2026-11-14.1` still ships all 4,353 records. The exclusion takes effect with the release that implements it in the API, the exports and the CLI.
+- **To stay public (376 records):** every record backed by an official text, distributed with the credit above. These records form a closed hierarchy: the parent of each one is also public, so the subset has no orphans.
+- **To withhold (3,977 records):** every village, every rural community, 43 of the 47 urban communities and 554 of the 782 neighborhoods. The 22 neighborhoods in the drainage report column also cite the cascade; no record rests on the drainage report alone. The three districts known only from the cascade (Mouyondzi, Okoyo, Tchiamba-Nzassi) will be withheld with their descendants.
 
 ## Contributions from residents
 

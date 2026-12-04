@@ -25,24 +25,26 @@ Chaque export généré liste ces sources avec leur URL, leurs conditions, leur 
 
 ### Questions ouvertes
 
-- **Cascade administrative.** Aucune condition écrite de réutilisation n'est enregistrée. La cascade contient des enregistrements administratifs factuels. Ses enregistrements sont retirés des sorties publiques (voir plus bas). Si l'administration d'origine publie ou confirme des conditions, inscrivez-les dans l'entrée de la source et dans ce guide, puis rétablissez les enregistrements.
+- **Cascade administrative.** Aucune condition écrite de réutilisation n'est enregistrée. La cascade contient des enregistrements administratifs factuels. Selon la politique décrite plus bas, ses enregistrements seront retirés des sorties publiques. Si l'administration d'origine publie ou confirme des conditions, inscrivez-les dans l'entrée de la source et dans ce guide, et gardez ou rétablissez les enregistrements dans les sorties publiques.
 - **Rapport du programme de drainage.** Le rapport n'indique aucune licence. Seuls les noms et rattachements factuels sont repris. Reproduire son texte, ses tableaux ou ses cartes demanderait une autorisation distincte.
 - **Faits et base de données.** Un fait administratif isolé n'est en général pas protégé en tant que tel. L'extraction substantielle d'une liste compilée peut poser des questions distinctes de droit des bases de données dans certains pays. Un réutilisateur qui distribue l'ensemble du jeu de données hors de la République du Congo doit vérifier les règles qui s'appliquent à lui.
 
 ## Distribution par couche
 
-Le mainteneur a fixé la politique de distribution dans #49 (30 novembre 2026). Les sorties publiques ne contiennent que des enregistrements appuyés par des conditions ouvertes documentées. Un enregistrement dont toutes les sources sont `NOASSERTION` est retiré :
+L'édition `cg-reference-2026-11-14.1` contient encore les 4 353 enregistrements, y compris ceux dont toutes les sources sont `NOASSERTION`. La politique ci-dessous n'est pas encore appliquée : elle prend effet avec la version qui l'applique dans l'API, les exports et la CLI.
+
+Le mainteneur a fixé cette politique dans #49 (30 novembre 2026). À partir de cette version, les sorties publiques ne contiendront que des enregistrements appuyés par des conditions ouvertes documentées. Un enregistrement dont toutes les sources sont `NOASSERTION` sera retiré :
 
 - des réponses publiques de l'API ;
 - des éditions téléchargeables ;
 - des données livrées avec la CLI ;
 - de toute sortie présentée comme ouverte ou réutilisable.
 
-Les enregistrements retirés restent dans l'historique éditorial et de relecture, avec leur provenance et leur statut. Ils ne reviennent dans la distribution publique qu'après confirmation de conditions de réutilisation documentées. Les utilisateurs reçoivent un sous-ensemble ouvert explicite ; ils n'ont pas à filtrer eux-mêmes les enregistrements.
+Les enregistrements retirés resteront dans l'historique éditorial et de relecture, avec leur provenance et leur statut. Ils ne reviendront dans la distribution publique qu'après confirmation de conditions de réutilisation documentées. Les utilisateurs recevront un sous-ensemble ouvert explicite ; ils n'auront pas à filtrer eux-mêmes les enregistrements.
 
-Cette revue classe chaque couche de l'édition `cg-reference-2026-11-14.1` selon la source la plus solide derrière ses enregistrements.
+Cette revue classe chaque couche de l'édition `cg-reference-2026-11-14.1` selon la source la plus solide derrière ses enregistrements, et montre ce que la politique gardera public ou retirera.
 
-| Couche | Enregistrements | Publics : texte officiel | Retirés : rapport de drainage seul | Retirés : cascade seule |
+| Couche | Enregistrements | Resteront publics : texte officiel | Seront retirés : rapport de drainage + cascade | Seront retirés : cascade seule |
 |---|---|---|---|---|
 | Pays | 1 | 1 | 0 | 0 |
 | Départements | 15 | 15 | 0 | 0 |
@@ -54,10 +56,8 @@ Cette revue classe chaque couche de l'édition `cg-reference-2026-11-14.1` selon
 | Quartiers | 782 | 228 | 22 | 532 |
 | Villages | 3 285 | 0 | 0 | 3 285 |
 
-- **Publics (376 enregistrements) :** tous les enregistrements appuyés par un texte officiel, distribués avec le crédit indiqué. Ils forment une arborescence fermée : le parent de chacun est aussi public, donc le sous-ensemble n'a pas d'orphelin.
-- **Retirés (3 977 enregistrements) :** tous les villages, toutes les communautés rurales, 43 des 47 communautés urbaines et 554 des 782 quartiers. Les trois districts connus seulement par la cascade (Mouyondzi, Okoyo, Tchiamba-Nzassi) sont retirés avec leurs descendants.
-
-L'édition `cg-reference-2026-11-14.1` contient encore les 4 353 enregistrements. L'exclusion prend effet avec la version qui l'applique dans l'API, les exports et la CLI.
+- **Resteront publics (376 enregistrements) :** tous les enregistrements appuyés par un texte officiel, distribués avec le crédit indiqué. Ils forment une arborescence fermée : le parent de chacun est aussi public, donc le sous-ensemble n'a pas d'orphelin.
+- **Seront retirés (3 977 enregistrements) :** tous les villages, toutes les communautés rurales, 43 des 47 communautés urbaines et 554 des 782 quartiers. Les 22 quartiers de la colonne du rapport de drainage citent aussi la cascade ; aucun enregistrement ne repose sur le rapport seul. Les trois districts connus seulement par la cascade (Mouyondzi, Okoyo, Tchiamba-Nzassi) seront retirés avec leurs descendants.
 
 ## Contributions des habitants
 
