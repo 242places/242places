@@ -188,8 +188,9 @@ test("summary comment is updated on later pushes rather than duplicated", async 
     if (method === "GET") {
       return new Response(
         JSON.stringify([
-          { id: 10, body: "Unrelated reviewer note" },
-          { id: 42, body: "<!-- 242-gate-report -->\nOld report" },
+          { id: 10, user: { login: "reviewer" }, body: "Unrelated reviewer note" },
+          { id: 11, user: { login: "babacleven" }, body: "Quoted `<!-- 242-gate-report -->` in reply" },
+          { id: 42, user: { login: "github-actions[bot]" }, body: "<!-- 242-gate-report -->\nOld report" },
         ]),
         { status: 200 },
       );
@@ -244,9 +245,10 @@ test("comment lookup paginates past 100 comments before deciding to create or up
   const calls: Array<{ url: string; method: string }> = [];
   const page1 = Array.from({ length: 100 }, (_, i) => ({
     id: i + 1,
+    user: { login: "contributor" },
     body: `Comment ${i + 1}`,
   }));
-  const page2 = [{ id: 101, body: "<!-- 242-gate-report -->\nOld summary" }];
+  const page2 = [{ id: 101, user: { login: "github-actions[bot]" }, body: "<!-- 242-gate-report -->\nOld summary" }];
   const fakeFetch = async (url: string, init: RequestInit = {}) => {
     const method = init.method ?? "GET";
     calls.push({ url, method });
@@ -400,4 +402,67 @@ test("function length warnings are scoped to functions overlapping diff lines", 
   assert.match(lengthWarnings[0]?.message ?? "", /editedLong/);
 });
 
+test("upsertPrComment ignores human comments quoting the report marker", async () => {
+  const calls: Array<{ url: string; method: string }> = [];
+  const fakeFetch = async (url: string, init: RequestInit = {}) => {
+    const method = init.method ?? "GET";
+    calls.push({ url, method });
+    if (method === "GET") {
+      return new Response(
+        JSON.stringify([
+          { id: 55, user: { login: "babacleven" }, body: "Fixed <!-- 242-gate-report --> handling." },
+        ]),
+        { status: 200 },
+      );
+    }
+    return new Response(JSON.stringify({ id: 56 }), { status: 201 });
+  };
 
+  const outcome = await upsertPrComment({
+    fetchImpl: fakeFetch,
+    repo: "242places/242places",
+    prNumber: 99,
+    token: "ghs_test",
+    body: "<!-- 242-gate-report -->\nReport",
+  });
+
+  assert.equal(outcome.action, "created");
+  assert.equal(calls[1]?.method, "POST");
+});
+
+test("cross-repository issue references are rejected while current-repo references pass", async () => {
+  const crossShorthand = await evaluatePrGate({
+    eventName: "pull_request",
+    event: makePrEvent({ body: validBody.replace("Refs #79", "Refs other-org/other-repo#47") }),
+    changedFiles: ["tests/pr-gate.test.ts"],
+  });
+  assert.equal(crossShorthand.ok, false);
+  assert.ok(
+    crossShorthand.failures.some(
+      (f) => f.rule === "issue-link" && /other-org\/other-repo/i.test(f.message),
+    ),
+  );
+
+  const crossUrl = await evaluatePrGate({
+    eventName: "pull_request",
+    event: makePrEvent({
+      body: validBody.replace("Refs #79", "Refs https://github.com/other-org/other-repo/issues/47"),
+    }),
+    changedFiles: ["tests/pr-gate.test.ts"],
+  });
+  assert.equal(crossUrl.ok, false);
+  assert.ok(
+    crossUrl.failures.some(
+      (f) => f.rule === "issue-link" && /other-org\/other-repo/i.test(f.message),
+    ),
+  );
+
+  const sameRepoUrl = await evaluatePrGate({
+    eventName: "pull_request",
+    event: makePrEvent({
+      body: validBody.replace("Refs #79", "Refs https://github.com/242places/242places/issues/79"),
+    }),
+    changedFiles: ["tests/pr-gate.test.ts"],
+  });
+  assert.equal(sameRepoUrl.ok, true);
+});

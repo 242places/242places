@@ -22,17 +22,19 @@ export function extractLinkedIssues(body, keywords = ["Refs", "Closes", "Fixes"]
   const text = String(body ?? "");
   const joined = keywords.join("|");
   const pattern = new RegExp(
-    `\\b(${joined})\\b\\s*:?\\s*(?:[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+)?#(\\d+)|\\b(${joined})\\b\\s*:?\\s*https:\\/\\/github\\.com\\/[^\\s/]+\\/[^\\s/]+\\/issues\\/(\\d+)`,
+    `\\b(${joined})\\b\\s*:?\\s*(?:([A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+))?#(\\d+)|\\b(${joined})\\b\\s*:?\\s*https:\\/\\/github\\.com\\/([^\\s/]+\\/[^\\s/]+)\\/issues\\/(\\d+)`,
     "gi",
   );
   const seen = new Set();
   const matches = [];
   for (const match of text.matchAll(pattern)) {
-    const keyword = match[1] ?? match[3];
-    const number = Number(match[2] ?? match[4]);
-    if (!Number.isInteger(number) || seen.has(number)) continue;
-    seen.add(number);
-    matches.push({ keyword, number, raw: match[0] });
+    const keyword = match[1] ?? match[4];
+    const repo = match[2] ?? match[5] ?? null;
+    const number = Number(match[3] ?? match[6]);
+    const key = `${(repo ?? "").toLowerCase()}#${number}`;
+    if (!Number.isInteger(number) || seen.has(key)) continue;
+    seen.add(key);
+    matches.push({ keyword, repo, number, raw: match[0] });
   }
   return matches;
 }
@@ -251,14 +253,26 @@ async function collectLengthWarnings(changedFiles, readFileFn, config, changedLi
   return warnings;
 }
 
-function checkObjectiveContract({ isRelease, baseRef, prBody, changedFiles, config }) {
+function checkObjectiveContract({ isRelease, baseRef, currentRepo, prBody, changedFiles, config }) {
   const failures = [];
-  const linkedIssues = extractLinkedIssues(prBody, config.issueKeywords);
-  if (!isRelease && linkedIssues.length === 0) {
-    failures.push({
-      rule: "issue-link",
-      message: `PR to ${baseRef} must reference an issue using ${config.issueKeywords.join(", ")} (e.g. Refs #79).`,
-    });
+  const allLinked = extractLinkedIssues(prBody, config.issueKeywords);
+  const isCrossRepo = (issue) =>
+    Boolean(issue.repo && currentRepo && issue.repo.toLowerCase() !== currentRepo.toLowerCase());
+  const crossRepoIssues = allLinked.filter(isCrossRepo);
+  const linkedIssues = allLinked.filter((issue) => !isCrossRepo(issue));
+  if (!isRelease) {
+    for (const issue of crossRepoIssues) {
+      failures.push({
+        rule: "issue-link",
+        message: `Issue reference ${issue.raw} points to ${issue.repo}; link an issue in ${currentRepo}.`,
+      });
+    }
+    if (linkedIssues.length === 0 && crossRepoIssues.length === 0) {
+      failures.push({
+        rule: "issue-link",
+        message: `PR to ${baseRef} must reference an issue using ${config.issueKeywords.join(", ")} (e.g. Refs #79).`,
+      });
+    }
   }
   const sections = validatePrSections(prBody, config.requiredSections);
   if (sections.missing.length > 0 || sections.empty.length > 0) {
@@ -321,10 +335,12 @@ export async function evaluatePrGate({
   const config = loadGateConfig(configOverrides);
   const pr = event.pull_request;
   const baseRef = pr.base?.ref ?? config.exemptRelease.head;
+  const currentRepo = event.repository?.full_name ?? "";
   const isRelease = baseRef === config.exemptRelease.base && pr.head?.ref === config.exemptRelease.head;
   const { failures, linkedIssues, sections } = checkObjectiveContract({
     isRelease,
     baseRef,
+    currentRepo,
     prBody: pr.body ?? "",
     changedFiles,
     config,
@@ -382,6 +398,8 @@ function githubHeaders(token) {
   return headers;
 }
 
+const BOT_LOGIN = "github-actions[bot]";
+
 async function findReportComment({ fetchImpl, apiBase, repo, prNumber, headers }) {
   for (let page = 1; ; page += 1) {
     const url = `${apiBase}/repos/${repo}/issues/${prNumber}/comments?per_page=100&page=${page}`;
@@ -392,7 +410,9 @@ async function findReportComment({ fetchImpl, apiBase, repo, prNumber, headers }
     if (!listRes.ok) throw new Error(`Failed to list PR comments: HTTP ${listRes.status}`);
     const comments = await listRes.json();
     if (!Array.isArray(comments) || comments.length === 0) return { skipped: false, comment: null };
-    const existing = comments.find((c) => typeof c.body === "string" && c.body.includes(REPORT_MARKER));
+    const existing = comments.find(
+      (c) => c.user?.login === BOT_LOGIN && typeof c.body === "string" && c.body.includes(REPORT_MARKER),
+    );
     if (existing) return { skipped: false, comment: existing };
     if (comments.length < 100) return { skipped: false, comment: null };
   }
@@ -456,14 +476,28 @@ export async function resolveChangedFilesFromApi({
   return files;
 }
 
+function isMergeCheckout() {
+  try {
+    execFileSync("git", ["rev-parse", "--verify", "HEAD^2"], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function resolveChangedContext(event, { repo, prNumber, token, apiBase }) {
   const baseSha = event.pull_request?.base?.sha;
   const headSha = event.pull_request?.head?.sha;
-  if (baseSha && headSha) {
+  const diffArgs = isMergeCheckout()
+    ? ["HEAD^1", "HEAD"]
+    : baseSha && headSha
+      ? [`${baseSha}...${headSha}`]
+      : null;
+  if (diffArgs) {
     try {
-      const namesOutput = execFileSync("git", ["diff", "--name-only", `${baseSha}...${headSha}`], { encoding: "utf8" });
+      const namesOutput = execFileSync("git", ["diff", "--name-only", ...diffArgs], { encoding: "utf8" });
       const changedFiles = namesOutput.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-      const diffOutput = execFileSync("git", ["diff", "-U0", `${baseSha}...${headSha}`], {
+      const diffOutput = execFileSync("git", ["diff", "-U0", ...diffArgs], {
         encoding: "utf8",
         maxBuffer: 10 * 1024 * 1024,
       });
