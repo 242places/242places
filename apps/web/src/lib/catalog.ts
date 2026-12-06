@@ -1,13 +1,13 @@
 import "server-only";
 import { createRequire } from "node:module";
 import { join } from "node:path";
+import { createCatalogCache } from "./catalog-cache";
 // Load the local Node SDK natively: its file-relative catalog paths must not be rewritten by the web bundler.
 const { loadCatalog, placeSummary, placeAncestors, discoverPlaces } =
   createRequire(join(process.cwd(), "package.json"))(
     "242places",
   ) as typeof import("242places");
-let pending: ReturnType<typeof loadCatalog> | undefined;
-export const catalog = () => (pending ??= loadCatalog());
+export const catalog = createCatalogCache(loadCatalog);
 export async function overview() {
   const c = await catalog();
   return {
