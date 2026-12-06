@@ -16,6 +16,11 @@ export function digest(token: string): Buffer {
   return createHash('sha256').update(token, 'utf8').digest();
 }
 
+/** The PKCE S256 challenge of a code verifier: base64url(SHA-256(verifier)), without padding. */
+export function challenge(verifier: string): string {
+  return createHash('sha256').update(verifier, 'ascii').digest('base64url');
+}
+
 /** The CSRF token of a session: a keyed digest of the cookie value, which script cannot read (HttpOnly). */
 export function csrfToken(sessionToken: string): string {
   return createHmac('sha256', sessionToken).update('242places staff csrf v1').digest('base64url');

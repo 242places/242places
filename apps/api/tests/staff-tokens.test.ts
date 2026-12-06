@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { csrfToken, digest, isToken, newToken, sameSecret } from '../src/staff/tokens.ts';
+import { challenge, csrfToken, digest, isToken, newToken, sameSecret } from '../src/staff/tokens.ts';
 
 test('tokens are 256-bit unpadded base64url values that never repeat', () => {
   const tokens = new Set(Array.from({ length: 200 }, () => newToken()));
@@ -22,6 +22,13 @@ test('the stored digest is a SHA-256 that differs from the token', () => {
   assert.deepEqual(digest(token), digest(token));
   assert.notDeepEqual(digest(token), digest(newToken()));
   assert.notEqual(digest(token).toString('base64url'), token);
+});
+
+test('the PKCE challenge is the unpadded base64url SHA-256 of the verifier', () => {
+  // RFC 7636, appendix B.
+  assert.equal(challenge('dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk'), 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM');
+  assert.match(challenge(newToken()), /^[A-Za-z0-9_-]{43}$/);
+  assert.notEqual(challenge(newToken()), challenge(newToken()));
 });
 
 test('the CSRF token is bound to its session and reveals neither the cookie value nor its digest', () => {
