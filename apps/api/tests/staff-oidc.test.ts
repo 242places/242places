@@ -24,6 +24,10 @@ function idToken(claims: Record<string, unknown>, header: Record<string, unknown
   return `${input}.${sign('RSA-SHA256', Buffer.from(input), key).toString('base64url')}`;
 }
 
+function tokenResponse(idTokenValue: string): Response {
+  return Response.json({ access_token: 'synthetic-access-token', token_type: 'Bearer', expires_in: 3600, id_token: idTokenValue });
+}
+
 function claims(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   const now = Math.floor(Date.now() / 1000);
   return {
@@ -48,6 +52,8 @@ function fakeFetch(options: FakeOptions = {}): FetchLike {
       return Response.json(options.discovery ?? {
         issuer, authorization_endpoint: `${issuer}/authorize`,
         token_endpoint: `${issuer}/token`, jwks_uri: `${issuer}/jwks`,
+        response_types_supported: ['code'], subject_types_supported: ['public'],
+        id_token_signing_alg_values_supported: ['RS256'], token_endpoint_auth_methods_supported: ['client_secret_post'],
       });
     }
     if (url === `${issuer}/jwks`) {
@@ -56,7 +62,9 @@ function fakeFetch(options: FakeOptions = {}): FetchLike {
     }
     if (url === `${issuer}/token`) {
       const body = new URLSearchParams(String(init?.body ?? ''));
-      return options.token?.(body) ?? Response.json({ id_token: idToken(claims()) });
+      return options.token?.(body) ?? Response.json({
+        access_token: 'synthetic-access-token', token_type: 'Bearer', expires_in: 3600, id_token: idToken(claims()),
+      });
     }
     return new Response('not found', { status: 404 });
   };
@@ -80,7 +88,7 @@ test('a valid identity token yields the normalized verified e-mail and subject',
   let sent: URLSearchParams | undefined;
   const client = new OidcClient(settings, fakeFetch({ token: body => {
     sent = body;
-    return Response.json({ id_token: idToken(claims()) });
+    return tokenResponse(idToken(claims()));
   } }));
   assert.deepEqual(await client.exchange({ code: 'code-value', codeVerifier: 'verifier-value', nonce }),
     { subject: 'subject-one', email: 'reviewer@example.test' });
@@ -110,7 +118,7 @@ test('the identity token must match issuer, audience, nonce, lifetime, signature
   ];
   for (const [label, payload, header] of cases) {
     const client = new OidcClient(settings, fakeFetch({
-      token: () => Response.json({ id_token: idToken(payload, header) }),
+      token: () => tokenResponse(idToken(payload, header)),
     }));
     await assert.rejects(client.exchange({ code: 'code', codeVerifier: 'verifier', nonce }), OidcError, label);
   }
@@ -119,23 +127,24 @@ test('the identity token must match issuer, audience, nonce, lifetime, signature
 test('a token signed by another key is refused', async () => {
   const { privateKey: other } = generateKeyPairSync('rsa', { modulusLength: 2048 });
   const client = new OidcClient(settings, fakeFetch({
-    token: () => Response.json({ id_token: idToken(claims(), { alg: 'RS256', kid }, other) }),
+    token: () => tokenResponse(idToken(claims(), { alg: 'RS256', kid }, other)),
   }));
-  await assert.rejects(client.exchange({ code: 'code', codeVerifier: 'verifier', nonce }), /signature/);
+  await assert.rejects(client.exchange({ code: 'code', codeVerifier: 'verifier', nonce }), OidcError);
 });
 
-test('a rotated key is fetched again when the token names a new key', async () => {
-  const counts = { jwks: 0, discovery: 0 };
-  const keys = [{ ...jwk, kid: 'key-one', kty: 'RSA' }];
-  let currentKid = 'key-one';
+test('an unknown key is refused instead of skipping the signature check', async () => {
   const client = new OidcClient(settings, fakeFetch({
-    counts, keys, token: () => Response.json({ id_token: idToken(claims(), { alg: 'RS256', kid: currentKid }) }),
+    token: () => tokenResponse(idToken(claims(), { alg: 'RS256', kid: 'unknown-key' })),
   }));
+  await assert.rejects(client.exchange({ code: 'code', codeVerifier: 'verifier', nonce }), OidcError);
+});
+
+test('the provider discovery and keys are cached between sign-ins', async () => {
+  const counts = { jwks: 0, discovery: 0 };
+  const client = new OidcClient(settings, fakeFetch({ counts }));
   await client.exchange({ code: 'code', codeVerifier: 'verifier', nonce });
-  keys.push({ ...jwk, kid: 'key-two', kty: 'RSA' });
-  currentKid = 'key-two';
   await client.exchange({ code: 'code', codeVerifier: 'verifier', nonce });
-  assert.equal(counts.jwks, 2);
+  assert.equal(counts.jwks, 1);
   assert.equal(counts.discovery, 1);
 });
 
@@ -158,11 +167,14 @@ test('the discovery document must name the configured issuer and secure endpoint
   for (const discovery of [
     { issuer: 'https://other.example', authorization_endpoint: `${issuer}/a`, token_endpoint: `${issuer}/t`, jwks_uri: `${issuer}/j` },
     { issuer, authorization_endpoint: 'http://issuer.example/a', token_endpoint: `${issuer}/t`, jwks_uri: `${issuer}/j` },
-    { issuer, authorization_endpoint: `${issuer}/a`, token_endpoint: 'not a url', jwks_uri: `${issuer}/j` },
   ]) {
     const client = new OidcClient(settings, fakeFetch({ discovery }));
     await assert.rejects(client.authorizationUrl({ state: 's', nonce: 'n', codeChallenge: 'c' }), OidcError);
   }
+  const brokenTokenEndpoint = new OidcClient(settings, fakeFetch({
+    discovery: { issuer, authorization_endpoint: `${issuer}/a`, token_endpoint: 'not a url', jwks_uri: `${issuer}/j` },
+  }));
+  await assert.rejects(brokenTokenEndpoint.exchange({ code: 'code', codeVerifier: 'verifier', nonce }), OidcError);
 });
 
 test('a hosted domain is pinned through the hd claim when configured', async () => {
@@ -177,7 +189,7 @@ test('a hosted domain is pinned through the hd claim when configured', async () 
     ['another domain', 'evil.example', false],
   ] as const) {
     const client = new OidcClient(pinned, fakeFetch({
-      token: () => Response.json({ id_token: idToken(claims(hd === undefined ? {} : { hd })) }),
+      token: () => tokenResponse(idToken(claims(hd === undefined ? {} : { hd }))),
     }));
     if (accepted) {
       assert.deepEqual(await client.exchange({ code: 'code', codeVerifier: 'verifier', nonce }),

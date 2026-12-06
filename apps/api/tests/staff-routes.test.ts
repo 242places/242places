@@ -42,10 +42,14 @@ const oidcFetch: FetchLike = async input => {
   const url = String(input);
   if (url.endsWith('/.well-known/openid-configuration')) {
     return Response.json({ issuer, authorization_endpoint: `${issuer}/authorize`,
-      token_endpoint: `${issuer}/token`, jwks_uri: `${issuer}/jwks` });
+      token_endpoint: `${issuer}/token`, jwks_uri: `${issuer}/jwks`,
+      response_types_supported: ['code'], subject_types_supported: ['public'],
+      id_token_signing_alg_values_supported: ['RS256'], token_endpoint_auth_methods_supported: ['client_secret_post'] });
   }
   if (url.endsWith('/jwks')) return Response.json({ keys: [{ ...jwk, kid, kty: 'RSA', use: 'sig' }] });
-  if (url.endsWith('/token')) return Response.json({ id_token: idToken() });
+  if (url.endsWith('/token')) {
+    return Response.json({ access_token: 'synthetic-access-token', token_type: 'Bearer', expires_in: 3600, id_token: idToken() });
+  }
   return new Response('not found', { status: 404 });
 };
 
