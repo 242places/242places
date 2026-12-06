@@ -18,3 +18,16 @@ export async function asRole<T>(db: PGlite, role: string, work: () => Promise<T>
   await db.exec(`SET ROLE ${role}`);
   try { return await work(); } finally { await db.exec('RESET ROLE'); }
 }
+
+/** Runs administrator work, such as adding a member or back-dating a session, then returns to the application role. */
+export async function asAdministrator<T>(db: PGlite, work: () => Promise<T>): Promise<T> {
+  await db.exec('RESET ROLE');
+  try { return await work(); } finally { await db.exec('SET ROLE places_editor'); }
+}
+
+/** A database where the store runs with the application login's privileges, as it does in production. */
+export async function createStoreDatabase(): Promise<PGlite> {
+  const db = await createEditorialDatabase();
+  await db.exec('SET ROLE places_editor');
+  return db;
+}
