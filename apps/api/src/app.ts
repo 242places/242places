@@ -10,6 +10,7 @@ import { registerHealthRoutes } from './routes/health.ts';
 import { registerPlacesRoutes } from './routes/places.ts';
 import { registerReferenceRoutes } from './routes/reference.ts';
 import { registerRepository, type RepositoryFetch } from './docs/repository.ts';
+import { registerStaffRoutes, type StaffRouteOptions } from './staff/routes.ts';
 
 export interface AppOptions {
   catalog?: GeographicCatalog;
@@ -17,6 +18,7 @@ export interface AppOptions {
   trustedProxies?: false | string[];
   rateLimitMax?: number;
   repositoryFetch?: RepositoryFetch;
+  staff?: StaffRouteOptions;
 }
 
 export async function buildApp(options: AppOptions = {}) {
@@ -43,5 +45,6 @@ export async function buildApp(options: AppOptions = {}) {
   registerReferenceRoutes(app, catalog);
   registerDiscoveryRoutes(app, catalog);
   registerRepository(app, options.repositoryFetch);
+  if (options.staff) registerStaffRoutes(app, catalog, options.staff);
   return app;
 }

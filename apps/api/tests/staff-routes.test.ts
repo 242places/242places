@@ -1,0 +1,293 @@
+import assert from 'node:assert/strict';
+import { generateKeyPairSync, sign } from 'node:crypto';
+import { test } from 'node:test';
+import type { PGlite } from '@electric-sql/pglite';
+import { loadCatalog } from '242places';
+import { buildApp } from '../src/app.ts';
+import { readStaffAccessConfig } from '../src/staff/config.ts';
+import { OidcClient, type FetchLike } from '../src/staff/oidc.ts';
+import { PgStaffStore } from '../src/staff/store.ts';
+import { digest, newToken } from '../src/staff/tokens.ts';
+import { asAdministrator, createStoreDatabase } from './support/database.ts';
+
+const issuer = 'https://issuer.example';
+const clientId = 'synthetic-client';
+const clientSecret = 'synthetic-secret-value';
+const kid = 'route-key';
+const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const jwk = publicKey.export({ format: 'jwk' }) as Record<string, unknown>;
+const catalog = await loadCatalog();
+const target = catalog.resources.communes[0]!;
+
+let currentNonce = '';
+let identity = { email: 'reviewer@example.test', subject: 'subject-one', verified: true };
+
+function encode(value: unknown): string {
+  return Buffer.from(JSON.stringify(value)).toString('base64url');
+}
+
+function idToken(): string {
+  const now = Math.floor(Date.now() / 1000);
+  const header = encode({ alg: 'RS256', kid, typ: 'JWT' });
+  const payload = encode({
+    iss: issuer, aud: clientId, sub: identity.subject, email: identity.email,
+    email_verified: identity.verified, nonce: currentNonce, iat: now, exp: now + 300,
+  });
+  return `${header}.${payload}.${sign('RSA-SHA256', Buffer.from(`${header}.${payload}`), privateKey).toString('base64url')}`;
+}
+
+const oidcFetch: FetchLike = async input => {
+  const url = String(input);
+  if (url.endsWith('/.well-known/openid-configuration')) {
+    return Response.json({ issuer, authorization_endpoint: `${issuer}/authorize`,
+      token_endpoint: `${issuer}/token`, jwks_uri: `${issuer}/jwks` });
+  }
+  if (url.endsWith('/jwks')) return Response.json({ keys: [{ ...jwk, kid, kty: 'RSA', use: 'sig' }] });
+  if (url.endsWith('/token')) return Response.json({ id_token: idToken() });
+  return new Response('not found', { status: 404 });
+};
+
+async function setup(t: { after(fn: () => unknown): void }) {
+  const db = await createStoreDatabase();
+  t.after(() => db.close());
+  const store = new PgStaffStore(db);
+  const config = readStaffAccessConfig({
+    STAFF_OIDC_CLIENT_ID: clientId,
+    STAFF_OIDC_CLIENT_SECRET: clientSecret,
+    STAFF_PUBLIC_ORIGIN: 'http://localhost:3000',
+    STAFF_OIDC_ISSUER: issuer,
+    EDITORIAL_DATABASE_URL: 'postgres://editor:synthetic-password@127.0.0.1:5432/places',
+  })!;
+  const app = await buildApp({ staff: { config, store, oidc: new OidcClient(config, oidcFetch) } });
+  t.after(() => app.close());
+  return { db, store, config, app };
+}
+
+async function addMember(db: PGlite, email: string, roles: string[]): Promise<string> {
+  return asAdministrator(db, async () => (await db.query<{ id: string }>(
+    'INSERT INTO editorial.staff_member (email, roles) VALUES ($1, $2::text[]) RETURNING id', [email, roles])).rows[0]!.id);
+}
+
+async function signIn(store: PgStaffStore, db: PGlite, email: string, roles: string[], ttl = 3600) {
+  const memberId = await addMember(db, email, roles);
+  const token = newToken();
+  await store.openSession(memberId, digest(token), ttl);
+  return { memberId, token, cookie: `242staff_session=${token}` };
+}
+
+function setCookies(headers: Record<string, unknown>): string[] {
+  const value = headers['set-cookie'];
+  return Array.isArray(value) ? value.map(String) : typeof value === 'string' ? [value] : [];
+}
+
+function cookie(headers: Record<string, unknown>, name: string): string | undefined {
+  for (const value of setCookies(headers)) {
+    const match = value.match(new RegExp(`^${name}=([^;]*)`));
+    if (match) return match[1];
+  }
+  return undefined;
+}
+
+async function csrf(app: Awaited<ReturnType<typeof buildApp>>, cookieHeader: string): Promise<string> {
+  const response = await app.inject({ url: '/staff/session', headers: { cookie: cookieHeader } });
+  assert.equal(response.statusCode, 200);
+  return response.json().csrfToken;
+}
+
+test('a sign-in attempt sets the binding cookie and redirects with PKCE, state and nonce', async t => {
+  const { app, db } = await setup(t);
+  const response = await app.inject('/staff/auth/start');
+  assert.equal(response.statusCode, 302);
+  assert.equal(response.headers['cache-control'], 'no-store');
+  const location = new URL(String(response.headers.location));
+  assert.equal(location.origin + location.pathname, `${issuer}/authorize`);
+  assert.equal(location.searchParams.get('client_id'), clientId);
+  assert.equal(location.searchParams.get('redirect_uri'), 'http://localhost:3000/staff/auth/callback');
+  assert.equal(location.searchParams.get('code_challenge_method'), 'S256');
+  assert.match(location.searchParams.get('code_challenge') ?? '', /^[A-Za-z0-9_-]{43}$/);
+  const binding = cookie(response.headers, '242staff_binding');
+  assert.ok(binding);
+  const header = setCookies(response.headers).find(value => value.startsWith('242staff_binding='));
+  assert.match(header ?? '', /Path=\/staff\/auth; Max-Age=600; HttpOnly; SameSite=Lax/);
+  const attempt = (await db.query<{ binding: string }>(
+    "SELECT encode(binding_hash, 'hex') AS binding FROM editorial.staff_login_attempt")).rows[0]!;
+  assert.equal(attempt.binding, digest(binding).toString('hex'));
+});
+
+async function prepareCallback(store: PgStaffStore) {
+  const state = newToken();
+  const binding = newToken();
+  const nonce = newToken();
+  await store.startSignIn({ stateHash: digest(state), bindingHash: digest(binding), nonce, codeVerifier: newToken() }, 600);
+  currentNonce = nonce;
+  return { state, binding };
+}
+
+test('a callback consumes its attempt once, pins the subject and opens a session', async t => {
+  const { app, db, store } = await setup(t);
+  await addMember(db, 'reviewer@example.test', ['reviewer']);
+  identity = { email: 'Reviewer@Example.test', subject: 'subject-one', verified: true };
+  const { state, binding } = await prepareCallback(store);
+  const response = await app.inject({ url: `/staff/auth/callback?code=code-value&state=${state}`,
+    headers: { cookie: `242staff_binding=${binding}` } });
+  assert.equal(response.statusCode, 303);
+  assert.equal(response.headers.location, 'http://localhost:3000/');
+  assert.equal(response.headers['cache-control'], 'no-store');
+  const token = cookie(response.headers, '242staff_session');
+  assert.ok(token);
+  const sessionHeader = setCookies(response.headers).find(value => value.startsWith('242staff_session='));
+  assert.match(sessionHeader ?? '', /Path=\/; Max-Age=28800; HttpOnly; SameSite=Lax/);
+  assert.equal(cookie(response.headers, '242staff_binding'), '');
+  const session = await store.findSession(digest(token));
+  assert.equal(session?.email, 'reviewer@example.test');
+  assert.equal((await store.findMemberByEmail('reviewer@example.test'))?.oidcSubject, 'subject-one');
+  const replay = await app.inject({ url: `/staff/auth/callback?code=code-value&state=${state}`,
+    headers: { cookie: `242staff_binding=${binding}` } });
+  assert.equal(replay.statusCode, 400);
+});
+
+test('a callback refuses a wrong binding, an unknown account, a foreign subject and a failed provider', async t => {
+  const { app, db, store } = await setup(t);
+  await addMember(db, 'reviewer@example.test', ['reviewer']);
+  identity = { email: 'reviewer@example.test', subject: 'subject-one', verified: true };
+
+  const first = await prepareCallback(store);
+  const wrongBinding = await app.inject({ url: `/staff/auth/callback?code=code&state=${first.state}`,
+    headers: { cookie: `242staff_binding=${newToken()}` } });
+  assert.equal(wrongBinding.statusCode, 400);
+
+  const unknown = await prepareCallback(store);
+  identity = { email: 'stranger@example.test', subject: 'subject-two', verified: true };
+  const forbidden = await app.inject({ url: `/staff/auth/callback?code=code&state=${unknown.state}`,
+    headers: { cookie: `242staff_binding=${unknown.binding}` } });
+  assert.equal(forbidden.statusCode, 403);
+
+  identity = { email: 'reviewer@example.test', subject: 'subject-two', verified: true };
+  await store.bindSubject((await store.findMemberByEmail('reviewer@example.test'))!.memberId, 'subject-one');
+  const foreign = await prepareCallback(store);
+  const mismatch = await app.inject({ url: `/staff/auth/callback?code=code&state=${foreign.state}`,
+    headers: { cookie: `242staff_binding=${foreign.binding}` } });
+  assert.equal(mismatch.statusCode, 403);
+
+  const unverified = await prepareCallback(store);
+  identity = { email: 'reviewer@example.test', subject: 'subject-one', verified: false };
+  const rejected = await app.inject({ url: `/staff/auth/callback?code=code&state=${unverified.state}`,
+    headers: { cookie: `242staff_binding=${unverified.binding}` } });
+  assert.equal(rejected.statusCode, 401);
+});
+
+test('the session route is private, uncached and returns the current roles and CSRF token', async t => {
+  const { app, db, store } = await setup(t);
+  const anonymous = await app.inject('/staff/session');
+  assert.equal(anonymous.statusCode, 401);
+  assert.equal(anonymous.headers['cache-control'], 'no-store');
+
+  const invalid = await app.inject({ url: '/staff/session', headers: { cookie: `242staff_session=${newToken()}` } });
+  assert.equal(invalid.statusCode, 401);
+  assert.equal(cookie(invalid.headers, '242staff_session'), '');
+
+  const { cookie: session, memberId } = await signIn(store, db, 'both@example.test', ['reviewer', 'publisher']);
+  const response = await app.inject({ url: '/staff/session', headers: { cookie: session } });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.headers['cache-control'], 'no-store');
+  const body = response.json();
+  assert.deepEqual(body.member, { id: memberId, email: 'both@example.test', roles: ['reviewer', 'publisher'] });
+  assert.match(body.csrfToken, /^[A-Za-z0-9_-]{43}$/);
+  assert.ok(Date.parse(body.expiresAt) > Date.now());
+
+  await asAdministrator(db, () => db.exec("UPDATE editorial.staff_member SET revoked_at = now() WHERE email = 'both@example.test'"));
+  const revoked = await app.inject({ url: '/staff/session', headers: { cookie: session } });
+  assert.equal(revoked.statusCode, 401);
+});
+
+test('an expired session is refused', async t => {
+  const { app, db, store } = await setup(t);
+  const { cookie: session } = await signIn(store, db, 'late@example.test', ['reviewer']);
+  await asAdministrator(db, () => db.exec(`UPDATE editorial.staff_session
+    SET created_at = now() - interval '2 hours', expires_at = now() - interval '1 second'`));
+  const response = await app.inject({ url: '/staff/session', headers: { cookie: session } });
+  assert.equal(response.statusCode, 401);
+});
+
+test('mutations require a session, the configured origin and the CSRF token', async t => {
+  const { app, db, store, config } = await setup(t);
+  const { cookie: session } = await signIn(store, db, 'reviewer@example.test', ['reviewer']);
+  const token = await csrf(app, session);
+  const url = `/staff/records/communes/${target.id}/review`;
+
+  const anonymous = await app.inject({ method: 'POST', url });
+  assert.equal(anonymous.statusCode, 401);
+
+  const noOrigin = await app.inject({ method: 'POST', url,
+    headers: { cookie: session, 'x-242places-csrf': token } });
+  assert.equal(noOrigin.statusCode, 403);
+
+  const wrongOrigin = await app.inject({ method: 'POST', url,
+    headers: { cookie: session, origin: 'https://evil.example', 'x-242places-csrf': token } });
+  assert.equal(wrongOrigin.statusCode, 403);
+
+  const noCsrf = await app.inject({ method: 'POST', url, headers: { cookie: session, origin: config.origin } });
+  assert.equal(noCsrf.statusCode, 403);
+
+  const wrongCsrf = await app.inject({ method: 'POST', url,
+    headers: { cookie: session, origin: config.origin, 'x-242places-csrf': newToken() } });
+  assert.equal(wrongCsrf.statusCode, 403);
+});
+
+test('a reviewer may review but never publish, and a publisher may do both', async t => {
+  const { app, db, store, config } = await setup(t);
+  const reviewer = await signIn(store, db, 'reviewer@example.test', ['reviewer']);
+  const reviewerCsrf = await csrf(app, reviewer.cookie);
+  const headers = { cookie: reviewer.cookie, origin: config.origin, 'x-242places-csrf': reviewerCsrf };
+  const review = await app.inject({ method: 'POST', url: `/staff/records/communes/${target.id}/review`, headers });
+  assert.equal(review.statusCode, 201);
+  assert.equal(review.headers['cache-control'], 'no-store');
+  assert.equal(review.json().action, 'review');
+  assert.equal(review.json().targetId, target.id);
+  const publish = await app.inject({ method: 'POST', url: `/staff/records/communes/${target.id}/publish`, headers });
+  assert.equal(publish.statusCode, 403);
+
+  const publisher = await signIn(store, db, 'publisher@example.test', ['publisher']);
+  const publisherCsrf = await csrf(app, publisher.cookie);
+  const publisherHeaders = { cookie: publisher.cookie, origin: config.origin, 'x-242places-csrf': publisherCsrf };
+  for (const action of ['review', 'publish']) {
+    const response = await app.inject({ method: 'POST', url: `/staff/records/communes/${target.id}/${action}`, headers: publisherHeaders });
+    assert.equal(response.statusCode, 201, action);
+  }
+  const rows = (await db.query<{ action: string }>('SELECT action FROM editorial.staff_action ORDER BY created_at')).rows;
+  assert.deepEqual(rows.map(row => row.action), ['review', 'review', 'publish']);
+});
+
+test('an action requires a known action, resource and target record', async t => {
+  const { app, db, store, config } = await setup(t);
+  const { cookie: session } = await signIn(store, db, 'publisher@example.test', ['publisher']);
+  const headers = { cookie: session, origin: config.origin, 'x-242places-csrf': await csrf(app, session) };
+  const cases = [
+    [`/staff/records/communes/${target.id}/approve`, 400],
+    [`/staff/records/unknown/${target.id}/review`, 404],
+    ['/staff/records/communes/not-a-uuid/review', 404],
+    ['/staff/records/communes/00000000-0000-4000-8000-000000000000/review', 404],
+  ] as const;
+  for (const [url, status] of cases) {
+    const response = await app.inject({ method: 'POST', url, headers });
+    assert.equal(response.statusCode, status, url);
+  }
+});
+
+test('signing out revokes the session and clears the cookie', async t => {
+  const { app, db, store, config } = await setup(t);
+  const { cookie: session } = await signIn(store, db, 'reviewer@example.test', ['reviewer']);
+  const response = await app.inject({ method: 'POST', url: '/staff/auth/sign-out',
+    headers: { cookie: session, origin: config.origin, 'x-242places-csrf': await csrf(app, session) } });
+  assert.equal(response.statusCode, 204);
+  assert.equal(cookie(response.headers, '242staff_session'), '');
+  const after = await app.inject({ url: '/staff/session', headers: { cookie: session } });
+  assert.equal(after.statusCode, 401);
+});
+
+test('staff routes stay out of the public OpenAPI document', async t => {
+  const { app } = await setup(t);
+  const response = await app.inject('/openapi.json');
+  assert.equal(response.statusCode, 200);
+  assert.doesNotMatch(response.body, /\/staff/);
+});
