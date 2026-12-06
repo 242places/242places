@@ -164,3 +164,32 @@ test('the discovery document must name the configured issuer and secure endpoint
     await assert.rejects(client.authorizationUrl({ state: 's', nonce: 'n', codeChallenge: 'c' }), OidcError);
   }
 });
+
+test('a hosted domain is pinned through the hd claim when configured', async () => {
+  const pinned = { ...settings, allowedDomain: 'example.com' };
+  const url = new URL(await new OidcClient(pinned, fakeFetch())
+    .authorizationUrl({ state: 's', nonce: 'n', codeChallenge: 'c' }));
+  assert.equal(url.searchParams.get('hd'), 'example.com');
+
+  for (const [label, hd, accepted] of [
+    ['matching domain', 'example.com', true],
+    ['absent hd, a consumer account', undefined, false],
+    ['another domain', 'evil.example', false],
+  ] as const) {
+    const client = new OidcClient(pinned, fakeFetch({
+      token: () => Response.json({ id_token: idToken(claims(hd === undefined ? {} : { hd })) }),
+    }));
+    if (accepted) {
+      assert.deepEqual(await client.exchange({ code: 'code', codeVerifier: 'verifier', nonce }),
+        { subject: 'subject-one', email: 'reviewer@example.test' }, label);
+    } else {
+      await assert.rejects(client.exchange({ code: 'code', codeVerifier: 'verifier', nonce }), OidcError, label);
+    }
+  }
+
+  const unpinned = new OidcClient(settings, fakeFetch());
+  const unpinnedUrl = new URL(await unpinned.authorizationUrl({ state: 's', nonce: 'n', codeChallenge: 'c' }));
+  assert.equal(unpinnedUrl.searchParams.get('hd'), null);
+  assert.deepEqual(await unpinned.exchange({ code: 'code', codeVerifier: 'verifier', nonce }),
+    { subject: 'subject-one', email: 'reviewer@example.test' });
+});

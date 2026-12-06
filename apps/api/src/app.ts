@@ -10,7 +10,7 @@ import { registerHealthRoutes } from './routes/health.ts';
 import { registerPlacesRoutes } from './routes/places.ts';
 import { registerReferenceRoutes } from './routes/reference.ts';
 import { registerRepository, type RepositoryFetch } from './docs/repository.ts';
-import { registerStaffRoutes, type StaffRouteOptions } from './staff/routes.ts';
+import { registerStaffRoutes, registerStaffUnavailable, type StaffRouteOptions } from './staff/routes.ts';
 
 export interface AppOptions {
   catalog?: GeographicCatalog;
@@ -19,6 +19,8 @@ export interface AppOptions {
   rateLimitMax?: number;
   repositoryFetch?: RepositoryFetch;
   staff?: StaffRouteOptions;
+  /** The staff configuration is present but invalid: staff paths answer 503 while the public API serves. */
+  staffUnavailable?: boolean;
 }
 
 export async function buildApp(options: AppOptions = {}) {
@@ -46,5 +48,6 @@ export async function buildApp(options: AppOptions = {}) {
   registerDiscoveryRoutes(app, catalog);
   registerRepository(app, options.repositoryFetch);
   if (options.staff) registerStaffRoutes(app, catalog, options.staff);
+  else if (options.staffUnavailable) registerStaffUnavailable(app);
   return app;
 }

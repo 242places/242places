@@ -14,8 +14,15 @@ Two roles exist. A **reviewer** may review catalog records; a **publisher** may 
 | `EDITORIAL_DATABASE_URL` | yes | PostgreSQL URL for the private editorial schema. |
 | `STAFF_OIDC_ISSUER` | no | Provider issuer. Defaults to `https://accounts.google.com`. A loopback `http://` issuer is accepted for local testing. |
 | `STAFF_SESSION_TTL_SECONDS` | no | Session lifetime, from 5 minutes to 1 day. Defaults to 8 hours. |
+| `STAFF_OIDC_ALLOWED_DOMAIN` | no | Google Workspace domain pinned through the identity token `hd` claim, for example `example.com`. Set it only when the staff accounts belong to that Workspace domain. |
 
-A partial configuration fails at startup instead of silently leaving staff access off. Invalid values are rejected without echoing the secret or the database URL.
+A partial or invalid configuration never takes the public API down: the server logs the variable to fix (never its value) and `/staff` answers `503` with `Cache-Control: no-store`, while `/v1` keeps serving. With no staff variable at all, no staff route exists (`404`). Invalid values are rejected without echoing the secret or the database URL.
+
+The web app forwards `/staff/*` to the API only when `STAFF_GATEWAY=1` is set for the Next.js process (`API_INTERNAL_ORIGIN` targets the API); by default the path is not part of the public gateway. The check runs per request in the proxy, so no rebuild is needed to toggle it.
+
+## Google account type and `hd`
+
+The e-mail allowlist is the primary control. The `hd` claim is an extra pin: Google only sets it for Google Workspace or Cloud organization accounts, and the domain of the `email` claim cannot be trusted for that ([Google OIDC claims](https://developers.google.com/identity/openid-connect/openid-connect)). If the staff accounts belong to a Workspace domain, set `STAFF_OIDC_ALLOWED_DOMAIN`: the authorization request then hints `hd`, and the callback refuses a token whose `hd` is missing or different. If they are consumer Gmail accounts, leave it unset, since a consumer account has no `hd` claim.
 
 ## Database
 
@@ -39,7 +46,7 @@ The application login (`places_editor`) can read members, pin a subject, record 
 
 ## Private actions
 
-`POST /staff/records/:resource/:id/:action` records a `review` or `publish` decision on a catalog record. The server checks the action, the resource and record identifier against the catalog, and the current role: a reviewer cannot publish. Every mutation also requires:
+`POST /staff/records/:resource/:id/:action` records a `review` or `publish` decision on a catalog record. The server checks the action, the resource and record identifier against the reference, and the current role: a reviewer cannot publish. The reference is the editorial edition when the deployment provides it, so a record withheld from public outputs can still be reviewed; otherwise it is the public catalog. Every mutation also requires:
 
 - an `Origin` header equal to `STAFF_PUBLIC_ORIGIN`;
 - the `X-242Places-CSRF` header equal to the CSRF token from `GET /staff/session`;
@@ -65,6 +72,12 @@ export STAFF_OIDC_CLIENT_ID='your-test-client-id'
 export STAFF_OIDC_CLIENT_SECRET='your-test-client-secret'
 export STAFF_PUBLIC_ORIGIN='http://localhost:3000'
 npm run dev:api
+```
+
+Set `STAFF_GATEWAY=1` when running the web app if you want the browser to reach `/staff/*` through the site proxy:
+
+```bash
+STAFF_GATEWAY=1 npm run dev:web
 ```
 
 Add a member with the migration role, for example:

@@ -72,3 +72,11 @@ test('the session lifetime is bounded between five minutes and one day', () => {
     assert.throws(() => readStaffAccessConfig({ ...complete, STAFF_SESSION_TTL_SECONDS: value }), /Invalid STAFF_SESSION_TTL_SECONDS/, value);
   }
 });
+
+test('an optional Workspace domain is normalized and validated', () => {
+  assert.equal(readStaffAccessConfig(complete)!.allowedDomain, undefined);
+  assert.equal(readStaffAccessConfig({ ...complete, STAFF_OIDC_ALLOWED_DOMAIN: ' Example.COM ' })!.allowedDomain, 'example.com');
+  for (const value of ['example', 'https://example.com', 'a b.com', '-bad.example', 'example..com', 'example.com/path']) {
+    assert.throws(() => readStaffAccessConfig({ ...complete, STAFF_OIDC_ALLOWED_DOMAIN: value }), /Invalid STAFF_OIDC_ALLOWED_DOMAIN/, value);
+  }
+});

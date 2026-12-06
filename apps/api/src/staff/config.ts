@@ -13,10 +13,12 @@ export interface StaffAccessConfig {
   databaseUrl: string;
   sessionTtlSeconds: number;
   secureCookies: boolean;
+  /** The Google Workspace domain pinned through the `hd` claim, when the staff accounts belong to one. */
+  allowedDomain?: string;
 }
 
 const REQUIRED = ['STAFF_OIDC_CLIENT_ID', 'STAFF_OIDC_CLIENT_SECRET', 'STAFF_PUBLIC_ORIGIN', 'EDITORIAL_DATABASE_URL'] as const;
-const OPTIONAL = ['STAFF_OIDC_ISSUER', 'STAFF_SESSION_TTL_SECONDS'] as const;
+const OPTIONAL = ['STAFF_OIDC_ISSUER', 'STAFF_SESSION_TTL_SECONDS', 'STAFF_OIDC_ALLOWED_DOMAIN'] as const;
 const GOOGLE_ISSUER = 'https://accounts.google.com';
 const DEFAULT_SESSION_SECONDS = 8 * 60 * 60;
 const CALLBACK_PATH = '/staff/auth/callback';
@@ -57,6 +59,16 @@ function databaseUrl(value: string): string {
   return value;
 }
 
+const DOMAIN = /^(?!-)[a-z0-9-]{1,63}(?<!-)(?:\.(?!-)[a-z0-9-]{1,63}(?<!-))+$/;
+
+/** A Google Workspace domain, compared by the `hd` claim: lower case, no scheme, path or spaces. */
+function hostedDomain(value: string | undefined): string | undefined {
+  if (value === undefined) return undefined;
+  const domain = value.trim().toLowerCase();
+  if (!DOMAIN.test(domain)) throw new Error('Invalid STAFF_OIDC_ALLOWED_DOMAIN: expected a domain such as example.com');
+  return domain;
+}
+
 /**
  * Reads the staff sign-in settings. Returns `undefined` when no staff variable is set, which keeps the public
  * API exactly as it is. A partial configuration is a deployment mistake, so it throws instead of silently
@@ -70,6 +82,7 @@ export function readStaffAccessConfig(env: NodeJS.ProcessEnv): StaffAccessConfig
 
   const origin = publicOrigin(present(env, 'STAFF_PUBLIC_ORIGIN')!);
   const issuer = transportUrl(present(env, 'STAFF_OIDC_ISSUER') ?? GOOGLE_ISSUER, 'STAFF_OIDC_ISSUER');
+  const allowedDomain = hostedDomain(present(env, 'STAFF_OIDC_ALLOWED_DOMAIN'));
   return {
     issuer,
     allowInsecureIssuer: issuer.protocol === 'http:',
@@ -81,5 +94,6 @@ export function readStaffAccessConfig(env: NodeJS.ProcessEnv): StaffAccessConfig
     sessionTtlSeconds: positiveInteger(present(env, 'STAFF_SESSION_TTL_SECONDS'), DEFAULT_SESSION_SECONDS,
       'STAFF_SESSION_TTL_SECONDS', 24 * 60 * 60, 5 * 60),
     secureCookies: origin.protocol === 'https:',
+    ...(allowedDomain === undefined ? {} : { allowedDomain }),
   };
 }

@@ -6,6 +6,8 @@ export interface OidcSettings {
   clientId: string;
   clientSecret: string;
   redirectUri: string;
+  /** When set, the identity token must carry this Google Workspace `hd` claim. */
+  allowedDomain?: string;
 }
 
 /** The verified identity of an allowlisted staff member. */
@@ -84,6 +86,8 @@ export class OidcClient {
     url.searchParams.set('nonce', input.nonce);
     url.searchParams.set('code_challenge', input.codeChallenge);
     url.searchParams.set('code_challenge_method', 'S256');
+    // Only optimizes the account chooser; the `hd` claim is what is checked after the exchange.
+    if (this.#settings.allowedDomain) url.searchParams.set('hd', this.#settings.allowedDomain);
     return url.toString();
   }
 
@@ -197,6 +201,9 @@ export class OidcClient {
       throw new OidcError('The identity token is not valid yet.');
     }
     if (payload.nonce !== nonce) throw new OidcError('The identity token nonce is invalid.');
+    if (this.#settings.allowedDomain !== undefined && payload.hd !== this.#settings.allowedDomain) {
+      throw new OidcError('The identity token hosted domain is not allowed.');
+    }
     if (typeof payload.sub !== 'string' || payload.sub.length === 0) {
       throw new OidcError('The identity token subject is missing.');
     }

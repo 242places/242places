@@ -3,9 +3,11 @@ import { generateKeyPairSync, sign } from 'node:crypto';
 import { test } from 'node:test';
 import type { PGlite } from '@electric-sql/pglite';
 import { loadCatalog } from '242places';
+import type { GeographicCatalog } from '242places';
 import { buildApp } from '../src/app.ts';
 import { readStaffAccessConfig } from '../src/staff/config.ts';
 import { OidcClient, type FetchLike } from '../src/staff/oidc.ts';
+import type { StaffRouteOptions } from '../src/staff/routes.ts';
 import { PgStaffStore } from '../src/staff/store.ts';
 import { digest, newToken } from '../src/staff/tokens.ts';
 import { asAdministrator, createStoreDatabase } from './support/database.ts';
@@ -47,7 +49,11 @@ const oidcFetch: FetchLike = async input => {
   return new Response('not found', { status: 404 });
 };
 
-async function setup(t: { after(fn: () => unknown): void }, origin = 'http://localhost:3000') {
+async function setup(
+  t: { after(fn: () => unknown): void },
+  origin = 'http://localhost:3000',
+  extras: Partial<StaffRouteOptions> = {},
+) {
   const db = await createStoreDatabase();
   t.after(() => db.close());
   const store = new PgStaffStore(db);
@@ -58,7 +64,7 @@ async function setup(t: { after(fn: () => unknown): void }, origin = 'http://loc
     STAFF_OIDC_ISSUER: issuer,
     EDITORIAL_DATABASE_URL: 'postgres://editor:synthetic-password@127.0.0.1:5432/places',
   })!;
-  const app = await buildApp({ staff: { config, store, oidc: new OidcClient(config, oidcFetch) } });
+  const app = await buildApp({ staff: { config, store, oidc: new OidcClient(config, oidcFetch), ...extras } });
   t.after(() => app.close());
   return { db, store, config, app };
 }
@@ -308,4 +314,36 @@ test('staff routes stay out of the public OpenAPI document', async t => {
   const response = await app.inject('/openapi.json');
   assert.equal(response.statusCode, 200);
   assert.doesNotMatch(response.body, /\/staff/);
+});
+
+test('an invalid staff configuration answers 503 without taking the public API down', async t => {
+  const app = await buildApp({ staffUnavailable: true });
+  t.after(() => app.close());
+  for (const url of ['/staff', '/staff/session', '/staff/auth/callback?code=x&state=y',
+    `/staff/records/communes/${target.id}/review`]) {
+    const response = await app.inject(url === '/staff' ? url : { method: url.includes('/records/') ? 'POST' : 'GET', url });
+    assert.equal(response.statusCode, 503, url);
+    assert.equal(response.headers['cache-control'], 'no-store', url);
+    assert.equal(response.json().error.code, 'STAFF_UNAVAILABLE', url);
+    assert.doesNotMatch(response.body, /STAFF_OIDC|postgres|secret/i, url);
+  }
+  const publicResponse = await app.inject('/v1/communes');
+  assert.equal(publicResponse.statusCode, 200);
+});
+
+test('staff actions check the editorial reference when it is injected', async t => {
+  const editorialOnlyId = '00000000-0000-4000-8000-0000000000aa';
+  const records = {
+    find: (resource: string, id: string) =>
+      resource === 'communes' && id === editorialOnlyId ? { id, name: 'Withheld from public outputs' } : undefined,
+  } as unknown as GeographicCatalog;
+  const { app, db, store, config } = await setup(t, 'http://localhost:3000', { records });
+  const { cookie: session } = await signIn(store, db, 'reviewer@example.test', ['reviewer']);
+  const headers = { cookie: session, origin: config.origin, 'x-242places-csrf': await csrf(app, session) };
+  const review = await app.inject({ method: 'POST', url: `/staff/records/communes/${editorialOnlyId}/review`, headers });
+  assert.equal(review.statusCode, 201, 'a record absent from the public catalog is reviewable');
+  const unknown = await app.inject({
+    method: 'POST', url: '/staff/records/communes/00000000-0000-4000-8000-0000000000bb/review', headers,
+  });
+  assert.equal(unknown.statusCode, 404);
 });

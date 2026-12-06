@@ -28,6 +28,12 @@ export interface StaffRouteOptions {
   config: StaffAccessConfig;
   store: StaffStore;
   oidc: OidcClient;
+  /**
+   * The reference staff actions are checked against. Defaults to the public catalog of this
+   * server; the editorial edition can be injected so a record withheld from public outputs
+   * (#49) is still reviewable.
+   */
+  records?: GeographicCatalog;
 }
 
 interface StaffContext {
@@ -68,6 +74,7 @@ function allowed(action: StaffAction, roles: readonly string[]): boolean {
 
 export function registerStaffRoutes(app: FastifyInstance, catalog: GeographicCatalog, options: StaffRouteOptions): void {
   const { config, store, oidc } = options;
+  const records = options.records ?? catalog;
 
   async function authenticate(request: FastifyRequest, reply: FastifyReply): Promise<void> {
     const token = readCookie(request.headers.cookie, sessionName(config.secureCookies));
@@ -169,7 +176,7 @@ export function registerStaffRoutes(app: FastifyInstance, catalog: GeographicCat
       if (!resource || !(RESOURCE_NAMES as readonly string[]).includes(resource)) {
         return fail(request, reply, 404, 'NOT_FOUND', 'Resource not found');
       }
-      if (!params.id || !UUID.test(params.id) || !catalog.find(resource, params.id)) {
+      if (!params.id || !UUID.test(params.id) || !records.find(resource, params.id)) {
         return fail(request, reply, 404, 'NOT_FOUND', 'Resource not found');
       }
       if (!allowed(action, request.staff!.session.roles)) {
@@ -181,4 +188,17 @@ export function registerStaffRoutes(app: FastifyInstance, catalog: GeographicCat
         targetId: record.targetId, createdAt: record.createdAt.toISOString(),
       });
     });
+}
+
+/**
+ * Answers every staff path with 503 when the staff configuration is present but invalid.
+ * The public API keeps serving, and the deployment log names the variable to fix.
+ */
+export function registerStaffUnavailable(app: FastifyInstance): void {
+  const unavailable = async (request: FastifyRequest, reply: FastifyReply) =>
+    reply.code(503).header('Cache-Control', 'no-store')
+      .send(errorBody(request, 'STAFF_UNAVAILABLE', 'Staff access is not available'));
+  for (const url of ['/staff', '/staff/*']) {
+    app.all(url, { schema: { hide: true } }, unavailable);
+  }
 }

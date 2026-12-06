@@ -14,8 +14,15 @@ Deux rôles existent. Un **reviewer** peut relire les enregistrements du référ
 | `EDITORIAL_DATABASE_URL` | oui | URL PostgreSQL du schéma éditorial privé. |
 | `STAFF_OIDC_ISSUER` | non | Émetteur du fournisseur. Par défaut `https://accounts.google.com`. Un émetteur `http://` de boucle locale est accepté pour les tests locaux. |
 | `STAFF_SESSION_TTL_SECONDS` | non | Durée de session, de 5 minutes à 1 jour. Par défaut 8 heures. |
+| `STAFF_OIDC_ALLOWED_DOMAIN` | non | Domaine Google Workspace épinglé via la revendication `hd` du jeton d’identité, par exemple `example.com`. À définir seulement si les comptes du personnel appartiennent à ce domaine Workspace. |
 
-Une configuration partielle échoue au démarrage au lieu de désactiver silencieusement l'accès. Les valeurs invalides sont refusées sans afficher le secret ni l'URL de base de données.
+Une configuration partielle ou invalide ne fait jamais tomber l’API publique : le serveur journalise la variable à corriger (jamais sa valeur) et `/staff` répond `503` avec `Cache-Control: no-store`, pendant que `/v1` continue de servir. Sans aucune variable staff, aucune route staff n’existe (`404`). Les valeurs invalides sont refusées sans afficher le secret ni l’URL de base de données.
+
+L’application web ne transmet `/staff/*` à l’API que si `STAFF_GATEWAY=1` est défini pour le processus Next.js (`API_INTERNAL_ORIGIN` cible l’API) ; par défaut le chemin ne fait pas partie de la passerelle publique. Le contrôle s’exécute par requête dans le proxy, donc aucun rebuild n’est nécessaire pour le basculer.
+
+## Type de compte Google et `hd`
+
+La liste d’e-mails autorisés est le contrôle principal. La revendication `hd` est un épinglage supplémentaire : Google ne la renseigne que pour les comptes Google Workspace ou d’organisation Cloud, et le domaine de la revendication `email` ne doit pas être utilisé à cette fin ([revendications OIDC Google](https://developers.google.com/identity/openid-connect/openid-connect)). Si les comptes du personnel appartiennent à un domaine Workspace, définissez `STAFF_OIDC_ALLOWED_DOMAIN` : la requête d’autorisation suggère alors `hd`, et le callback refuse un jeton dont le `hd` est absent ou différent. Pour des comptes Gmail grand public, laissez-la vide, car un compte grand public n’a pas de revendication `hd`.
 
 ## Base de données
 
@@ -39,7 +46,7 @@ Le login applicatif (`places_editor`) peut lire les membres, épingler un sujet,
 
 ## Actions privées
 
-`POST /staff/records/:resource/:id/:action` enregistre une décision `review` ou `publish` sur un enregistrement du référentiel. Le serveur vérifie l'action, la ressource et l'identifiant contre le référentiel, ainsi que le rôle courant : un reviewer ne peut pas publier. Chaque mutation exige aussi :
+`POST /staff/records/:resource/:id/:action` enregistre une décision `review` ou `publish` sur un enregistrement du référentiel. Le serveur vérifie l’action, la ressource et l’identifiant contre le référentiel, ainsi que le rôle courant : un reviewer ne peut pas publier. Le référentiel est l’édition éditoriale quand le déploiement la fournit, afin qu’un enregistrement retiré des sorties publiques reste relisible ; sinon c’est le catalogue public. Chaque mutation exige aussi :
 
 - un en-tête `Origin` égal à `STAFF_PUBLIC_ORIGIN` ;
 - l'en-tête `X-242Places-CSRF` égal au jeton CSRF de `GET /staff/session` ;
@@ -65,6 +72,12 @@ export STAFF_OIDC_CLIENT_ID='votre-client-id-de-test'
 export STAFF_OIDC_CLIENT_SECRET='votre-secret-client-de-test'
 export STAFF_PUBLIC_ORIGIN='http://localhost:3000'
 npm run dev:api
+```
+
+Définissez `STAFF_GATEWAY=1` en lançant l’application web si vous voulez que le navigateur joigne `/staff/*` via le proxy du site :
+
+```bash
+STAFF_GATEWAY=1 npm run dev:web
 ```
 
 Ajoutez un membre avec le rôle de migration, par exemple :
