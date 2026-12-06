@@ -41,6 +41,7 @@
   "scripts": {
     "data:update": "node scripts/update-cascade.mjs",
     "data:check": "node scripts/update-cascade.mjs --check",
+    "references:check": "node scripts/check-repo-references.mjs",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --test --test-concurrency=2 tests/*.test.ts",
@@ -51,7 +52,7 @@
     "test:api": "npm run build && npm run test --workspace @242places/api",
     "typecheck:api": "npm run build && npm run typecheck --workspace @242places/api",
     "test:acceptance": "npm run build:api && node --test tests/acceptance/*.test.ts",
-    "check": "npm run data:check && npm run typecheck && npm test && npm run build && npm run typecheck --workspace @242places/api && npm run test --workspace @242places/api && npm run build --workspace @242places/api && npm run test:web && npm run typecheck --workspace @242places/web && npm run build --workspace @242places/web",
+    "check": "npm run data:check && npm run references:check && npm run typecheck && npm test && npm run build && npm run typecheck --workspace @242places/api && npm run test --workspace @242places/api && npm run build --workspace @242places/api && npm run test:web && npm run typecheck --workspace @242places/web && npm run build --workspace @242places/web",
     "prepack": "npm run build",
     "dev:web": "npm run dev --workspace @242places/web",
     "build:site": "npm run build:api && npm run build --workspace @242places/web",
@@ -80,10 +81,10 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/Osiris-Balonga/242places.git"
+    "url": "https://github.com/242places/242places.git"
   },
   "bugs": {
-    "url": "https://github.com/Osiris-Balonga/242places/issues"
+    "url": "https://github.com/242places/242places/issues"
   },
-  "homepage": "https://github.com/Osiris-Balonga/242places#readme"
+  "homepage": "https://github.com/242places/242places#readme"
 }
