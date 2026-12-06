@@ -42,6 +42,8 @@
     "data:update": "node scripts/update-cascade.mjs",
     "data:check": "node scripts/update-cascade.mjs --check",
     "references:check": "node scripts/check-repo-references.mjs",
+    "deployment:check": "node scripts/check-deployment.mjs",
+    "test:load": "node scripts/load-test-api.mjs",
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --test --test-concurrency=2 tests/*.test.ts",

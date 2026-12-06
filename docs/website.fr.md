@@ -62,7 +62,7 @@ Ces choix suivent la [documentation Next.js](https://nextjs.org/docs/app/getting
 
 `npm run check` contrôle cœur/API/web et compile Next.js. `npm run test:site` lance le serveur combiné compilé et contrôle langues, pages, ressources, métadonnées, sitemap, PNG de partage, CSP de la doc et données réelles. `SITE_URL` permet de viser un serveur local déjà lancé. La vérification navigateur couvre séparément les interactions et les dimensions.
 
-Le service Node Render gratuit existant utilise la compilation `npm ci --include=dev && npm run build:site`, le démarrage `npm run start:site` et la sonde `/health/ready`. Il suit `main` après réussite des contrôles CI. Fastify reçoit le trafic de la passerelle en boucle locale : sa limite par IP directe est donc agrégée ; ajustez `API_RATE_LIMIT_MAX` au trafic attendu. Aucun en-tête d’IP transmis n’est accepté sans confiance explicitement configurée. Site, `/docs/*` et `/v1/*` restent sur la même origine, sans second service payant.
+Le service Node Render gratuit existant utilise la compilation `npm ci --include=dev && npm run build:site`, le démarrage `npm run start:site` et la sonde `/health/ready`. Il suit `main` après réussite des contrôles CI. Fastify reçoit le trafic de la passerelle en boucle locale : sa limite par IP directe est donc agrégée ; ajustez `API_RATE_LIMIT_MAX` au trafic attendu (600 à régler en production, voir [le guide de déploiement](deployment.fr.md#limite-de-débit)). Aucun en-tête d’IP transmis n’est accepté sans confiance explicitement configurée. Site, `/docs/*` et `/v1/*` restent sur la même origine, sans second service payant.
 
 ## Galeries et identité visuelle
 

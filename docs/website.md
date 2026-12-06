@@ -62,7 +62,7 @@ These choices follow [Next.js metadata](https://nextjs.org/docs/app/getting-star
 
 `npm run check` includes core/API/web checks and a production web build. `npm run test:site` launches the combined built server and checks locale routing, pages, assets, docs CSP and actual API data. Set `SITE_URL` to test an already-running local server. Browser validation separately covers search/filter/history, mobile menus, viewport bounds and native Scalar interactions.
 
-The existing free Render Node service uses build `npm ci --include=dev && npm run build:site`, start `npm run start:site`, health `/health/ready`. It tracks `main` after CI checks pass. Keep internal origin/port consistent if overridden. Fastify receives gateway connections from loopback, so its direct-IP rate limit is aggregate for this topology; configure `API_RATE_LIMIT_MAX` for the expected gateway traffic. No unverified forwarded-IP trust is enabled. This topology keeps the public frontend, `/docs/*` and `/v1/*` on one origin without a second paid service.
+The existing free Render Node service uses build `npm ci --include=dev && npm run build:site`, start `npm run start:site`, health `/health/ready`. It tracks `main` after CI checks pass. Keep internal origin/port consistent if overridden. Fastify receives gateway connections from loopback, so its direct-IP rate limit is aggregate for this topology; configure `API_RATE_LIMIT_MAX` for the expected gateway traffic (set 600 in production, see [the deployment guide](deployment.md#rate-limit)). No unverified forwarded-IP trust is enabled. This topology keeps the public frontend, `/docs/*` and `/v1/*` on one origin without a second paid service.
 
 ## Place galleries and branding
 
