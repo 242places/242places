@@ -22,7 +22,7 @@ const config: NextConfig = {
           { key: "Strict-Transport-Security", value: "max-age=300" },
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+            value: "camera=(), microphone=(), geolocation=(self), payment=(), usb=()",
           },
         ],
       },

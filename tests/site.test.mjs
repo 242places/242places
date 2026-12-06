@@ -113,9 +113,9 @@ test("production gateway serves the public site, native docs and actual Congo da
         "max-age=300",
         "HSTS: " + path,
       );
-      assert.match(
-        response.headers.get("permissions-policy") ?? "",
-        /camera=\(\)/,
+      assert.equal(
+        response.headers.get("permissions-policy"),
+        "camera=(), microphone=(), geolocation=(self), payment=(), usb=()",
         "Permissions-Policy: " + path,
       );
       assert.match(html, new RegExp('<html[^>]+lang="' + locale + '"'));

@@ -35,5 +35,8 @@ test("site config sends host-scoped HSTS and disables unused features", async ()
     headers.get("Strict-Transport-Security") ?? "",
     /includeSubDomains|preload/,
   );
-  assert.match(headers.get("Permissions-Policy") ?? "", /camera=\(\)/);
+  assert.equal(
+    headers.get("Permissions-Policy"),
+    "camera=(), microphone=(), geolocation=(self), payment=(), usb=()",
+  );
 });
