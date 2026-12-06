@@ -33,7 +33,7 @@ The application login (`places_editor`) can read members, pin a subject, record 
 1. `GET /staff/auth/start` creates a one-time attempt (state, binding, nonce, PKCE verifier), stores only their digests, sets an HttpOnly binding cookie on `/staff/auth`, and redirects to the provider with `state`, `nonce` and an S256 `code_challenge`.
 2. The provider redirects to `GET /staff/auth/callback?code=...&state=...`. The callback consumes the attempt with the state and binding cookie (a replay or another browser fails), exchanges the code with the PKCE verifier, and validates the identity token: signature from the provider keys, issuer, audience, nonce, expiry, and a verified e-mail.
 3. The e-mail must match an active allowlist member. The provider subject is pinned on first sign-in and can never be replaced or shared with another member.
-4. A session is opened, only its digest is stored, and an HttpOnly session cookie is set (`Secure` on HTTPS, `SameSite=Lax`). The callback redirects to the public origin.
+4. A session is opened, only its digest is stored, and an HttpOnly session cookie is set (`Secure` on HTTPS, `SameSite=Lax`, and on HTTPS the `__Host-` prefix with `Path=/` and no `Domain`, so a sibling subdomain cannot set a cookie with the same name). The callback redirects to the public origin.
 
 `GET /staff/session` returns the current member, roles, expiry and the CSRF token. `POST /staff/auth/sign-out` revokes the session and clears the cookie.
 

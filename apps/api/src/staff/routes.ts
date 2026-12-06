@@ -15,6 +15,15 @@ const ATTEMPT_TTL_SECONDS = 10 * 60;
 const UUID = /^[\da-f]{8}-[\da-f]{4}-[1-8][\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/;
 const ACTIONS: readonly StaffAction[] = ['review', 'publish'];
 
+/** On HTTPS, the `__Host-` prefix forbids a sibling subdomain from setting a Domain cookie with the same name. */
+function sessionName(secure: boolean): string {
+  return secure ? `__Host-${SESSION_COOKIE}` : SESSION_COOKIE;
+}
+
+function bindingName(secure: boolean): string {
+  return secure ? `__Host-${BINDING_COOKIE}` : BINDING_COOKIE;
+}
+
 export interface StaffRouteOptions {
   config: StaffAccessConfig;
   store: StaffStore;
@@ -40,14 +49,15 @@ function fail(request: FastifyRequest, reply: FastifyReply, status: number, code
 }
 
 function sessionCookie(config: StaffAccessConfig, value: string, maxAge: number): string {
-  return serializeCookie(SESSION_COOKIE, value, {
+  return serializeCookie(sessionName(config.secureCookies), value, {
     path: '/', maxAge, secure: config.secureCookies, httpOnly: true, sameSite: 'Lax',
   });
 }
 
 function bindingCookie(config: StaffAccessConfig, value: string, maxAge: number): string {
-  return serializeCookie(BINDING_COOKIE, value, {
-    path: BINDING_PATH, maxAge, secure: config.secureCookies, httpOnly: true, sameSite: 'Lax',
+  return serializeCookie(bindingName(config.secureCookies), value, {
+    path: config.secureCookies ? '/' : BINDING_PATH,
+    maxAge, secure: config.secureCookies, httpOnly: true, sameSite: 'Lax',
   });
 }
 
@@ -60,7 +70,7 @@ export function registerStaffRoutes(app: FastifyInstance, catalog: GeographicCat
   const { config, store, oidc } = options;
 
   async function authenticate(request: FastifyRequest, reply: FastifyReply): Promise<void> {
-    const token = readCookie(request.headers.cookie, SESSION_COOKIE);
+    const token = readCookie(request.headers.cookie, sessionName(config.secureCookies));
     if (!token || !isToken(token)) {
       await fail(request, reply, 401, 'STAFF_AUTH_REQUIRED', 'Staff sign-in required');
       return;
@@ -113,7 +123,7 @@ export function registerStaffRoutes(app: FastifyInstance, catalog: GeographicCat
     if (query.error !== undefined) return fail(request, reply, 400, 'STAFF_SIGN_IN', 'Sign-in was not completed');
     const code = typeof query.code === 'string' && query.code.length > 0 && query.code.length <= 2048 ? query.code : undefined;
     if (!code || !isToken(query.state)) return fail(request, reply, 400, 'STAFF_SIGN_IN', 'Sign-in request is invalid');
-    const binding = readCookie(request.headers.cookie, BINDING_COOKIE);
+    const binding = readCookie(request.headers.cookie, bindingName(config.secureCookies));
     if (!binding || !isToken(binding)) return fail(request, reply, 400, 'STAFF_SIGN_IN', 'Sign-in request is invalid');
     const attempt = await store.takeSignIn(digest(query.state), digest(binding));
     if (!attempt) return fail(request, reply, 400, 'STAFF_SIGN_IN', 'Sign-in expired or already used');

@@ -47,14 +47,14 @@ const oidcFetch: FetchLike = async input => {
   return new Response('not found', { status: 404 });
 };
 
-async function setup(t: { after(fn: () => unknown): void }) {
+async function setup(t: { after(fn: () => unknown): void }, origin = 'http://localhost:3000') {
   const db = await createStoreDatabase();
   t.after(() => db.close());
   const store = new PgStaffStore(db);
   const config = readStaffAccessConfig({
     STAFF_OIDC_CLIENT_ID: clientId,
     STAFF_OIDC_CLIENT_SECRET: clientSecret,
-    STAFF_PUBLIC_ORIGIN: 'http://localhost:3000',
+    STAFF_PUBLIC_ORIGIN: origin,
     STAFF_OIDC_ISSUER: issuer,
     EDITORIAL_DATABASE_URL: 'postgres://editor:synthetic-password@127.0.0.1:5432/places',
   })!;
@@ -283,6 +283,24 @@ test('signing out revokes the session and clears the cookie', async t => {
   assert.equal(cookie(response.headers, '242staff_session'), '');
   const after = await app.inject({ url: '/staff/session', headers: { cookie: session } });
   assert.equal(after.statusCode, 401);
+});
+
+test('revocation applies to the next private action', async t => {
+  const { app, db, store, config } = await setup(t);
+  const { cookie: session } = await signIn(store, db, 'revoked@example.test', ['publisher']);
+  const headers = { cookie: session, origin: config.origin, 'x-242places-csrf': await csrf(app, session) };
+  const url = `/staff/records/communes/${target.id}/review`;
+  assert.equal((await app.inject({ method: 'POST', url, headers })).statusCode, 201);
+  await asAdministrator(db, () => db.exec("UPDATE editorial.staff_member SET revoked_at = now() WHERE email = 'revoked@example.test'"));
+  assert.equal((await app.inject({ method: 'POST', url, headers })).statusCode, 401);
+});
+
+test('an HTTPS origin uses __Host- Secure cookies', async t => {
+  const { app } = await setup(t, 'https://places.example');
+  const response = await app.inject('/staff/auth/start');
+  const header = setCookies(response.headers).find(value => value.startsWith('__Host-242staff_binding='));
+  assert.ok(header);
+  assert.match(header, /Path=\/; Max-Age=600; HttpOnly; Secure; SameSite=Lax/);
 });
 
 test('staff routes stay out of the public OpenAPI document', async t => {

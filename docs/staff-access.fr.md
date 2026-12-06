@@ -33,7 +33,7 @@ Le login applicatif (`places_editor`) peut lire les membres, épingler un sujet,
 1. `GET /staff/auth/start` crée une tentative à usage unique (état, binding, nonce, vérificateur PKCE), n'en stocke que les digests, pose un cookie de binding HttpOnly sur `/staff/auth` et redirige vers le fournisseur avec `state`, `nonce` et un `code_challenge` S256.
 2. Le fournisseur redirige vers `GET /staff/auth/callback?code=...&state=...`. Le callback consomme la tentative avec l'état et le cookie de binding (une relecture ou un autre navigateur échoue), échange le code avec le vérificateur PKCE et valide le jeton d'identité : signature des clés du fournisseur, émetteur, audience, nonce, expiration et e-mail vérifié.
 3. L'e-mail doit correspondre à un membre actif de la liste. Le sujet du fournisseur est épinglé à la première connexion et ne peut jamais être remplacé ni partagé avec un autre membre.
-4. Une session est ouverte, seul son digest est stocké, et un cookie de session HttpOnly est posé (`Secure` en HTTPS, `SameSite=Lax`). Le callback redirige vers l'origine publique.
+4. Une session est ouverte, seul son digest est stocké, et un cookie de session HttpOnly est posé (`Secure` en HTTPS, `SameSite=Lax`, et en HTTPS le préfixe `__Host-` avec `Path=/` et sans `Domain`, pour qu'un sous-domaine voisin ne puisse pas poser un cookie du même nom). Le callback redirige vers l'origine publique.
 
 `GET /staff/session` renvoie le membre courant, ses rôles, l'expiration et le jeton CSRF. `POST /staff/auth/sign-out` révoque la session et efface le cookie.
 
