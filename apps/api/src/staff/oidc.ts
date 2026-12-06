@@ -19,20 +19,27 @@ export interface OidcClaims {
 export type FetchLike = (input: string | URL, init?: RequestInit) => Promise<Response>;
 
 const REQUEST_TIMEOUT_SECONDS = 10;
+/** Tolerated clock skew for the `iat` sanity check; the library has its own tolerance for `exp`/`nbf`. */
+const CLOCK_SKEW_SECONDS = 60;
 
 /** A sign-in failure whose message is safe to show: it never contains a token or a secret. */
 export class OidcError extends Error {
-  constructor(message: string) {
+  /** The class name of the provider failure, safe to log: never its message. */
+  readonly providerError: string;
+
+  constructor(message: string, providerError = 'unknown') {
     super(message);
     this.name = 'OidcError';
+    this.providerError = providerError;
   }
 }
 
 /**
  * Google OIDC authorization-code flow on top of `openid-client` (the library approved for
  * #58), which performs discovery, PKCE, state/nonce checks and ID token verification
- * (signature through JWKS, `iss`, `aud`, `azp`, `exp`, `iat`, `nonce`). This class adds the
- * 242places policy on top: an allowlisted verified e-mail and an optional `hd` pin.
+ * (signature through JWKS, `iss`, `aud`, `azp`, `exp`, `nbf`, `nonce`). This class adds the
+ * 242places policy on top: an allowlisted verified e-mail, an optional `hd` pin and a
+ * rejection of tokens issued in the future.
  */
 export class OidcClient {
   readonly #settings: OidcSettings;
@@ -84,7 +91,7 @@ export class OidcClient {
     if (typeof claims.sub !== 'string' || claims.sub.length === 0) {
       throw new OidcError('The identity token subject is missing.');
     }
-    if (typeof claims.iat === 'number' && claims.iat > Math.floor(Date.now() / 1000) + 60) {
+    if (typeof claims.iat === 'number' && claims.iat > Math.floor(Date.now() / 1000) + CLOCK_SKEW_SECONDS) {
       throw new OidcError('The identity token was issued in the future.');
     }
     if (this.#settings.allowedDomain !== undefined && claims.hd !== this.#settings.allowedDomain) {
@@ -131,8 +138,9 @@ export class OidcClient {
 /** Maps library failures to one safe message: no token, verifier, secret or provider detail escapes. */
 function safeError(error: unknown): OidcError {
   if (error instanceof OidcError) return error;
+  const providerError = error instanceof Error ? error.name : 'unknown';
   if (error instanceof client.AuthorizationResponseError || error instanceof client.ResponseBodyError) {
-    return new OidcError('The identity provider rejected the sign-in.');
+    return new OidcError('The identity provider rejected the sign-in.', providerError);
   }
-  return new OidcError('The identity provider request failed.');
+  return new OidcError('The identity provider request failed.', providerError);
 }

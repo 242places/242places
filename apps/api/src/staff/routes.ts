@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { RESOURCE_NAMES, type GeographicCatalog, type ResourceName } from '242places';
 import type { StaffAccessConfig } from './config.ts';
 import { readCookie, serializeCookie } from './cookies.ts';
-import type { OidcClient } from './oidc.ts';
+import { OidcError, type OidcClient } from './oidc.ts';
 import { challenge, csrfToken, digest, isToken, newToken, sameSecret } from './tokens.ts';
 import type { StaffAction, StaffSession, StaffStore } from './store.ts';
 import { errorBody } from '../plugins/errors.ts';
@@ -67,6 +67,14 @@ function bindingCookie(config: StaffAccessConfig, value: string, maxAge: number)
   });
 }
 
+/** One safe log line for a provider failure: its class name only, never a message, token or secret. */
+function logProviderFailure(request: FastifyRequest, error: unknown): void {
+  request.log.warn(
+    { providerError: error instanceof OidcError ? error.providerError : 'unknown' },
+    'Staff sign-in failed',
+  );
+}
+
 /** A publisher may also review; only a publisher may publish. */
 function allowed(action: StaffAction, roles: readonly string[]): boolean {
   return action === 'publish' ? roles.includes('publisher') : roles.includes('reviewer') || roles.includes('publisher');
@@ -115,7 +123,8 @@ export function registerStaffRoutes(app: FastifyInstance, catalog: GeographicCat
     let location: string;
     try {
       location = await oidc.authorizationUrl({ state, nonce, codeChallenge: challenge(verifier) });
-    } catch {
+    } catch (error) {
+      logProviderFailure(request, error);
       return fail(request, reply, 503, 'STAFF_PROVIDER_UNAVAILABLE', 'Sign-in is temporarily unavailable');
     }
     return privateReply(reply).code(302)
@@ -137,7 +146,8 @@ export function registerStaffRoutes(app: FastifyInstance, catalog: GeographicCat
     let claims;
     try {
       claims = await oidc.exchange({ code, codeVerifier: attempt.codeVerifier, nonce: attempt.nonce });
-    } catch {
+    } catch (error) {
+      logProviderFailure(request, error);
       return fail(request, reply, 401, 'STAFF_SIGN_IN', 'Sign-in could not be verified');
     }
     const member = await store.findMemberByEmail(claims.email);

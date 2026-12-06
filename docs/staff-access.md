@@ -24,6 +24,8 @@ The web app forwards `/staff/*` to the API only when `STAFF_GATEWAY=1` is set fo
 
 The e-mail allowlist is the primary control. The `hd` claim is an extra pin: Google only sets it for Google Workspace or Cloud organization accounts, and the domain of the `email` claim cannot be trusted for that ([Google OIDC claims](https://developers.google.com/identity/openid-connect/openid-connect)). If the staff accounts belong to a Workspace domain, set `STAFF_OIDC_ALLOWED_DOMAIN`: the authorization request then hints `hd`, and the callback refuses a token whose `hd` is missing or different. If they are consumer Gmail accounts, leave it unset, since a consumer account has no `hd` claim.
 
+Even with `email_verified`, Google is authoritative for the address only for `@gmail.com` accounts, or for Workspace accounts that carry `hd`. For a Google account created around a third-party address without `hd`, ownership of that address may have changed since it was verified, so keep the allowlist tight and prefer a managed Workspace domain with `STAFF_OIDC_ALLOWED_DOMAIN` when the staff accounts belong to one.
+
 ## Database
 
 Run `database/bootstrap.sql` then `database/migrate.sql` on the editorial database. Migrations `002_staff_access.sql` and `003_staff_actions.sql` create:

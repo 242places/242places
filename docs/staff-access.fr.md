@@ -24,6 +24,8 @@ L’application web ne transmet `/staff/*` à l’API que si `STAFF_GATEWAY=1` e
 
 La liste d’e-mails autorisés est le contrôle principal. La revendication `hd` est un épinglage supplémentaire : Google ne la renseigne que pour les comptes Google Workspace ou d’organisation Cloud, et le domaine de la revendication `email` ne doit pas être utilisé à cette fin ([revendications OIDC Google](https://developers.google.com/identity/openid-connect/openid-connect)). Si les comptes du personnel appartiennent à un domaine Workspace, définissez `STAFF_OIDC_ALLOWED_DOMAIN` : la requête d’autorisation suggère alors `hd`, et le callback refuse un jeton dont le `hd` est absent ou différent. Pour des comptes Gmail grand public, laissez-la vide, car un compte grand public n’a pas de revendication `hd`.
 
+Même avec `email_verified`, Google n’est autoritaire sur l’adresse que pour les comptes `@gmail.com`, ou pour les comptes Workspace portant `hd`. Pour un compte Google créé autour d’une adresse tierce sans `hd`, la propriété de cette adresse peut avoir changé depuis sa vérification : gardez l’allowlist stricte et préférez un domaine Workspace géré avec `STAFF_OIDC_ALLOWED_DOMAIN` quand les comptes du personnel en dépendent.
+
 ## Base de données
 
 Exécutez `database/bootstrap.sql` puis `database/migrate.sql` sur la base éditoriale. Les migrations `002_staff_access.sql` et `003_staff_actions.sql` créent :

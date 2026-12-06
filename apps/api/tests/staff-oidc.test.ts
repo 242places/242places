@@ -156,6 +156,9 @@ test('provider failures expose no secret or token', async () => {
     assert.ok(error instanceof OidcError);
     assert.doesNotMatch(error.message, new RegExp(clientSecret));
     assert.doesNotMatch(error.message, /code|verifier/i);
+    assert.equal(typeof error.providerError, 'string');
+    assert.ok(error.providerError.length > 0);
+    assert.doesNotMatch(error.providerError, new RegExp(clientSecret));
     return true;
   });
 
