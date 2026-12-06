@@ -9,7 +9,6 @@ const config: NextConfig = {
       "/docs/:path*",
       "/openapi.json",
       "/health/:path*",
-      "/staff/:path*",
     ].map((source) => ({ source, destination: apiOrigin + source }));
   },
   async headers() {
