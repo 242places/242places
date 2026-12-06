@@ -52,7 +52,7 @@ npm ci
 npm run dev:api
 ```
 
-Open `http://127.0.0.1:3000/docs` for interactive documentation. Routes include `/v1/communes`, `/v1/communes/{id}/arrondissements` and `/v1/arrondissements/{id}/neighborhoods`. The API is public and read-only, with paginated resources and explicit dataset/partial-coverage metadata. See the [API guide](docs/api.md) for configuration, examples and the difference between direct and descendant relationships.
+Open `http://127.0.0.1:3000/docs` for interactive documentation. Routes include `/v1/communes`, `/v1/communes/{id}/arrondissements` and `/v1/arrondissements/{id}/neighborhoods`. The public API is read-only, with paginated resources and explicit dataset/partial-coverage metadata. Optional staff access adds private editorial routes when configured; see [staff access](docs/staff-access.md). The [API guide](docs/api.md) covers configuration, examples and the difference between direct and descendant relationships.
 
 Explore the [public Congo directory](https://two42places.onrender.com/) or open the [product documentation and API reference](https://two42places.onrender.com/docs/en/introduction). Guides cover CLI, exports, SQL import and SDK usage in French and English. The npm package remains the CLI/optional SDK: `npx 242places` generates standalone files. See [deployment](docs/deployment.md) to host the combined website, API and documentation yourself.
 
@@ -67,6 +67,7 @@ Explore the [public Congo directory](https://two42places.onrender.com/) or open 
 | [Reference and sources](docs/congo-reference.md) | [Référentiel et sources](docs/congo-reference.fr.md) |
 | [Migration](docs/migration.md) | [Migration](docs/migration.fr.md) |
 | [HTTP API](docs/api.md) | [API HTTP](docs/api.fr.md) |
+| [Staff access](docs/staff-access.md) | [Accès du personnel](docs/staff-access.fr.md) |
 | [Deployment](docs/deployment.md) | [Déploiement](docs/deployment.fr.md) |
 | [Architecture](docs/architecture.md) | [Architecture](docs/architecture.fr.md) |
 | [Contributing](CONTRIBUTING.md) | [Contribuer](CONTRIBUTING.fr.md) |
