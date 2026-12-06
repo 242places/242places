@@ -45,7 +45,7 @@ test('the staff store applies the migrations and the application privileges on P
     clients.push(owner);
     await owner.query('GRANT places_migrator TO CURRENT_USER');
     await owner.query(`GRANT CREATE ON DATABASE ${name} TO places_migrator`);
-    await owner.query(`BEGIN; SET LOCAL ROLE places_migrator; ${migration('001_roles_and_schemas.sql')} ${migration('002_staff_access.sql')} COMMIT`);
+    await owner.query(`BEGIN; SET LOCAL ROLE places_migrator; ${migration('001_roles_and_schemas.sql')} ${migration('002_staff_access.sql')} ${migration('003_staff_actions.sql')} COMMIT`);
 
     const first = await applicationClient(databaseUrl(url!, name));
     const second = await applicationClient(databaseUrl(url!, name));
@@ -62,7 +62,18 @@ test('the staff store applies the migrations and the application privileges on P
         'DELETE FROM editorial.staff_member',
         'DELETE FROM editorial.staff_session',
         "UPDATE editorial.staff_login_attempt SET nonce = 'other'",
+        "UPDATE editorial.staff_action SET action = 'review'",
+        'DELETE FROM editorial.staff_action',
       ]) await assert.rejects(first.query(statement), { code: '42501' }, statement);
+    });
+
+    await t.test('the application appends editorial actions but cannot rewrite them', async () => {
+      const member = await addMember('auditor@example.test', ['publisher']);
+      const record = await store.recordAction(member, 'publish', 'communes', '00000000-0000-4000-8000-000000000001');
+      assert.equal(record.action, 'publish');
+      assert.equal(record.resource, 'communes');
+      const purged = await first.query('SELECT editorial.purge_staff_sessions() AS purged');
+      assert.equal(typeof purged.rows[0]?.purged, 'number');
     });
 
     await t.test('a sign-in attempt can be consumed by exactly one of two concurrent callbacks', async () => {

@@ -113,3 +113,36 @@ test('the cookie value never reaches the database, only its digest', async t => 
   assert.equal(stored.hash, digest(token).toString('hex'));
   assert.ok(!stored.row.includes(token), 'the raw token is absent from the stored row');
 });
+
+test('an editorial action is appended and cannot be rewritten by the application role', async t => {
+  const { db, store } = await setup(t);
+  const memberId = await addMember(db, 'publisher@example.test', ['publisher']);
+  const targetId = '00000000-0000-4000-8000-000000000001';
+  const record = await store.recordAction(memberId, 'publish', 'communes', targetId);
+  assert.equal(record.action, 'publish');
+  assert.equal(record.resource, 'communes');
+  assert.equal(record.targetId, targetId);
+  assert.ok(record.createdAt instanceof Date);
+  assert.equal((await db.query('SELECT 1 FROM editorial.staff_action')).rows.length, 1);
+  await assert.rejects(db.query("UPDATE editorial.staff_action SET action = 'review'"), /permission denied/);
+  await assert.rejects(db.query('DELETE FROM editorial.staff_action'), /permission denied/);
+});
+
+test('opening a session purges sessions older than the retention window and keeps recent ones', async t => {
+  const { db, store } = await setup(t);
+  const memberId = await addMember(db, 'retention@example.test', ['reviewer']);
+  const old = newToken();
+  const recent = newToken();
+  await store.openSession(memberId, digest(old), 3600);
+  await store.openSession(memberId, digest(recent), 3600);
+  await asAdministrator(db, async () => {
+    await db.query("UPDATE editorial.staff_session SET created_at = now() - interval '10 days', expires_at = now() - interval '9 days' WHERE token_hash = $1", [digest(old)]);
+    await db.query("UPDATE editorial.staff_session SET created_at = now() - interval '3 days', expires_at = now() - interval '2 days' WHERE token_hash = $1", [digest(recent)]);
+  });
+  await store.openSession(memberId, digest(newToken()), 3600);
+  const remaining = (await db.query<{ hash: string }>(
+    "SELECT encode(token_hash, 'hex') AS hash FROM editorial.staff_session")).rows.map(row => row.hash);
+  assert.equal(remaining.includes(digest(old).toString('hex')), false, 'expired beyond a week');
+  assert.equal(remaining.includes(digest(recent).toString('hex')), true, 'still within the window');
+  assert.equal(remaining.length, 2);
+});

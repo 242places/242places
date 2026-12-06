@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 
-const migrations = ['001_roles_and_schemas.sql', '002_staff_access.sql'];
+const migrations = ['001_roles_and_schemas.sql', '002_staff_access.sql', '003_staff_actions.sql'];
 
 /** An in-process PostgreSQL with the group roles and the editorial migrations applied, for synthetic data only. */
 export async function createEditorialDatabase(): Promise<PGlite> {

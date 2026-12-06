@@ -17,6 +17,16 @@ export interface StaffSession extends StaffMember {
   expiresAt: Date;
 }
 
+export type StaffAction = 'review' | 'publish';
+
+export interface StaffActionRecord {
+  id: string;
+  action: StaffAction;
+  resource: string;
+  targetId: string;
+  createdAt: Date;
+}
+
 export interface SignInMember extends StaffMember {
   /** The provider subject pinned at the first sign-in, if any. */
   oidcSubject: string | null;
@@ -41,6 +51,8 @@ export interface StaffStore {
   /** Looks up a live session with the member's current roles: expired, revoked or revoked-member rows are not found. */
   findSession(tokenHash: Buffer): Promise<StaffSession | undefined>;
   endSession(tokenHash: Buffer): Promise<void>;
+  /** Appends an editorial decision to the audit trail, which the application can never rewrite. */
+  recordAction(memberId: string, action: StaffAction, resource: string, targetId: string): Promise<StaffActionRecord>;
 }
 
 interface MemberRow { member_id: string; email: string; roles: string[]; oidc_subject?: string | null }
@@ -102,6 +114,8 @@ export class PgStaffStore implements StaffStore {
   }
 
   async openSession(memberId: string, tokenHash: Buffer, ttlSeconds: number) {
+    // Sessions kept for audit are bounded by a definer function: the application login has no DELETE.
+    await this.#db.query('SELECT editorial.purge_staff_sessions()');
     const { rows } = await this.#db.query<{ id: string; expires_at: Date }>(
       `INSERT INTO editorial.staff_session (token_hash, staff_member_id, expires_at)
        VALUES ($1, $2, now() + ($3::int * interval '1 second')) RETURNING id, expires_at`,
@@ -122,5 +136,14 @@ export class PgStaffStore implements StaffStore {
   async endSession(tokenHash: Buffer): Promise<void> {
     await this.#db.query(
       'UPDATE editorial.staff_session SET revoked_at = now() WHERE token_hash = $1 AND revoked_at IS NULL', [tokenHash]);
+  }
+
+  async recordAction(memberId: string, action: StaffAction, resource: string, targetId: string): Promise<StaffActionRecord> {
+    const { rows } = await this.#db.query<{ id: string; action: StaffAction; resource: string; target_id: string; created_at: Date }>(
+      `INSERT INTO editorial.staff_action (staff_member_id, action, resource, target_id)
+       VALUES ($1, $2, $3, $4) RETURNING id, action, resource, target_id, created_at`,
+      [memberId, action, resource, targetId]);
+    const row = rows[0]!;
+    return { id: row.id, action: row.action, resource: row.resource, targetId: row.target_id, createdAt: row.created_at };
   }
 }
