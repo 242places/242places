@@ -12,7 +12,7 @@ npm run build:site
 npm run start:site
 ```
 
-Ouvrez http://localhost:3000 . Le superviseur lance Next.js sur `PORT` (3000 par défaut) et Fastify sur le port interne 3001, en boucle locale. Les routes `/v1/*`, `/docs/*`, `/openapi.json` et `/health/*` passent vers Fastify. Une panne ou SIGTERM arrête les deux processus. La CLI npm reste indépendante.
+Ouvrez http://localhost:3000 . Le superviseur lance Next.js sur `PORT` (3000 par défaut) et Fastify sur le port interne 3001, en boucle locale. Les routes `/v1/*`, `/docs/*`, `/openapi.json` et `/health/*` passent vers Fastify. `/staff/*` n’est transmis que si `STAFF_GATEWAY=1` est défini pour le processus Next.js ; c’est désactivé par défaut, donc les routes du personnel ne sont pas joignables via le site public sans activation. Une panne ou SIGTERM arrête les deux processus. La CLI npm reste indépendante.
 
 En développement, lancez l’API sur 3001 avec `npm run dev:api` et la variable `PORT=3001` adaptée à votre terminal, puis `npm run dev:web`. Si 3001 est occupé, définissez `API_INTERNAL_ORIGIN=http://127.0.0.1:4101` avant la compilation Next.js et `API_INTERNAL_PORT=4101` au démarrage. Les réécritures Next sont déterminées à la compilation : ces réglages doivent correspondre.
 

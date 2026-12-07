@@ -45,7 +45,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node --test --test-concurrency=2 tests/*.test.ts",
-    "test:postgres": "node --test tests/postgres.integration.test.ts tests/domain-postgres.integration.test.ts",
+    "test:postgres": "node --test tests/postgres.integration.test.ts tests/domain-postgres.integration.test.ts apps/api/tests/staff-store.integration.test.ts",
     "dev:api": "npm run build && npm run dev --workspace @242places/api",
     "build:api": "npm run build && npm run build --workspace @242places/api",
     "start:api": "npm run start --workspace @242places/api",
