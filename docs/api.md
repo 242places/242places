@@ -168,7 +168,7 @@ Successful data responses supply an `ETag` and a five-minute public cache lifeti
 |---|---|---|
 | `API_HOST` | `127.0.0.1` | Listening address; use an explicit external bind when hosting |
 | `PORT` | `3000` | TCP port |
-| `API_RATE_LIMIT_MAX` | `60` | Maximum requests per client per minute |
+| `API_RATE_LIMIT_MAX` | `60` | Maximum requests per minute for each address Fastify sees. Behind the site gateway, all visitors share one budget; set 600 in production ([deployment guide](deployment.md#rate-limit)) |
 | `TRUSTED_PROXIES` | Unset | Explicit trusted proxy IP addresses/restricted CIDRs, separated by commas; `/0` ranges are refused |
 
 The API allows browser access to public read-only resources without credentials. Rate limiting is in memory and applies per process, not as a global multi-instance quota. Forwarded addresses are trusted only through configured proxy rules; configure these for the actual host before relying on client-IP limits. Terminate HTTPS at the chosen host or reverse proxy.
