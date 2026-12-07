@@ -65,6 +65,7 @@ Explore the [public Congo directory](https://two42places.onrender.com/) or open 
 | [Formats and tables](docs/formats.md) | [Formats et tables](docs/formats.fr.md) |
 | [Database import](docs/seeding.md) | [Import en base](docs/seeding.fr.md) |
 | [Reference and sources](docs/congo-reference.md) | [Référentiel et sources](docs/congo-reference.fr.md) |
+| [Data reuse and attribution](docs/data-reuse.md) | [Réutilisation et attribution](docs/data-reuse.fr.md) |
 | [Migration](docs/migration.md) | [Migration](docs/migration.fr.md) |
 | [HTTP API](docs/api.md) | [API HTTP](docs/api.fr.md) |
 | [Deployment](docs/deployment.md) | [Déploiement](docs/deployment.fr.md) |
