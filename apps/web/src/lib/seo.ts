@@ -1,7 +1,7 @@
 import type { Metadata, MetadataRoute } from "next";
 import type { Locale } from "./i18n.ts";
 export const siteOrigin = (
-  process.env.PUBLIC_SITE_URL ?? "https://two42places.onrender.com"
+  process.env.PUBLIC_SITE_URL ?? "https://242places.com"
 ).replace(/\/$/, "");
 function languages(path: string) {
   return {
