@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { headers } from "next/headers";
 import { Suspense } from "react";
 import { details } from "@/lib/catalog";
 import { text, label, type Locale } from "@/lib/i18n";
@@ -45,10 +46,12 @@ export default async function PlacePage({
       notFound();
     throw error;
   }
+  const nonce = (await headers()).get("x-242places-csp-nonce") ?? undefined;
   return (
     <section className="container place-page">
       <script
         type="application/ld+json"
+        nonce={nonce}
         dangerouslySetInnerHTML={{
           __html: jsonLd({
             "@context": "https://schema.org",

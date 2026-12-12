@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { FeaturedPlaces } from "@/components/featured-places";
 import { CityImage } from "@/components/city-image";
 import { notFound } from "next/navigation";
@@ -35,11 +36,13 @@ export default async function Home({
 }) {
   const { locale } = await params,
     { coverage, featured } = await overview();
+  const nonce = (await headers()).get("x-242places-csp-nonce") ?? undefined;
   if (locale !== "fr" && locale !== "en") notFound();
   return (
     <>
       <script
         type="application/ld+json"
+        nonce={nonce}
         dangerouslySetInnerHTML={{
           __html: jsonLd({
             "@context": "https://schema.org",
