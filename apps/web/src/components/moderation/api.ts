@@ -1,10 +1,10 @@
 export type ProposalStatus = "pending" | "changes-requested" | "rejected" | "approved" | "published";
-export type QueueFilter = ProposalStatus | "all";
+export type QueueFilter = ProposalStatus | "all" | "resolved";
 export type ProposalType = "correction" | "new-place" | "observation" | "duplicate";
 export type DecisionAction = "request-changes" | "reject" | "approve";
 
 export type Session = {
-  member: { roles: readonly string[] };
+  member: { email?: string; roles: readonly string[] };
   csrfToken: string;
 };
 
@@ -55,7 +55,7 @@ export function safeSourceUrl(source: string): string | undefined {
   }
 }
 
-async function request(path: string, options?: RequestInit): Promise<Response> {
+export async function request(path: string, options?: RequestInit): Promise<Response> {
   const response = await fetch(path, { credentials: "same-origin", cache: "no-store", ...options });
   if (!response.ok) throw new ModerationError(response.status);
   return response;

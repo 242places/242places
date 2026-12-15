@@ -215,3 +215,17 @@ figcaption {
 .brand > span { display: block; translate: 0 1px; }
 
 .site-header a:has(.brand):hover, .site-footer a:has(.brand):hover, footer a:has(.brand):hover { color: inherit; }
+
+.moderation-signin-action,
+.moderation-signin-action:hover,
+.moderation-signin-action:visited {
+  color: #171717;
+  background: #fafafa;
+}
+.moderation-signin-action:hover {
+  background: #e5e5e5;
+}
+.moderation-signin-action:focus-visible {
+  outline: 2px solid var(--foreground);
+  outline-offset: 3px;
+}

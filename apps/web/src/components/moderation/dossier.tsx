@@ -1,42 +1,45 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { ArrowUpRight } from "lucide-react";
+import * as Dialog from "@radix-ui/react-dialog";
+import * as Menu from "@radix-ui/react-dropdown-menu";
+import { ArrowUpRight, ChevronDown, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { text, type Locale } from "@/lib/i18n";
 import { contributionPhotoUrl, ModerationError, recordDecision, safeSourceUrl, setContributionPhotoRemoved, type Decision, type DecisionAction, type Proposal } from "./api";
 import { actionLabels, comparisonLabel, statusLabels } from "./copy";
 
-const decisionActions = ["request-changes", "reject", "approve"] as const;
+const menuItem = "flex min-h-10 cursor-default items-center rounded-md px-3 text-sm outline-none data-[highlighted]:bg-muted";
+const menuContent = "z-50 min-w-48 rounded-lg border border-border bg-background p-1 shadow-md";
 
 function DecisionForm({ proposal, locale, csrfToken, onSaved, onConflict, onExpired }: {
   proposal: Proposal;
   locale: Locale;
   csrfToken: string;
-  onSaved: () => void;
+  onSaved: (decision: DecisionAction) => void;
   onConflict: () => void;
   onExpired: () => void;
 }) {
+  const [action, setAction] = useState<DecisionAction>();
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
   const previousAttempt = useRef<Decision | null>(null);
   const actions = actionLabels(locale);
 
-  async function submit(decision: DecisionAction) {
-    if (saving || !reason.trim()) return;
+  async function submit() {
+    if (saving || !action || !reason.trim()) return;
     const previous = previousAttempt.current;
     const cleanReason = reason.trim();
-    const requestId = previous?.decision === decision && previous.reason === cleanReason
-      ? previous.requestId
-      : crypto.randomUUID();
-    const attempt = { decision, reason: cleanReason, revision: proposal.revision, requestId };
+    const requestId = previous?.decision === action && previous.reason === cleanReason
+      ? previous.requestId : crypto.randomUUID();
+    const attempt = { decision: action, reason: cleanReason, revision: proposal.revision, requestId };
     previousAttempt.current = attempt;
     setSaving(true);
     setError(false);
     try {
       await recordDecision(proposal.id, attempt, csrfToken);
-      onSaved();
+      onSaved(action);
     } catch (error) {
       if (error instanceof ModerationError && error.status === 409) onConflict();
       else if (error instanceof ModerationError && error.status === 401) onExpired();
@@ -46,39 +49,52 @@ function DecisionForm({ proposal, locale, csrfToken, onSaved, onConflict, onExpi
     }
   }
 
-  return (
-    <div className="rounded-lg border border-border p-4">
-      <label className="block text-sm font-medium" htmlFor="moderation-reason">
-        {text(locale, "Motif de la décision", "Reason for the decision")}
-      </label>
-      <textarea
-        id="moderation-reason"
-        className="mt-2 min-h-24 w-full rounded-md border border-input bg-background p-3 text-sm"
-        maxLength={2000}
-        value={reason}
-        onChange={(event) => setReason(event.target.value)}
-      />
-      {error && (
-        <p className="mt-2 text-sm" role="alert">
-          {text(locale, "La décision n’a pas été confirmée. Réessayez.", "The decision was not confirmed. Try again.")}
-        </p>
-      )}
-      <div className="mt-4 flex flex-wrap justify-end gap-2" aria-busy={saving}>
-        {decisionActions.map((action) => (
-          <Button
-            key={action}
-            type="button"
-            className="rounded-full"
-            variant={action === "approve" ? "default" : "outline"}
-            disabled={saving || !reason.trim()}
-            onClick={() => void submit(action)}
-          >
-            {actions[action]}
-          </Button>
-        ))}
-      </div>
-    </div>
-  );
+  return <div className="flex flex-wrap items-center gap-2">
+    <Button onClick={() => setAction("approve")}>{actions.approve}</Button>
+    <Menu.Root modal={false}>
+      <Menu.Trigger asChild><Button variant="outline">
+        {text(locale, "Autres décisions", "Other decisions")} <ChevronDown aria-hidden="true" />
+      </Button></Menu.Trigger>
+      <Menu.Portal><Menu.Content align="end" sideOffset={6} className={menuContent}>
+        <Menu.Item className={menuItem} onSelect={() => setAction("request-changes")}>{actions["request-changes"]}</Menu.Item>
+        <Menu.Item className={menuItem} onSelect={() => setAction("reject")}>{actions.reject}</Menu.Item>
+      </Menu.Content></Menu.Portal>
+    </Menu.Root>
+    <Dialog.Root open={Boolean(action)} onOpenChange={open => {
+      if (!open && !saving) { setAction(undefined); setReason(""); setError(false); }
+    }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/55" />
+        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-background p-6 shadow-xl">
+          <Dialog.Title className="pr-8 text-lg font-semibold">{action && actions[action]}</Dialog.Title>
+          <Dialog.Description className="mb-4 mt-1 text-sm text-muted-foreground">
+            {action === "approve" ? text(locale, "La proposition sera approuvée et restera en attente de publication.",
+              "The proposal will be approved and remain unpublished.")
+              : text(locale, "Le motif sera conservé dans la décision de ce dossier.", "The reason will be kept with this decision.")}
+          </Dialog.Description>
+          <Dialog.Close asChild><Button variant="ghost" size="icon" className="absolute right-3 top-3"
+            disabled={saving} aria-label={text(locale, "Fermer", "Close")}><X aria-hidden="true" /></Button></Dialog.Close>
+          <form onSubmit={event => { event.preventDefault(); void submit(); }}>
+            <label className="block text-sm font-medium" htmlFor="moderation-reason">
+              {text(locale, "Motif de la décision", "Reason for the decision")}
+            </label>
+            <textarea id="moderation-reason" required maxLength={1000}
+              className="mt-2 min-h-24 w-full rounded-md border border-input bg-background p-3 text-sm"
+              value={reason} onChange={event => setReason(event.target.value)} />
+            {error && <p className="mt-2 text-sm" role="alert">
+              {text(locale, "La décision n’a pas été confirmée. Réessayez.", "The decision was not confirmed. Try again.")}
+            </p>}
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              <Dialog.Close asChild><Button type="button" variant="outline" disabled={saving}>{text(locale, "Annuler", "Cancel")}</Button></Dialog.Close>
+              <Button type="submit" variant={action === "reject" ? "destructive" : "default"} disabled={saving || !reason.trim()}>
+                {saving ? text(locale, "Enregistrement…", "Saving…") : text(locale, "Confirmer la décision", "Confirm decision")}
+              </Button>
+            </div>
+          </form>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
+  </div>;
 }
 
 function mapUrl(location: Proposal["location"]): string | undefined {
@@ -90,11 +106,12 @@ function mapUrl(location: Proposal["location"]): string | undefined {
     "#map=16/" + latitude + "/" + longitude;
 }
 
-export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onConflict, onExpired }: {
+export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPhotoSaved, onConflict, onExpired }: {
   proposal: Proposal;
   locale: Locale;
   csrfToken: string;
-  onSaved: () => void;
+  onSaved: (decision: DecisionAction) => void;
+  onPhotoSaved: () => void;
   onConflict: () => void;
   onExpired: () => void;
 }) {
@@ -113,7 +130,7 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onCo
     setPhotoError(false);
     try {
       await setContributionPhotoRemoved(proposal.id, slot, removed, proposal.revision, csrfToken);
-      onSaved();
+      onPhotoSaved();
     } catch (error) {
       if (error instanceof ModerationError && error.status === 409) onConflict();
       else if (error instanceof ModerationError && error.status === 401) onExpired();
@@ -129,7 +146,7 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onCo
         <span className="inline-block rounded-full bg-muted px-3 py-1 text-xs font-medium">
           {statusLabels(locale)[proposal.status]}
         </span>
-        <h2 className="mt-3 text-2xl font-semibold tracking-tight">{proposal.title}</h2>
+        <h1 className="mt-3 text-balance text-2xl font-semibold tracking-tight">{proposal.title}</h1>
         {proposal.parentLabel && <p className="mt-1 text-sm text-muted-foreground">{proposal.parentLabel}</p>}
       </div>
       {!!proposal.photos?.length && (
@@ -144,10 +161,18 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onCo
                     alt={text(locale, "Photo proposée", "Proposed photo") + " " + slot} />
                 </a>
                 {removed && <p className="text-sm">{text(locale, "Retirée", "Removed")}</p>}
-                {canReview && <Button type="button" size="sm" variant="outline" disabled={changingPhoto}
-                  onClick={() => void changePhoto(slot, !removed)}>
-                  {removed ? text(locale, "Restaurer", "Restore") : text(locale, "Retirer", "Remove")}
-                </Button>}
+                {canReview && <Menu.Root modal={false}>
+                  <Menu.Trigger asChild><Button type="button" size="sm" variant="ghost" disabled={changingPhoto}
+                    aria-label={text(locale, "Options de la photo ", "Photo options ") + slot}>
+                    {text(locale, "Options", "Options")} <ChevronDown aria-hidden="true" />
+                  </Button></Menu.Trigger>
+                  <Menu.Portal><Menu.Content align="start" sideOffset={4} className={menuContent}>
+                    <Menu.Item className={menuItem} onSelect={() => void changePhoto(slot, !removed)}>
+                      {removed ? text(locale, "Réintégrer la photo", "Include photo again")
+                        : text(locale, "Exclure cette photo de la proposition", "Exclude this photo from the proposal")}
+                    </Menu.Item>
+                  </Menu.Content></Menu.Portal>
+                </Menu.Root>}
               </li>
             ))}
           </ul>
@@ -210,9 +235,9 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onCo
           </section>
         )}
       </div>
-      <details className="border-b border-border pb-4 text-sm">
+      {proposal.history.length > 0 && <details className="border-b border-border pb-4 text-sm">
         <summary className="cursor-pointer font-medium">
-          {text(locale, "Historique de la proposition", "Proposal history")}
+          {text(locale, "Décisions précédentes", "Previous decisions")}
         </summary>
         {proposal.history.length ? (
           <ol className="mt-3 space-y-3">
@@ -225,7 +250,7 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onCo
             ))}
           </ol>
         ) : <p className="mt-3 text-muted-foreground">{text(locale, "Aucune décision.", "No decisions yet.")}</p>}
-      </details>
+      </details>}
       {canReview && (
         <DecisionForm
           key={proposal.id + "-" + proposal.revision}

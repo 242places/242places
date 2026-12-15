@@ -1,117 +1,57 @@
 "use client";
 
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Check, ChevronRight, History, Inbox, LogOut } from "lucide-react";
+import { ArrowLeft, ChevronRight, Globe2, Inbox, LogOut, MapPinPlus, PanelLeft, ShieldCheck } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
+import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
+import { Table, TableHead, TableCell } from "@/components/ui/table";
 import { text, type Locale } from "@/lib/i18n";
 import { ContributionDossier } from "./dossier";
 import { proposalType, statusLabels } from "./copy";
+import { ModerationSignIn } from "./sign-in";
+import { StaffAccessPanel } from "./staff-access";
+import { StaffPlacePanel } from "./place-draft";
 import {
   endSession, getContribution, getContributions, getSession, ModerationError,
   type Proposal, type ProposalSummary, type QueueFilter, type Session,
 } from "./api";
 
-const sections = ["review", "approved", "history"] as const;
-type Section = typeof sections[number];
-const sectionIcon = { review: Inbox, approved: Check, history: History };
-
-function sectionLabel(locale: Locale, section: Section): string {
-  if (section === "review") return text(locale, "File de revue", "Review queue");
-  if (section === "approved") return text(locale, "Approuvées", "Approved");
-  return text(locale, "Historique", "History");
-}
-
-function isExpired(error: unknown): boolean {
-  return error instanceof ModerationError && error.status === 401;
-}
-
-function Sidebar({ locale, section, chooseSection, signOut }: {
-  locale: Locale;
-  section: Section;
-  chooseSection?: (section: Section) => void;
-  signOut?: () => void;
-}) {
-  const otherLocale = locale === "fr" ? "en" : "fr";
-  return (
-    <aside className="flex flex-col gap-6 border-b border-border bg-background px-5 py-6 md:sticky md:top-0 md:h-dvh md:border-r md:border-b-0">
-      <div className="flex flex-wrap items-center justify-between gap-3 md:justify-start">
-        <a href={"/" + locale} aria-label="242Places"><Brand /></a>
-        <a
-          className="rounded-full px-2 py-1 text-xs font-medium text-muted-foreground hover:bg-muted"
-          href={"/" + otherLocale + "/admin"}
-          hrefLang={otherLocale}
-          aria-label={text(locale, "Passer en anglais", "Switch to French")}
-        >
-          {otherLocale.toUpperCase()}
-        </a>
-      </div>
-      {chooseSection && (
-        <nav aria-label={text(locale, "Navigation de modération", "Moderation navigation")} className="flex flex-wrap gap-2 md:flex-col">
-          {sections.map((item) => {
-            const Icon = sectionIcon[item];
-            return (
-              <Button
-                key={item}
-                className="justify-start rounded-full"
-                type="button"
-                variant={section === item ? "secondary" : "ghost"}
-                aria-current={section === item ? "page" : undefined}
-                onClick={() => chooseSection(item)}
-              >
-                <Icon aria-hidden="true" /> {sectionLabel(locale, item)}
-              </Button>
-            );
-          })}
-        </nav>
-      )}
-      {signOut && (
-        <Button variant="ghost" className="w-fit rounded-full md:mt-auto" type="button" onClick={signOut}>
-          <LogOut aria-hidden="true" /> {text(locale, "Se déconnecter", "Sign out")}
-        </Button>
-      )}
-    </aside>
-  );
-}
+type Section = "queue" | "places" | "access";
+type LoadState<T> = { type: "pending" } | { type: "failed" } | { type: "loaded"; value: T };
+const pending = { type: "pending" } as const;
+const contributionViews = ["pending", "changes-requested", "resolved"] as const;
+const isExpired = (error: unknown) => error instanceof ModerationError && error.status === 401;
 
 function Loading({ locale }: { locale: Locale }) {
-  return <p role="status" className="text-sm text-muted-foreground">{text(locale, "Chargement…", "Loading…")}</p>;
+  return <p role="status" className="py-6 text-sm text-muted-foreground">{text(locale, "Chargement…", "Loading…")}</p>;
 }
 
 function LoadError({ locale, retry }: { locale: Locale; retry: () => void }) {
-  return (
-    <div className="space-y-3">
-      <p role="alert" className="text-sm">
-        {text(locale, "La modération est momentanément indisponible.", "Moderation is temporarily unavailable.")}
-      </p>
-      <Button variant="outline" className="rounded-full" onClick={retry}>
-        {text(locale, "Réessayer", "Try again")}
-      </Button>
-    </div>
-  );
+  return <div className="space-y-3 rounded-lg border border-border p-5">
+    <p role="alert" className="text-sm">{text(locale, "Impossible de charger les données.", "Could not load the data.")}</p>
+    <Button variant="outline" onClick={retry}>{text(locale, "Réessayer", "Try again")}</Button>
+  </div>;
 }
 
-type LoadState<T> = { type: "pending" } | { type: "failed" } | { type: "loaded"; value: T };
-const pending = { type: "pending" } as const;
-
-function Dossier({ locale, id, session, onSaved, onConflict, onExpired }: {
+function Dossier({ locale, id, session, onDecided, onExpired }: {
   locale: Locale;
   id: string;
   session: Session;
-  onSaved: () => void;
-  onConflict: () => void;
+  onDecided: (decision: string) => void;
   onExpired: () => void;
 }) {
   const [state, setState] = useState<LoadState<Proposal>>(pending);
   const [version, setVersion] = useState(0);
+  const [conflict, setConflict] = useState(false);
   const reload = () => {
     setState(pending);
-    setVersion((current) => current + 1);
+    setVersion(current => current + 1);
   };
   useEffect(() => {
     const controller = new AbortController();
     getContribution(id, controller.signal).then(
-      (value) => { if (!controller.signal.aborted) setState({ type: "loaded", value }); },
+      value => { if (!controller.signal.aborted) setState({ type: "loaded", value }); },
       (error: unknown) => {
         if (controller.signal.aborted) return;
         if (isExpired(error)) onExpired();
@@ -120,41 +60,43 @@ function Dossier({ locale, id, session, onSaved, onConflict, onExpired }: {
     );
     return () => controller.abort();
   }, [id, version, onExpired]);
-  if (state.type === "pending") return <Loading locale={locale} />;
-  if (state.type === "failed") return <LoadError locale={locale} retry={reload} />;
-  return (
-    <ContributionDossier
-      proposal={state.value}
-      locale={locale}
-      csrfToken={session.csrfToken}
-      onSaved={onSaved}
-      onConflict={() => { onConflict(); reload(); }}
-      onExpired={onExpired}
-    />
-  );
+  return <>
+    {conflict && <p role="alert" className="mb-4 rounded-md border border-border p-3 text-sm">
+      {text(locale, "La proposition a changé. Relisez la dernière version.", "This proposal changed. Review the latest version before deciding.")}
+    </p>}
+    {state.type === "pending" && <Loading locale={locale} />}
+    {state.type === "failed" && <LoadError locale={locale} retry={reload} />}
+    {state.type === "loaded" && <ContributionDossier
+      proposal={state.value} locale={locale} csrfToken={session.csrfToken}
+      onSaved={onDecided} onPhotoSaved={reload}
+      onConflict={() => { setConflict(true); reload(); }} onExpired={onExpired}
+    />}
+  </>;
 }
 
-function Queue({ locale, session, section, onExpired }: {
+function Queue({ locale, session, initialId, onExpired }: {
   locale: Locale;
   session: Session;
-  section: Section;
+  initialId?: string;
   onExpired: () => void;
 }) {
-  const [filter, setFilter] = useState<QueueFilter>(section === "review" ? "pending" : section === "approved" ? "approved" : "all");
+  const [filter, setFilter] = useState<QueueFilter>("pending");
   const [state, setState] = useState<LoadState<ProposalSummary[]>>(pending);
-  const [selectedId, setSelectedId] = useState<string>();
+  const [selected, setSelected] = useState(initialId);
   const [version, setVersion] = useState(0);
-  const [notice, setNotice] = useState<"saved" | "conflict">();
+  const [notice, setNotice] = useState("");
   const titles = statusLabels(locale);
-  const reload = () => {
-    setState(pending);
-    setVersion((current) => current + 1);
+  const labels = {
+    pending: text(locale, "À examiner", "Needs review"),
+    "changes-requested": text(locale, "Précisions demandées", "Awaiting details"),
+    resolved: text(locale, "Traitées", "Processed"),
   };
-
+  const reload = () => { setState(pending); setVersion(current => current + 1); };
   useEffect(() => {
+    if (selected) return;
     const controller = new AbortController();
     getContributions(filter, controller.signal).then(
-      (value) => { if (!controller.signal.aborted) setState({ type: "loaded", value }); },
+      value => { if (!controller.signal.aborted) setState({ type: "loaded", value }); },
       (error: unknown) => {
         if (controller.signal.aborted) return;
         if (isExpired(error)) onExpired();
@@ -162,104 +104,95 @@ function Queue({ locale, session, section, onExpired }: {
       },
     );
     return () => controller.abort();
-  }, [filter, version, onExpired]);
+  }, [filter, version, selected, onExpired]);
 
+  if (selected) return <>
+    <Button variant="ghost" className="-ml-3 mb-5" onClick={() => setSelected(undefined)}>
+      <ArrowLeft aria-hidden="true" />{text(locale, "Retour aux contributions", "Back to contributions")}
+    </Button>
+    <Dossier key={selected} locale={locale} id={selected} session={session} onExpired={onExpired}
+      onDecided={decision => {
+        setFilter(decision === "request-changes" ? "changes-requested" : "resolved");
+        setNotice(decision === "approve"
+          ? text(locale, "Proposition approuvée. Elle est en attente de publication.", "Proposal approved. It is awaiting publication.")
+          : decision === "reject"
+            ? text(locale, "Proposition refusée.", "Proposal rejected.")
+            : text(locale, "Demande de précisions enregistrée.", "Request for details saved."));
+        setSelected(undefined);
+        reload();
+      }}
+    />
+  </>;
+
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Africa/Brazzaville" });
   const items = state.type === "loaded" ? state.value : [];
-  const current = items.find(({ id }) => id === selectedId) ?? items[0];
-  const filters: QueueFilter[] = section === "review"
-    ? ["pending", "changes-requested"]
-    : section === "approved" ? ["approved", "published"] : ["all", "rejected", "published"];
-
-  return (
-    <>
-      <h1 className="mb-5 text-3xl font-semibold tracking-tight">{sectionLabel(locale, section)}</h1>
-      {notice === "saved" && (
-        <p role="status" className="mb-4 text-sm">{text(locale, "La décision a été enregistrée.", "The decision was saved.")}</p>
-      )}
-      {notice === "conflict" && (
-        <p role="alert" className="mb-4 text-sm">
-          {text(locale, "La proposition a changé. Relisez sa dernière version avant de décider.", "This proposal changed. Review the latest version before deciding.")}
-        </p>
-      )}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(12rem,16rem)_minmax(0,1fr)]">
-        <section className="min-w-0 space-y-4" aria-label={text(locale, "Contributions", "Contributions")}>
-          <label className="block text-sm font-medium" htmlFor="moderation-filter">{text(locale, "Statut", "Status")}</label>
-          <select
-            id="moderation-filter"
-            className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-            value={filter}
-            onChange={(event) => {
-              setNotice(undefined);
-              setSelectedId(undefined);
-              setState(pending);
-              setFilter(event.target.value as QueueFilter);
-            }}
-          >
-            {filters.map((value) => (
-              <option key={value} value={value}>
-                {value === "all" ? text(locale, "Toutes", "All") : titles[value]}
-              </option>
-            ))}
-          </select>
-          {state.type === "pending" && <Loading locale={locale} />}
-          {state.type === "failed" && <LoadError locale={locale} retry={reload} />}
-          {state.type === "loaded" && (
-            items.length ? (
-              <ul className="divide-y divide-border">
-                {items.map((item) => (
-                  <li key={item.id}>
-                    <Button
-                      type="button"
-                      className="h-auto min-h-14 w-full justify-between rounded-full px-4 py-2 text-left whitespace-normal"
-                      variant={current?.id === item.id ? "secondary" : "ghost"}
-                      aria-pressed={current?.id === item.id}
-                      onClick={() => { setNotice(undefined); setSelectedId(item.id); }}
-                    >
-                      <span className="min-w-0 wrap-anywhere">
-                        <span className="block font-semibold">{item.title}</span>
-                        <span className="block text-xs text-muted-foreground">{proposalType(locale, item.type)}</span>
-                      </span>
-                      <ChevronRight aria-hidden="true" />
-                    </Button>
-                  </li>
-                ))}
-              </ul>
-            ) : <p className="text-sm text-muted-foreground">{text(locale, "Aucune contribution à afficher.", "No contributions to display.")}</p>
-          )}
-        </section>
-        {current && (
-          <Dossier
-            key={current.id}
-            id={current.id}
-            locale={locale}
-            session={session}
-            onExpired={onExpired}
-            onSaved={() => { setNotice("saved"); reload(); }}
-            onConflict={() => setNotice("conflict")}
-          />
-        )}
-      </div>
-    </>
-  );
+  return <>
+    <h1 className="text-2xl font-semibold tracking-tight">{text(locale, "Contributions", "Contributions")}</h1>
+    <div className="mb-4 mt-5 flex flex-wrap gap-1 border-b border-border" role="group"
+      aria-label={text(locale, "Filtrer les contributions", "Filter contributions")}>
+      {contributionViews.map(view => <Button key={view} variant="ghost" aria-pressed={filter === view}
+        className="min-h-10 rounded-none border-b-2 border-transparent px-3 text-muted-foreground aria-pressed:border-foreground aria-pressed:text-foreground"
+        onClick={() => { if (view !== filter) { setNotice(""); setState(pending); setFilter(view); } }}>
+        {labels[view]}
+      </Button>)}
+    </div>
+    {notice && <p role="status" className="mb-4 rounded-md border border-border bg-muted/40 px-4 py-3 text-sm">{notice}</p>}
+    {state.type === "pending" && <Loading locale={locale} />}
+    {state.type === "failed" && <LoadError locale={locale} retry={reload} />}
+    {state.type === "loaded" && <div className="overflow-hidden rounded-lg border border-border">
+      <Table aria-label={text(locale, "Contributions", "Contributions")}>
+        <thead className="border-b border-border bg-muted/50">
+          <tr>
+            <TableHead>{text(locale, "Proposition", "Proposal")}</TableHead>
+            <TableHead className="hidden md:table-cell">{text(locale, "Type", "Type")}</TableHead>
+            <TableHead>{text(locale, "Statut", "Status")}</TableHead>
+            <TableHead className="hidden lg:table-cell">{text(locale, "Reçue le", "Received")}</TableHead>
+            <TableHead className="w-px"><span className="sr-only">{text(locale, "Action", "Action")}</span></TableHead>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-border">
+          {items.map(item => <tr key={item.id} className="hover:bg-muted/40">
+            <TableCell className="wrap-anywhere font-medium">
+              {item.title}<span className="mt-1 block text-xs font-normal text-muted-foreground md:hidden">{proposalType(locale, item.type)}</span>
+            </TableCell>
+            <TableCell className="hidden text-muted-foreground md:table-cell">{proposalType(locale, item.type)}</TableCell>
+            <TableCell><span className="inline-flex whitespace-nowrap rounded-full bg-muted px-2 py-1 text-xs font-medium">{titles[item.status]}</span></TableCell>
+            <TableCell className="hidden whitespace-nowrap text-muted-foreground tabular-nums lg:table-cell">{date.format(new Date(item.createdAt))}</TableCell>
+            <TableCell className="px-1 sm:px-4">
+              <Button variant="ghost" className="min-h-10 min-w-10" aria-label={text(locale, "Ouvrir ", "Open ") + item.title}
+                onClick={() => setSelected(item.id)}>
+                <span className="hidden sm:inline">{text(locale, "Ouvrir", "Open")}</span><ChevronRight aria-hidden="true" />
+              </Button>
+            </TableCell>
+          </tr>)}
+          {!items.length && <tr><td colSpan={5} className="px-4 py-10 text-center text-sm text-muted-foreground">
+            {filter === "resolved" ? text(locale, "Aucune proposition traitée.", "No processed proposals.")
+              : filter === "changes-requested" ? text(locale, "Aucune proposition en attente de précisions.", "No proposals awaiting details.")
+              : text(locale, "Aucune proposition à examiner.", "No proposals to review.")}
+          </td></tr>}
+        </tbody>
+      </Table>
+    </div>}
+  </>;
 }
 
 type SessionState = LoadState<Session> | { type: "anonymous" };
-export function ModerationWorkspace({ locale }: { locale: Locale }) {
-  const [session, setSession] = useState<SessionState>(pending);
-  const [section, setSection] = useState<Section>("review");
+export function ModerationWorkspace({ locale, initialSession }: { locale: Locale; initialSession?: Session }) {
+  const [session, setSession] = useState<SessionState>(initialSession ? { type: "loaded", value: initialSession } : pending);
+  const [section, setSection] = useState<Section>("queue");
+  const [draftId, setDraftId] = useState<string>();
   const [version, setVersion] = useState(0);
   const [signOutError, setSignOutError] = useState(false);
-  const expire = useCallback(() => setSession({ type: "anonymous" }), []);
+  const expire = useCallback(() => {
+    if (initialSession) window.location.assign(`/${locale}/admin/login`);
+    else setSession({ type: "anonymous" });
+  }, [initialSession, locale]);
 
   useEffect(() => {
+    if (initialSession) return;
     const controller = new AbortController();
     getSession(controller.signal).then(
-      (value) => {
-        if (controller.signal.aborted) return;
-        if (value.member.roles.some((role) => role === "reviewer" || role === "publisher")) {
-          setSession({ type: "loaded", value });
-        } else setSession({ type: "failed" });
-      },
+      value => { if (!controller.signal.aborted) setSession({ type: "loaded", value }); },
       (error: unknown) => {
         if (controller.signal.aborted) return;
         if (isExpired(error)) expire();
@@ -267,49 +200,89 @@ export function ModerationWorkspace({ locale }: { locale: Locale }) {
       },
     );
     return () => controller.abort();
-  }, [version, expire]);
+  }, [version, expire, initialSession]);
 
   async function signOut() {
     if (session.type !== "loaded") return;
     setSignOutError(false);
-    try {
-      await endSession(session.value.csrfToken);
-      expire();
-    } catch (error) {
-      if (isExpired(error)) expire();
-      else setSignOutError(true);
-    }
+    try { await endSession(session.value.csrfToken); expire(); }
+    catch (error) { if (isExpired(error)) expire(); else setSignOutError(true); }
   }
 
-  let content: ReactNode;
-  if (session.type === "pending") content = <Loading locale={locale} />;
-  else if (session.type === "failed") content = <LoadError locale={locale} retry={() => {
-    setSession(pending);
-    setVersion((current) => current + 1);
-  }} />;
-  else if (session.type === "anonymous") {
-    content = (
-      <Button className="rounded-full" asChild>
-        <a href="/staff/auth/start">{text(locale, "Se connecter", "Sign in")}</a>
-      </Button>
-    );
-  } else content = <Queue key={section} locale={locale} session={session.value} section={section} onExpired={expire} />;
+  if (session.type === "anonymous") return <ModerationSignIn locale={locale} />;
+  if (session.type === "pending") return <main className="mx-auto max-w-md px-5 py-12"><Loading locale={locale} /></main>;
+  if (session.type === "failed") return <main className="mx-auto max-w-md px-5 py-12"><LoadError locale={locale} retry={() => {
+    setSession(pending); setVersion(current => current + 1);
+  }} /></main>;
 
+  const roles = session.value.member.roles;
+  const review = roles.some(role => role === "reviewer" || role === "publisher");
+  const navigation: { key: Section; icon: typeof Inbox; label: string }[] = [];
+  if (review) navigation.push(
+    { key: "queue", icon: Inbox, label: text(locale, "Contributions", "Contributions") },
+    { key: "places", icon: MapPinPlus, label: text(locale, "Lieux", "Places") },
+  );
+  if (roles.includes("access-admin")) navigation.push({ key: "access", icon: ShieldCheck, label: text(locale, "Accès", "Access") });
+  const visible = navigation.find(item => item.key === section) ?? navigation[0];
+  if (!visible) return <ModerationSignIn locale={locale} denied />;
+  function select(key: Section) { setDraftId(undefined); setSection(key); }
+
+  function nav(mobile = false) {
+    return <nav aria-label={text(locale, "Navigation du back-office", "Back office navigation")} className="grid gap-1">
+      {navigation.map(({ key, icon: Icon, label }) => {
+        const button = <Button variant="ghost" className="min-h-10 w-full justify-start gap-2.5 aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
+          aria-current={key === visible.key ? "page" : undefined} onClick={() => select(key)}>
+          <Icon aria-hidden="true" />{label}
+        </Button>;
+        return mobile ? <SheetClose key={key} asChild>{button}</SheetClose> : <div key={key}>{button}</div>;
+      })}
+    </nav>;
+  }
+  let content: ReactNode;
+  if (visible.key === "places") content = <StaffPlacePanel locale={locale} session={session.value} onExpired={expire}
+    onCreated={id => { setDraftId(id); setSection("queue"); }} />;
+  else if (visible.key === "access") content = <StaffAccessPanel locale={locale} session={session.value} onExpired={expire} />;
+  else content = <Queue locale={locale} session={session.value} onExpired={expire} initialId={draftId} />;
+
+  const other = locale === "fr" ? "en" : "fr";
   return (
-    <div lang={locale} className="min-h-dvh md:grid md:grid-cols-[14rem_minmax(0,1fr)]">
+    <div lang={locale} className="min-h-dvh md:grid md:grid-cols-[13rem_minmax(0,1fr)]">
       <a className="skip-link" href="#moderation-main">{text(locale, "Aller au contenu", "Skip to content")}</a>
-      <Sidebar
-        locale={locale}
-        section={section}
-        chooseSection={session.type === "loaded" ? setSection : undefined}
-        signOut={session.type === "loaded" ? () => void signOut() : undefined}
-      />
-      <main id="moderation-main" className="mx-auto w-full max-w-[90rem] min-w-0 px-5 py-7 md:px-8">
-        {signOutError && (
-          <p role="alert" className="mb-4 text-sm">{text(locale, "La déconnexion a échoué. Réessayez.", "Sign-out failed. Try again.")}</p>
-        )}
-        {content}
-      </main>
+      <aside className="sticky top-0 hidden h-dvh flex-col gap-5 border-r border-border bg-muted/25 px-3.5 py-4 md:flex">
+        <a href={`/${locale}`} aria-label="242Places" className="mx-2 mt-1 inline-flex w-fit"><Brand /></a>
+        {nav()}
+      </aside>
+      <div className="min-w-0">
+        <header className="flex min-h-14 items-center justify-between gap-2 border-b border-border px-4 md:px-7">
+          <div className="flex min-w-0 items-center gap-2">
+            <Sheet>
+              <SheetTrigger asChild><Button variant="ghost" size="icon" className="size-10 md:hidden"
+                aria-label={text(locale, "Ouvrir le menu", "Open menu")}><PanelLeft aria-hidden="true" /></Button></SheetTrigger>
+              <SheetContent side="left" className="max-w-64 p-4">
+                <SheetTitle className="sr-only">242Places</SheetTitle>
+                <SheetDescription className="sr-only">{text(locale, "Navigation du back-office", "Back office navigation")}</SheetDescription>
+                <a href={`/${locale}`} aria-label="242Places" className="mb-6 inline-flex"><Brand /></a>
+                {nav(true)}
+              </SheetContent>
+            </Sheet>
+            <span className="truncate text-sm font-medium md:hidden">242Places</span>
+          </div>
+          <div className="flex shrink-0 items-center gap-1">
+            <a href={`/${other}/admin`} hrefLang={other} className="inline-flex min-h-10 items-center gap-1.5 rounded-md px-2 text-sm hover:bg-muted"
+              aria-label={text(locale, "Passer en anglais", "Switch to French")}>
+              <Globe2 aria-hidden="true" className="size-4" />{other.toUpperCase()}
+            </a>
+            <Button variant="ghost" size="icon" className="size-10" type="button" onClick={() => void signOut()}
+              aria-label={text(locale, "Se déconnecter", "Sign out")}><LogOut aria-hidden="true" /></Button>
+          </div>
+        </header>
+        <main id="moderation-main" className="mx-auto w-full max-w-6xl px-4 py-6 md:px-7 md:py-8">
+          {signOutError && <p role="alert" className="mb-4 text-sm">
+            {text(locale, "La déconnexion a échoué. Réessayez.", "Sign-out failed. Try again.")}
+          </p>}
+          {content}
+        </main>
+      </div>
     </div>
   );
 }

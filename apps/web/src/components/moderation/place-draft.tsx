@@ -1,0 +1,113 @@
+"use client";
+
+import { useRef, useState, type FormEvent } from "react";
+import { PlaceAutocomplete } from "@/components/place-autocomplete";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { contributionLimits } from "@/lib/contribution-request";
+import { text, type Locale } from "@/lib/i18n";
+import type { Session } from "./api";
+
+export function StaffPlacePanel({ locale, session, onExpired, onCreated }: {
+  locale: Locale;
+  session: Session;
+  onExpired: () => void;
+  onCreated: (id: string) => void;
+}) {
+  const [parentName, setParentName] = useState("");
+  const [parentId, setParentId] = useState("");
+  const [status, setStatus] = useState<"ready" | "saving">("ready");
+  const [error, setError] = useState("");
+  const attempt = useRef<{ payload: string; id: string } | undefined>(undefined);
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (status === "saving") return;
+    const form = new FormData(event.currentTarget);
+    const title = String(form.get("title") ?? "").trim();
+    const description = String(form.get("description") ?? "").trim();
+    const source = String(form.get("source") ?? "").trim();
+    if (!parentId || !title || !description || !source) {
+      setError(text(locale, "Choisis un territoire dans les résultats et complète les autres champs.",
+        "Choose a territory from the results and complete the other fields."));
+      return;
+    }
+    setError("");
+    setStatus("saving");
+    const input = { parentId, title, description, source };
+    const payload = JSON.stringify(input);
+    if (attempt.current?.payload !== payload) attempt.current = { payload, id: crypto.randomUUID() };
+    try {
+      const response = await fetch("/staff/places/drafts", {
+        method: "POST",
+        credentials: "same-origin",
+        cache: "no-store",
+        headers: { "Content-Type": "application/json", "x-242places-csrf": session.csrfToken },
+        body: JSON.stringify({ ...input, requestId: attempt.current.id }),
+      });
+      if (response.status === 401) {
+        onExpired();
+        return;
+      }
+      if (response.status === 409) {
+        attempt.current = undefined;
+        setError(text(locale, "Cette tentative correspond déjà à un autre brouillon. Réessaie pour créer un nouveau dossier.",
+          "This submission already belongs to another draft. Try again to create a new draft."));
+        return;
+      }
+      if (!response.ok) throw new Error("Could not save the draft");
+      const body = await response.json() as { id?: unknown };
+      if (typeof body.id !== "string" || !body.id) throw new Error("Invalid draft response");
+      onCreated(body.id);
+    } catch {
+      setError(text(locale, "Le brouillon n’a pas pu être enregistré. Tes champs sont conservés.",
+        "The draft could not be saved. Your fields are still here."));
+    } finally {
+      setStatus("ready");
+    }
+  }
+
+  return (
+    <section className="max-w-2xl space-y-6">
+      <header className="space-y-1.5">
+        <h1 className="text-2xl font-semibold tracking-tight">{text(locale, "Ajouter un lieu", "Add a place")}</h1>
+        <p className="text-sm text-muted-foreground">
+          {text(locale, "Enregistre un lieu dans la file pour vérification.", "Add a place to the queue for review.")}
+        </p>
+      </header>
+      <form onSubmit={(event) => void submit(event)} className="space-y-5 rounded-xl border border-border p-4 sm:p-6">
+        <fieldset disabled={status === "saving"} className="min-w-0 space-y-5">
+          <div className="grid gap-2">
+            <label htmlFor="staff-place-title" className="text-sm font-medium">{text(locale, "Nom du lieu", "Place name")}</label>
+            <Input id="staff-place-title" name="title" required maxLength={contributionLimits.title} className="h-10" />
+          </div>
+          <div className="contribution-field">
+            <label htmlFor="staff-place-parent" className="text-sm font-medium">
+              {text(locale, "Territoire de rattachement", "Parent territory")}
+            </label>
+            <PlaceAutocomplete locale={locale} resource="" inputId="staff-place-parent" selectionMode="choose"
+              value={parentName} onChange={(value) => { setParentName(value); setParentId(""); }}
+              onSelect={(id, place) => { setParentId(id); setParentName(place.name); }} />
+          </div>
+          <div className="grid gap-2">
+            <label htmlFor="staff-place-description" className="text-sm font-medium">Description</label>
+            <textarea id="staff-place-description" name="description" required rows={3}
+              maxLength={contributionLimits.description}
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" />
+          </div>
+          <div className="grid gap-2">
+            <label htmlFor="staff-place-source" className="text-sm font-medium">Source</label>
+            <Input id="staff-place-source" name="source" required maxLength={contributionLimits.source} className="h-10"
+              placeholder={text(locale, "Lien ou référence", "Link or reference")} />
+          </div>
+        </fieldset>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <div className="flex justify-end">
+          <Button type="submit" className="min-h-10" disabled={status === "saving"}>
+            {status === "saving" ? text(locale, "Enregistrement…", "Saving…") : text(locale, "Créer le brouillon", "Create draft")}
+          </Button>
+        </div>
+      </form>
+    </section>
+  );
+}

@@ -26,7 +26,7 @@ test("an anonymous visitor sees only the sign-in action", async (context) => {
   );
   render(<ModerationWorkspace locale="fr" />);
 
-  const signIn = await screen.findByRole("link", { name: "Se connecter" });
+  const signIn = await screen.findByRole("link", { name: "Se connecter avec Google" });
   assert.equal(signIn.getAttribute("href"), "/staff/auth/start");
   assert.equal(screen.queryByRole("navigation"), null);
   assert.equal(fetch.mock.callCount(), 1);
@@ -43,6 +43,9 @@ test("displays evidence as text and approves the selected revision with CSRF pro
     if (path === "/staff/contributions?status=pending") {
       return Response.json({ items: approved ? [] : [contribution] });
     }
+    if (path === "/staff/contributions?status=resolved") {
+      return Response.json({ items: approved ? [{ ...contribution, status: "approved" }] : [] });
+    }
     if (path === "/staff/contributions/" + contribution.id) return Response.json(contribution);
     if (path.endsWith("/decision")) {
       approved = true;
@@ -53,18 +56,23 @@ test("displays evidence as text and approves the selected revision with CSRF pro
   const user = userEvent.setup();
   render(<ModerationWorkspace locale="fr" />);
 
+  const queue = await screen.findByRole("table", { name: "Contributions" });
+  assert.equal(screen.queryByRole("table", { name: "Comparaison des données" }), null);
+  await user.click(within(queue).getByRole("button", { name: "Ouvrir La Glacière" }));
   const table = await screen.findByRole("table", { name: "Comparaison des données" });
   assert.equal(within(table).getByRole("cell", { name: "Glacière" }).textContent, "Glacière");
   assert.equal(screen.getByText(contribution.source).tagName, "P");
   assert.equal(screen.queryByRole("link", { name: contribution.source }), null);
   assert.equal(screen.queryByText("Relecteur"), null);
   assert.equal(screen.queryByText("Espace éditorial"), null);
-  const approve = screen.getByRole("button", { name: "Approuver" }) as HTMLButtonElement;
-  assert.equal(approve.disabled, true);
+  await user.click(screen.getByRole("button", { name: "Approuver" }));
+  const confirm = screen.getByRole("button", { name: "Confirmer la décision" }) as HTMLButtonElement;
+  assert.equal(confirm.disabled, true);
   await user.type(screen.getByLabelText("Motif de la décision"), "Source vérifiée.");
-  await user.click(approve);
-  await screen.findByText("La décision a été enregistrée.");
-  await screen.findByText("Aucune contribution à afficher.");
+  await user.click(confirm);
+  await screen.findByText("Proposition approuvée. Elle est en attente de publication.");
+  const processed = await screen.findByRole("table", { name: "Contributions" });
+  await within(processed).findByText("Approuvée");
 
   const post = requests.find(({ path }) => path.endsWith("/decision"));
   assert.equal(post?.options?.method, "POST");
@@ -93,9 +101,12 @@ test("a concurrent review refreshes the dossier without overwriting the newer re
   const user = userEvent.setup();
   render(<ModerationWorkspace locale="en" />);
 
+  await user.click(await screen.findByRole("button", { name: "Open La Glacière" }));
   await screen.findByText(contribution.description);
+  await user.click(screen.getByRole("button", { name: "Other decisions" }));
+  await user.click(screen.getByRole("menuitem", { name: "Request details" }));
   await user.type(screen.getByLabelText("Reason for the decision"), "Verify again.");
-  await user.click(screen.getByRole("button", { name: "Request details" }));
+  await user.click(screen.getByRole("button", { name: "Confirm decision" }));
   await screen.findByRole("alert", { name: "" });
   await screen.findByText("This proposal changed. Review the latest version before deciding.");
   await screen.findByText("Updated proposal.");
