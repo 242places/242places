@@ -26,6 +26,8 @@ After bootstrap and migrations, set `EDITORIAL_MIGRATION_DATABASE_URL` in the sh
 
 Run the same command again to verify the edition. It reports `unchanged` and leaves later editorial corrections intact. Modified contents for an already imported edition are rejected. Public UUIDs are shareable references. Private operations require server-side authorization, and private contribution tracking uses a separate credential.
 
+Changes limited to sources or evidence need a new `datasetVersion`. Importing that version records its evidence alongside the previous version without rewriting existing units. A revision that renames, moves or removes existing units needs a separate reconciliation step before publication.
+
 Run `node --test database/reference.test.mjs` for the embedded PostgreSQL check. CI also runs it with `DATABASE_URL` and a disposable database on the Compose server.
 
 ## Draft places and geographic observations
@@ -48,5 +50,7 @@ node database/publish-edition.mjs rollback PREVIOUS_EDITION EXPECTED_ACTIVE_ID
 Use `none` as the expected value for the first publication. The release command verifies the reviewed administrative baseline and its source fingerprint, checks a closed public subset, stores an immutable JSON artifact and atomically changes the pointer. It rejects changed editorial rows until there is a separately approved revision. It excludes records with no approved source and descendants of withheld parents. Unresolved evidence and third-party geometries remain private. Rolling back selects a stored checksum-verified edition.
 
 Set `PUBLISHED_DATABASE_URL` in the combined site service to a PostgreSQL login granted only `places_reader`. The service reads the active pointer for each public read and returns 503 if the configured edition is unavailable. Without that variable the existing bundled-catalog mode remains available. The web server uses the combined service's internal API. It does not require database credentials.
+
+For separate deployments, set `PUBLISHED_EDITION_READS=1` on the web service and point `API_INTERNAL_ORIGIN` at the edition-enabled API. The web service requires a verified edition when this mode is enabled. The active snapshot endpoint `/v1/edition` is exempt from the per-IP quota used by the other API routes because server-rendered pages share one API origin.
 
 Check `/v1/dataset` and the `data-dataset-edition` attribute on a public page. The `X-242Places-Edition` header identifies a public API response. `/v1/editions/EDITION` serves the immutable JSON file and its `X-Content-SHA256` header. Back up and restore the published schema alongside the editorial schema and migration ledger.

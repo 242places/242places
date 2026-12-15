@@ -114,6 +114,21 @@ test('the editorial import is faithful, transactional and safe to retry on the s
   const mutatedEdition = { ...catalog, coverage: { ...catalog.coverage, notes: ['test mutation'] } };
   await assert.rejects(importEditorialReference(database, mutatedEdition, registry), /different fingerprint/);
 
+  const evidenceRevision = structuredClone(catalog);
+  evidenceRevision.datasetVersion = catalog.datasetVersion + '-test-evidence';
+  const revisedProof = evidenceRevision.entries.find(({ entity }) => entity.id === bacongo).evidence[0];
+  revisedProof.locator = 'Reviewed evidence locator';
+  assert.equal(await importEditorialReference(database, evidenceRevision, registry), 'imported');
+  assert.equal(await importEditorialReference(database, evidenceRevision, registry), 'unchanged');
+  const revisions = await database.query(`SELECT dataset_version, detail->>'locator' AS locator
+    FROM editorial.administrative_evidence WHERE unit_id = $1 AND ordinal = 1 ORDER BY dataset_version`, [bacongo]);
+  assert.deepEqual(revisions.rows, [
+    { dataset_version: catalog.datasetVersion, locator: evidence.rows[0].detail.locator },
+    { dataset_version: evidenceRevision.datasetVersion, locator: revisedProof.locator },
+  ]);
+  const afterRevision = await database.query('SELECT id, name, xmin::text AS version FROM editorial.administrative_unit ORDER BY id');
+  assert.deepEqual(afterRevision.rows, snapshot.rows);
+
   await database.query('SET ROLE places_reader');
   await assert.rejects(database.query('SELECT * FROM editorial.administrative_unit'), { code: '42501' });
   await database.query('RESET ROLE');

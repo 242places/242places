@@ -26,6 +26,8 @@ Après l’initialisation et les migrations, renseignez `EDITORIAL_MIGRATION_DAT
 
 Relancez la commande pour vérifier l’édition. Elle renvoie `unchanged` et conserve les corrections éditoriales ultérieures. Tout changement de contenu d’une édition déjà importée est rejeté. Les UUID publics peuvent être partagés. Les opérations privées exigent une autorisation côté serveur et le suivi privé d’une contribution utilise un code distinct.
 
+Une modification limitée aux sources ou aux preuves exige un nouveau `datasetVersion`. L’import enregistre ces preuves à côté de celles de la version précédente et préserve les unités existantes. Une révision qui renomme, déplace ou retire des unités existantes demande une réconciliation séparée avant publication.
+
 Lancez `node --test database/reference.test.mjs` pour tester le moteur PostgreSQL embarqué. En CI, le même test utilise `DATABASE_URL` et une base jetable sur le serveur Compose.
 
 ## Points d’intérêt et observations géographiques
@@ -48,3 +50,5 @@ node database/publish-edition.mjs rollback EDITION_PRECEDENTE EDITION_ACTIVE_ATT
 Utilisez `none` comme édition attendue à la première publication. La commande vérifie le référentiel administratif approuvé et son empreinte, construit un sous-ensemble public avec tous ses parents, conserve son fichier JSON immuable et change le pointeur de façon atomique. Toute modification éditoriale attend une révision approuvée séparément. Les preuves privées et les géométries de tiers ne figurent pas dans le fichier.
 
 Définissez `PUBLISHED_DATABASE_URL` sur le service combiné avec un compte PostgreSQL membre uniquement de `places_reader`. Le site utilise l’API interne. Vérifiez l’édition sur `/v1/dataset`, dans l’en-tête `X-242Places-Edition` et dans l’attribut `data-dataset-edition` de la page publique. Le fichier JSON immuable et son en-tête `X-Content-SHA256` sont accessibles à `/v1/editions/EDITION`. Sauvegardez et restaurez le schéma publié avec le schéma éditorial et le registre des migrations.
+
+Pour des déploiements séparés, définissez `PUBLISHED_EDITION_READS=1` sur le service web et dirigez `API_INTERNAL_ORIGIN` vers l’API configurée pour lire les éditions. Le service web exige alors une édition vérifiée. La route de l’édition active `/v1/edition` est exemptée du quota par IP des autres routes de l’API, car les pages rendues côté serveur partagent la même origine d’API.
