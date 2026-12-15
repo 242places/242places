@@ -80,6 +80,19 @@ Les livraisons sont distinctes : le mainteneur ouvre une pull request du `dev` d
 
 La protection repose sur les réglages du dépôt ; un fichier de workflow seul n'est pas une protection. Sa disponibilité et ses paramètres effectifs doivent être vérifiés lors de la configuration.
 
+### Vérifications automatiques des PR (`242[gate]`)
+
+Chaque pull request exécute `.github/workflows/pr-gate.yml` (`242[gate]`), configuré dans `.github/scripts/pr-gate-config.json`. L'outil publie ou met à jour un rapport unique sur la pull request (ou dans le résumé du job sur les forks en lecture seule).
+
+- **Échecs de contrat (la vérification échoue)** :
+  - **Issue liée** : toute pull request vers `dev` doit référencer une issue GitHub existante avec `Refs #<numéro>`, `Closes #<numéro>` ou `Fixes #<numéro>` (un numéro inexistant ou celui d'une pull request échoue ; les livraisons `dev` → `main` sont exemptées).
+  - **Sections du modèle** : la description doit contenir les sections `Behavior`, `Validation` et `Compatibility` remplies avec un contenu réel (les textes d'exemple du modèle sont ignorés).
+  - **Documentation appariée** : modifier un fichier dans `docs/` ou un guide bilingue (`README`, `CONTRIBUTING`, `SECURITY`, `media/README`) impose de mettre à jour ensemble les versions anglaise `.md` et française `.fr.md` dans la même pull request.
+- **Avertissements non bloquants** :
+  - Modification de code source sans ajout ni mise à jour de tests.
+  - Fonctions recoupant les lignes modifiées du diff qui dépassent le seuil `maxFunctionLines` (`60`), signalées avec `chemin:ligne`.
+- **Comment corriger un échec** : mettez à jour la description de la pull request avec une référence d'issue valide (de préférence `Refs #<numéro>` vers `dev`) et les trois sections complètes, ou ajoutez la contrepartie EN/FR manquante dans un nouveau commit.
+
 ## Tests avant les changements de comportement
 
 Écrivez un test ciblé depuis le comportement attendu ou le bug reproduit, exécutez-le et observez un échec significatif, puis implémentez et refactorisez avec les tests verts. Par exemple, un import doit démontrer qu'une seconde exécution ne modifie pas les lignes inchangées, plutôt que vérifier seulement l'appel d'un helper.
