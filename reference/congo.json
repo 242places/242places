@@ -67,6 +67,15 @@
       "revision": "publication:2024-06-19;municipal-observations:2024-01"
     },
     {
+      "id": "jo-2025-22",
+      "name": "jo-2025-22",
+      "url": "https://www.sgg.cg/JO/2025/congo-jo-2025-22.pdf",
+      "date": "2025-05-21",
+      "license": "Official legal/administrative text — Congo Law 24-82 article 14; factual transcription only",
+      "attribution": "Secrétariat général du Gouvernement de la République du Congo",
+      "revision": "sha256:06a94a5648eff425f51270368062a22de15d86aecbb8cf465ed904d6fd014517"
+    },
+    {
       "id": "cg-administrative-cascade-2026-11-14",
       "name": "Republic of Congo administrative cascade supplied by the maintainer",
       "url": "https://github.com/Osiris-Balonga/georeference/blob/feature/administrative-cascade/reference/sources/administrative-cascade.json",
@@ -13465,6 +13474,14 @@
           "rawLabel": "Loango"
         },
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 5,
+          "printedPage": 669,
+          "locator": "PDF page 5; décret 2025-184 urban community list",
+          "rawLabel": "Loango"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -13492,6 +13509,14 @@
           "pdfPage": 17,
           "printedPage": 1555,
           "locator": "PDF page 17; law 40-2024, article 1",
+          "rawLabel": "Mpouya"
+        },
+        {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
           "rawLabel": "Mpouya"
         },
         {
@@ -13525,6 +13550,14 @@
           "rawLabel": "Ngombé"
         },
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Ngombé"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -13553,6 +13586,14 @@
           "printedPage": 1556,
           "locator": "PDF page 18; law 41-2024, article 1",
           "rawLabel": "Ngouha II"
+        },
+        {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 5,
+          "printedPage": 669,
+          "locator": "PDF page 5; décret 2025-184 urban community list",
+          "rawLabel": "Ngouha 2"
         },
         {
           "sourceId": "cg-administrative-cascade-2026-11-14",
@@ -13665,6 +13706,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 5,
+          "printedPage": 669,
+          "locator": "PDF page 5; décret 2025-184 urban community list",
+          "rawLabel": "Hinda"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -13707,6 +13756,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 5,
+          "printedPage": 669,
+          "locator": "PDF page 5; décret 2025-184 urban community list",
+          "rawLabel": "Madingo-Kayes"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -13748,6 +13805,14 @@
         "parentId": "7735c19e-0438-4616-9b48-58a2679f7383"
       },
       "evidence": [
+        {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 5,
+          "printedPage": 669,
+          "locator": "PDF page 5; décret 2025-184 urban community list",
+          "rawLabel": "Mvouti"
+        },
         {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
@@ -13875,6 +13940,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 5,
+          "printedPage": 669,
+          "locator": "PDF page 5; décret 2025-184 urban community list",
+          "rawLabel": "Kibangou"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -13916,6 +13989,14 @@
         "parentId": "e3fe5d2b-a34b-47fe-bb7c-648f4b24edd6"
       },
       "evidence": [
+        {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 5,
+          "printedPage": 669,
+          "locator": "PDF page 5; décret 2025-184 urban community list",
+          "rawLabel": "Divenié"
+        },
         {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
@@ -13979,6 +14060,14 @@
         "parentId": "57a35bde-965a-4f83-8f3e-28d7d7cf627b"
       },
       "evidence": [
+        {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 5,
+          "printedPage": 669,
+          "locator": "PDF page 5; décret 2025-184 urban community list",
+          "rawLabel": "Kimongo"
+        },
         {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
@@ -14085,6 +14174,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 5,
+          "printedPage": 669,
+          "locator": "PDF page 5; décret 2025-184 urban community list",
+          "rawLabel": "Makabana"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -14126,6 +14223,14 @@
         "parentId": "b8230012-96af-4ef2-8a42-f3f0efd53704"
       },
       "evidence": [
+        {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 5,
+          "printedPage": 669,
+          "locator": "PDF page 5; décret 2025-184 urban community list",
+          "rawLabel": "Mbinda"
+        },
         {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
@@ -14274,6 +14379,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 5,
+          "printedPage": 669,
+          "locator": "PDF page 5; décret 2025-184 urban community list",
+          "rawLabel": "Komono"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -14315,6 +14428,14 @@
         "parentId": "21d1a746-70b5-4abf-afae-8736ac665329"
       },
       "evidence": [
+        {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 5,
+          "printedPage": 669,
+          "locator": "PDF page 5; décret 2025-184 urban community list",
+          "rawLabel": "Zanaga"
+        },
         {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
@@ -14400,6 +14521,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 5,
+          "printedPage": 669,
+          "locator": "PDF page 5; décret 2025-184 urban community list",
+          "rawLabel": "Bouansa"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -14441,6 +14570,14 @@
         "parentId": "1cee845f-9c10-4857-85d0-33c88bf64241"
       },
       "evidence": [
+        {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 5,
+          "printedPage": 669,
+          "locator": "PDF page 5; décret 2025-184 urban community list",
+          "rawLabel": "Mouyondzi"
+        },
         {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
@@ -14505,6 +14642,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 5,
+          "printedPage": 669,
+          "locator": "PDF page 5; décret 2025-184 urban community list",
+          "rawLabel": "Loutété"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -14546,6 +14691,14 @@
         "parentId": "3e7a6346-0445-4211-b9c7-49be430debce"
       },
       "evidence": [
+        {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 5,
+          "printedPage": 669,
+          "locator": "PDF page 5; décret 2025-184 urban community list",
+          "rawLabel": "Loudima"
+        },
         {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
@@ -14631,6 +14784,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 5,
+          "printedPage": 669,
+          "locator": "PDF page 5; décret 2025-184 urban community list",
+          "rawLabel": "Mabombo"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -14715,6 +14876,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Kibouendé"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -14756,6 +14925,14 @@
         "parentId": "fcce2c58-a9c6-4bd9-9336-21c21e04c868"
       },
       "evidence": [
+        {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Boko"
+        },
         {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
@@ -14799,6 +14976,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Mindouli"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -14840,6 +15025,14 @@
         "parentId": "9a124469-d434-4273-b789-7c82111027d1"
       },
       "evidence": [
+        {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Kindamba"
+        },
         {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
@@ -14988,6 +15181,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Lékana"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -15029,6 +15230,14 @@
         "parentId": "e823a996-e550-4cd9-83b0-1122339c83c3"
       },
       "evidence": [
+        {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Ngo"
+        },
         {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
@@ -15156,6 +15365,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Makoua"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -15197,6 +15414,14 @@
         "parentId": "b89da85f-ad64-4480-b1fb-6a8c4bfcd3c1"
       },
       "evidence": [
+        {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Boundji"
+        },
         {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
@@ -15303,6 +15528,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Tchikapika"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -15365,6 +15598,14 @@
         "parentId": "6a169aea-48c0-4464-a4c7-12a412fc9baf"
       },
       "evidence": [
+        {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Kellé"
+        },
         {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
@@ -15429,6 +15670,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Okoyo"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -15470,6 +15719,14 @@
         "parentId": "47ff5786-6ff6-458e-b408-f57485ae8884"
       },
       "evidence": [
+        {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Etoumbi"
+        },
         {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
@@ -15534,6 +15791,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Mokéko"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -15576,6 +15841,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Sembé"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -15617,6 +15890,14 @@
         "parentId": "2a7976b1-be4f-46cf-bb98-873d29b21b56"
       },
       "evidence": [
+        {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Souanké"
+        },
         {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
@@ -15744,6 +16025,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Epéna"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -15786,6 +16075,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Dongou"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -15827,6 +16124,14 @@
         "parentId": "ac347c1c-6251-42fa-b2b5-5a7e6487c5c6"
       },
       "evidence": [
+        {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Bétou"
+        },
         {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
@@ -15891,6 +16196,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Enyellé"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -15953,6 +16266,14 @@
         "parentId": "62e64374-85af-4bb3-968b-3bd0c5ae63fd"
       },
       "evidence": [
+        {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 5,
+          "printedPage": 669,
+          "locator": "PDF page 5; décret 2025-184 urban community list",
+          "rawLabel": "Tchiamba Nzassi"
+        },
         {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
@@ -16017,6 +16338,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Ngabé"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -16058,6 +16387,14 @@
         "parentId": "d67adbbf-4861-4d2f-a939-164a3dc597be"
       },
       "evidence": [
+        {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Ignié"
+        },
         {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
@@ -16164,6 +16501,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Gamboma"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -16205,6 +16550,14 @@
         "parentId": "ea9d57fd-e701-4bb6-8c81-607133a77084"
       },
       "evidence": [
+        {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Ollombo"
+        },
         {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
@@ -16248,6 +16601,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Ongogni"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -16289,6 +16650,14 @@
         "parentId": "53d73a24-49ee-471f-8f19-71f277832d29"
       },
       "evidence": [
+        {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Abala"
+        },
         {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
@@ -16374,6 +16743,14 @@
       },
       "evidence": [
         {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Mossaka"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -16415,6 +16792,14 @@
         "parentId": "ce218aa2-4fba-4e6d-8971-a04935d09410"
       },
       "evidence": [
+        {
+          "sourceId": "jo-2025-22",
+          "observedAt": "2025-05-21",
+          "pdfPage": 6,
+          "printedPage": 670,
+          "locator": "PDF page 6; décret 2025-184 urban community list",
+          "rawLabel": "Loukoléla"
+        },
         {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
@@ -97089,6 +97474,7 @@
       "2024-01",
       "2024-10-08",
       "2024-12-02",
+      "2025-05-21",
       "2025-07-10"
     ],
     "completeGeographicInventory": false,
