@@ -16,7 +16,7 @@ const sections = [
     "Select the record and explain exactly what should change. You can suggest a spelling, correct a parent territory, or report two records for the same place. For duplicates, identify both records and explain why they refer to the same place."
   ],
   [
-    "Ajouter un lieu",
+    "Ajouter une localité",
     "Adding a place",
     "Recherchez le lieu dans le catalogue, y compris sous ses autres noms connus. Si le lieu manque, indiquez son nom, son territoire de rattachement et une référence permettant de vérifier son existence. Si plusieurs lieux portent ce nom, ajoutez les précisions qui permettent de les distinguer.",
     "Search the catalogue, including any known alternative names. If a place is missing, provide its name, parent territory, and a reference that helps verify its existence. Add distinguishing details when several places share a name."

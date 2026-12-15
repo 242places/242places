@@ -1,3 +1,4 @@
+import { registerStaffCatalog, type postgresStaffCatalog } from './catalog.ts';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { RESOURCE_NAMES, type GeographicCatalog, type ResourceName } from '242places';
 import type { StaffAccessConfig } from './config.ts';
@@ -34,6 +35,7 @@ export interface StaffRouteOptions {
   oidc: OidcClient;
   moderation?: ModerationStore;
   placeDrafts?: PlaceDraftStore;
+  staffCatalog?: ReturnType<typeof postgresStaffCatalog>;
   accessManagement?: StaffAccessManagementStore;
   /**
    * The reference staff actions are checked against. Defaults to the public catalog of this
@@ -125,6 +127,7 @@ export function registerStaffRoutes(app: FastifyInstance, catalog: GeographicCat
     }
   }
 
+  if (options.staffCatalog) registerStaffCatalog(app, options.staffCatalog, authenticate, reviewer);
   if (options.placeDrafts) registerPlaceDrafts(app, records, options.placeDrafts, { authenticate, reviewer, protect });
   if (options.accessManagement) registerAccessManagement(app, options.accessManagement, { authenticate, protect });
   if (options.moderation) registerModeration(app, records, options.moderation, { authenticate, reviewer, protect });

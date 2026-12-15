@@ -1,3 +1,4 @@
+import { postgresStaffCatalog } from './staff/catalog.ts';
 import { postgresPlaceDrafts } from './staff/place-drafts.ts';
 import { postgresStaffAccess } from './staff/access-management.ts';
 import pg from 'pg';
@@ -18,7 +19,7 @@ let pool: pg.Pool | undefined;
 let staff: StaffRouteOptions | undefined;
 if (access.config) {
   pool = new pg.Pool({ connectionString: access.config.databaseUrl, max: 5 });
-  staff = { config: access.config, store: new PgStaffStore(pool), oidc: new OidcClient(access.config), moderation: postgresModeration(pool), placeDrafts: postgresPlaceDrafts(pool), accessManagement: postgresStaffAccess(pool) };
+  staff = { config: access.config, store: new PgStaffStore(pool), oidc: new OidcClient(access.config), moderation: postgresModeration(pool), placeDrafts: postgresPlaceDrafts(pool), staffCatalog: postgresStaffCatalog(pool), accessManagement: postgresStaffAccess(pool) };
 }
 const intake = contributionAccess(process.env);
 const editionPool = process.env.PUBLISHED_DATABASE_URL ? new pg.Pool({

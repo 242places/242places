@@ -1,30 +1,38 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { ArrowLeft, ChevronRight, Globe2, Inbox, LogOut, MapPinPlus, PanelLeft, ShieldCheck } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { BookOpen, ChevronRight, Globe2, Inbox, LogOut, Plus, PanelLeft, ShieldCheck } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Table, TableHead, TableCell } from "@/components/ui/table";
 import { text, type Locale } from "@/lib/i18n";
 import { ContributionDossier } from "./dossier";
-import { proposalType, statusLabels } from "./copy";
+import { ProposalPhotoStack } from "./photo-stack";
+import { StaffPanel, TablePagination, TableSearch } from "./table-tools";
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
+import { Skeleton } from "@/components/ui/skeleton";
+import { proposalType, statusLabels, statusTone } from "./copy";
 import { ModerationSignIn } from "./sign-in";
 import { StaffAccessPanel } from "./staff-access";
+import { StaffCatalog } from "./staff-catalog";
 import { StaffPlacePanel } from "./place-draft";
 import {
   endSession, getContribution, getContributions, getSession, ModerationError,
   type Proposal, type ProposalSummary, type QueueFilter, type Session,
 } from "./api";
 
-type Section = "queue" | "places" | "access";
+type Section = "queue" | "catalog" | "access";
 type LoadState<T> = { type: "pending" } | { type: "failed" } | { type: "loaded"; value: T };
 const pending = { type: "pending" } as const;
 const contributionViews = ["pending", "changes-requested", "resolved"] as const;
 const isExpired = (error: unknown) => error instanceof ModerationError && error.status === 401;
 
 function Loading({ locale }: { locale: Locale }) {
-  return <p role="status" className="py-6 text-sm text-muted-foreground">{text(locale, "Chargement…", "Loading…")}</p>;
+  return <div className="space-y-3 p-4" role="status">
+    <span className="sr-only">{text(locale, "Chargement…", "Loading…")}</span>
+    <Skeleton className="h-7 w-full" /><Skeleton className="h-7 w-3/4" /><Skeleton className="h-7 w-full" />
+  </div>;
 }
 
 function LoadError({ locale, retry }: { locale: Locale; retry: () => void }) {
@@ -74,74 +82,69 @@ function Dossier({ locale, id, session, onDecided, onExpired }: {
   </>;
 }
 
-function Queue({ locale, session, initialId, onExpired }: {
-  locale: Locale;
-  session: Session;
-  initialId?: string;
-  onExpired: () => void;
-}) {
+function Queue({ locale, session, onExpired }: { locale: Locale; session: Session; onExpired: () => void }) {
   const [filter, setFilter] = useState<QueueFilter>("pending");
-  const [state, setState] = useState<LoadState<ProposalSummary[]>>(pending);
-  const [selected, setSelected] = useState(initialId);
+  const [state, setState] = useState<LoadState<{ items: ProposalSummary[]; total: number }>>(pending);
+  const [selected, setSelected] = useState<string>();
+  const [adding, setAdding] = useState(false);
+  const [query, setQuery] = useState("");
+  const [page, setPage] = useState(1);
   const [version, setVersion] = useState(0);
   const [notice, setNotice] = useState("");
+  const draft = useRef<string>(undefined);
+  const opener = useRef<HTMLElement>(undefined);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const titles = statusLabels(locale);
   const labels = {
     pending: text(locale, "À examiner", "Needs review"),
-    "changes-requested": text(locale, "Précisions demandées", "Awaiting details"),
+    "changes-requested": text(locale, "À préciser", "Needs details"),
     resolved: text(locale, "Traitées", "Processed"),
   };
   const reload = () => { setState(pending); setVersion(current => current + 1); };
   useEffect(() => {
-    if (selected) return;
     const controller = new AbortController();
-    getContributions(filter, controller.signal).then(
-      value => { if (!controller.signal.aborted) setState({ type: "loaded", value }); },
-      (error: unknown) => {
-        if (controller.signal.aborted) return;
-        if (isExpired(error)) onExpired();
-        else setState({ type: "failed" });
-      },
-    );
-    return () => controller.abort();
-  }, [filter, version, selected, onExpired]);
+    const delay = setTimeout(() => {
+      getContributions(filter, controller.signal, { page, query }).then(
+        value => { if (!controller.signal.aborted) setState({ type: "loaded", value }); },
+        (error: unknown) => {
+          if (controller.signal.aborted) return;
+          if (isExpired(error)) onExpired();
+          else setState({ type: "failed" });
+        },
+      );
+    }, query ? 200 : 0);
+    return () => { clearTimeout(delay); controller.abort(); };
+  }, [filter, page, query, version, onExpired]);
 
-  if (selected) return <>
-    <Button variant="ghost" className="-ml-3 mb-5" onClick={() => setSelected(undefined)}>
-      <ArrowLeft aria-hidden="true" />{text(locale, "Retour aux contributions", "Back to contributions")}
-    </Button>
-    <Dossier key={selected} locale={locale} id={selected} session={session} onExpired={onExpired}
-      onDecided={decision => {
-        setFilter(decision === "request-changes" ? "changes-requested" : "resolved");
-        setNotice(decision === "approve"
-          ? text(locale, "Proposition approuvée. Elle est en attente de publication.", "Proposal approved. It is awaiting publication.")
-          : decision === "reject"
-            ? text(locale, "Proposition refusée.", "Proposal rejected.")
-            : text(locale, "Demande de précisions enregistrée.", "Request for details saved."));
-        setSelected(undefined);
-        reload();
-      }}
-    />
-  </>;
+  const items = state.type === "loaded" ? state.value.items : [];
+  const total = state.type === "loaded" ? state.value.total ?? items.length : 0;
+  const lastPage = Math.max(1, Math.ceil(total / 12));
+  useEffect(() => {
+    if (state.type === "loaded" && page > lastPage) setPage(lastPage);
+  }, [state.type, page, lastPage]);
 
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Africa/Brazzaville" });
-  const items = state.type === "loaded" ? state.value : [];
   return <>
-    <h1 className="text-2xl font-semibold tracking-tight">{text(locale, "Contributions", "Contributions")}</h1>
-    <div className="mb-4 mt-5 flex flex-wrap gap-1 border-b border-border" role="group"
-      aria-label={text(locale, "Filtrer les contributions", "Filter contributions")}>
-      {contributionViews.map(view => <Button key={view} variant="ghost" aria-pressed={filter === view}
-        className="min-h-10 rounded-none border-b-2 border-transparent px-3 text-muted-foreground aria-pressed:border-foreground aria-pressed:text-foreground"
-        onClick={() => { if (view !== filter) { setNotice(""); setState(pending); setFilter(view); } }}>
+    <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold tracking-tight">{text(locale, "Contributions", "Contributions")}</h1>
+    <div className="mb-4 mt-5 flex flex-wrap gap-1" role="group" aria-label={text(locale, "Filtrer les contributions", "Filter contributions")}>
+      {contributionViews.map(view => <Button key={view} variant={filter === view ? "secondary" : "ghost"}
+        aria-pressed={filter === view} className="min-h-10 px-3"
+        onClick={() => { if (view !== filter) { setNotice(""); setState(pending); setPage(1); setFilter(view); } }}>
         {labels[view]}
       </Button>)}
     </div>
-    {notice && <p role="status" className="mb-4 rounded-md border border-border bg-muted/40 px-4 py-3 text-sm">{notice}</p>}
-    {state.type === "pending" && <Loading locale={locale} />}
-    {state.type === "failed" && <LoadError locale={locale} retry={reload} />}
-    {state.type === "loaded" && <div className="overflow-hidden rounded-lg border border-border">
+    {notice && <p role="status" className="mb-4 rounded-md bg-muted/50 px-4 py-3 text-sm">{notice}</p>}
+    <div className="overflow-hidden rounded-lg border border-border">
+      <div className="flex flex-wrap items-center justify-between gap-3 p-3">
+        <TableSearch label={text(locale, "Rechercher une proposition", "Search proposals")} value={query}
+          onChange={value => { setQuery(value); setPage(1); setState(pending); }} />
+        <Button ref={addButton} onClick={() => setAdding(true)}><Plus aria-hidden="true" />
+          {text(locale, "Ajouter une localité", "Add a locality")}
+        </Button>
+      </div>
       <Table aria-label={text(locale, "Contributions", "Contributions")}>
-        <thead className="border-b border-border bg-muted/50">
+        <thead className="border-y border-border bg-muted/50">
           <tr>
             <TableHead>{text(locale, "Proposition", "Proposal")}</TableHead>
             <TableHead className="hidden md:table-cell">{text(locale, "Type", "Type")}</TableHead>
@@ -153,26 +156,77 @@ function Queue({ locale, session, initialId, onExpired }: {
         <tbody className="divide-y divide-border">
           {items.map(item => <tr key={item.id} className="hover:bg-muted/40">
             <TableCell className="wrap-anywhere font-medium">
-              {item.title}<span className="mt-1 block text-xs font-normal text-muted-foreground md:hidden">{proposalType(locale, item.type)}</span>
+              <div className="flex items-center gap-2">
+                <ProposalPhotoStack id={item.id} slots={item.photoSlots} />
+                <div className="min-w-0">{item.title}<span className="mt-1 block text-xs font-normal text-muted-foreground md:hidden">{proposalType(locale, item.type)}</span></div>
+              </div>
             </TableCell>
             <TableCell className="hidden text-muted-foreground md:table-cell">{proposalType(locale, item.type)}</TableCell>
-            <TableCell><span className="inline-flex whitespace-nowrap rounded-full bg-muted px-2 py-1 text-xs font-medium">{titles[item.status]}</span></TableCell>
+            <TableCell><span className={"inline-flex whitespace-nowrap rounded-full px-2 py-1 text-xs font-medium " + statusTone[item.status]}>{titles[item.status]}</span></TableCell>
             <TableCell className="hidden whitespace-nowrap text-muted-foreground tabular-nums lg:table-cell">{date.format(new Date(item.createdAt))}</TableCell>
             <TableCell className="px-1 sm:px-4">
               <Button variant="ghost" className="min-h-10 min-w-10" aria-label={text(locale, "Ouvrir ", "Open ") + item.title}
-                onClick={() => setSelected(item.id)}>
+                onClick={event => { opener.current = event.currentTarget; setSelected(item.id); }}>
                 <span className="hidden sm:inline">{text(locale, "Ouvrir", "Open")}</span><ChevronRight aria-hidden="true" />
               </Button>
             </TableCell>
           </tr>)}
-          {!items.length && <tr><td colSpan={5} className="px-4 py-10 text-center text-sm text-muted-foreground">
-            {filter === "resolved" ? text(locale, "Aucune proposition traitée.", "No processed proposals.")
-              : filter === "changes-requested" ? text(locale, "Aucune proposition en attente de précisions.", "No proposals awaiting details.")
-              : text(locale, "Aucune proposition à examiner.", "No proposals to review.")}
-          </td></tr>}
+          {state.type !== "loaded" || !items.length ? <tr><td colSpan={5}>
+            {state.type === "pending" ? <Loading locale={locale} /> : state.type === "failed" ? <LoadError locale={locale} retry={reload} />
+              : <Empty className="p-7"><EmptyHeader>
+                <EmptyTitle>{query.trim() ? text(locale, "Aucun résultat", "No results")
+                  : filter === "resolved" ? text(locale, "Aucune proposition traitée", "No processed proposals")
+                    : filter === "changes-requested" ? text(locale, "Aucune précision en attente", "No proposals awaiting details")
+                      : text(locale, "Aucune proposition à examiner", "No proposals to review")}</EmptyTitle>
+                {query.trim() && <EmptyDescription>{text(locale, "Essayez un autre mot ou effacez la recherche.", "Try another term or clear the search.")}</EmptyDescription>}
+              </EmptyHeader>
+              {query.trim() && <Button variant="outline" onClick={() => { setQuery(""); setPage(1); setState(pending); }}>
+                {text(locale, "Effacer la recherche", "Clear search")}
+              </Button>}</Empty>}
+          </td></tr> : null}
         </tbody>
       </Table>
-    </div>}
+      {state.type === "loaded" && total > 0 && <TablePagination locale={locale} page={Math.min(page, lastPage)} pageSize={12}
+        total={total} onPage={value => { setPage(value); setState(pending); }} />}
+    </div>
+    <StaffPanel open={adding} onOpenChange={setAdding} locale={locale}
+      title={text(locale, "Ajouter une localité", "Add a locality")}
+      description={text(locale, "La localité sera enregistrée comme brouillon.", "The locality will be saved as a draft.")}
+      returnFocus={() => {
+        if (draft.current) {
+          const id = draft.current;
+          draft.current = undefined;
+          opener.current = addButton.current ?? undefined;
+          setSelected(id);
+          reload();
+        } else addButton.current?.focus();
+      }}>
+      <StaffPlacePanel locale={locale} session={session} onExpired={onExpired}
+        onCreated={id => { draft.current = id; setAdding(false); }} />
+    </StaffPanel>
+    <Sheet open={Boolean(selected)} onOpenChange={open => { if (!open) setSelected(undefined); }}>
+      <SheetContent side="right" closeLabel={text(locale, "Fermer", "Close")}
+        onCloseAutoFocus={event => {
+          event.preventDefault();
+          (opener.current?.isConnected ? opener.current : heading.current)?.focus();
+        }}
+        className="w-full overflow-y-auto px-4 py-6 sm:w-[min(44rem,100vw)] sm:max-w-none sm:px-7">
+        <SheetTitle className="mb-4 pr-10 text-sm text-muted-foreground">{text(locale, "Dossier de contribution", "Contribution details")}</SheetTitle>
+        <SheetDescription className="sr-only">{text(locale, "Éléments de la proposition et décisions.", "Proposal evidence and decisions.")}</SheetDescription>
+        {selected && <Dossier key={selected} id={selected} locale={locale} session={session} onExpired={onExpired}
+          onDecided={decision => {
+            setFilter(decision === "request-changes" ? "changes-requested" : "resolved");
+            setQuery("");
+            setPage(1);
+            setNotice(decision === "approve"
+              ? text(locale, "Proposition approuvée. Elle est en attente de publication.", "Proposal approved. It is awaiting publication.")
+              : decision === "reject" ? text(locale, "Proposition refusée.", "Proposal rejected.")
+                : text(locale, "Demande de précisions enregistrée.", "Request for details saved."));
+            setSelected(undefined);
+            reload();
+          }} />}
+      </SheetContent>
+    </Sheet>
   </>;
 }
 
@@ -180,7 +234,6 @@ type SessionState = LoadState<Session> | { type: "anonymous" };
 export function ModerationWorkspace({ locale, initialSession }: { locale: Locale; initialSession?: Session }) {
   const [session, setSession] = useState<SessionState>(initialSession ? { type: "loaded", value: initialSession } : pending);
   const [section, setSection] = useState<Section>("queue");
-  const [draftId, setDraftId] = useState<string>();
   const [version, setVersion] = useState(0);
   const [signOutError, setSignOutError] = useState(false);
   const expire = useCallback(() => {
@@ -220,12 +273,12 @@ export function ModerationWorkspace({ locale, initialSession }: { locale: Locale
   const navigation: { key: Section; icon: typeof Inbox; label: string }[] = [];
   if (review) navigation.push(
     { key: "queue", icon: Inbox, label: text(locale, "Contributions", "Contributions") },
-    { key: "places", icon: MapPinPlus, label: text(locale, "Lieux", "Places") },
+    { key: "catalog", icon: BookOpen, label: text(locale, "Catalogue", "Catalogue") },
   );
   if (roles.includes("access-admin")) navigation.push({ key: "access", icon: ShieldCheck, label: text(locale, "Accès", "Access") });
   const visible = navigation.find(item => item.key === section) ?? navigation[0];
   if (!visible) return <ModerationSignIn locale={locale} denied />;
-  function select(key: Section) { setDraftId(undefined); setSection(key); }
+  function select(key: Section) { setSection(key); }
 
   function nav(mobile = false) {
     return <nav aria-label={text(locale, "Navigation du back-office", "Back office navigation")} className="grid gap-1">
@@ -239,10 +292,9 @@ export function ModerationWorkspace({ locale, initialSession }: { locale: Locale
     </nav>;
   }
   let content: ReactNode;
-  if (visible.key === "places") content = <StaffPlacePanel locale={locale} session={session.value} onExpired={expire}
-    onCreated={id => { setDraftId(id); setSection("queue"); }} />;
-  else if (visible.key === "access") content = <StaffAccessPanel locale={locale} session={session.value} onExpired={expire} />;
-  else content = <Queue locale={locale} session={session.value} onExpired={expire} initialId={draftId} />;
+  if (visible.key === "access") content = <StaffAccessPanel locale={locale} session={session.value} onExpired={expire} />;
+  else if (visible.key === "catalog") content = <StaffCatalog locale={locale} onExpired={expire} />;
+  else content = <Queue locale={locale} session={session.value} onExpired={expire} />;
 
   const other = locale === "fr" ? "en" : "fr";
   return (

@@ -3,6 +3,8 @@
 import { useRef, useState, type FormEvent } from "react";
 import { PlaceAutocomplete } from "@/components/place-autocomplete";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { localityKinds } from "./staff-catalog";
 import { Input } from "@/components/ui/input";
 import { contributionLimits } from "@/lib/contribution-request";
 import { text, type Locale } from "@/lib/i18n";
@@ -14,6 +16,7 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated }: {
   onExpired: () => void;
   onCreated: (id: string) => void;
 }) {
+  const [kind, setKind] = useState<string>("neighborhood");
   const [parentName, setParentName] = useState("");
   const [parentId, setParentId] = useState("");
   const [status, setStatus] = useState<"ready" | "saving">("ready");
@@ -34,7 +37,7 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated }: {
     }
     setError("");
     setStatus("saving");
-    const input = { parentId, title, description, source };
+    const input = { parentId, title, description, source, placeKind: kind };
     const payload = JSON.stringify(input);
     if (attempt.current?.payload !== payload) attempt.current = { payload, id: crypto.randomUUID() };
     try {
@@ -68,18 +71,23 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated }: {
   }
 
   return (
-    <section className="max-w-2xl space-y-6">
-      <header className="space-y-1.5">
-        <h1 className="text-2xl font-semibold tracking-tight">{text(locale, "Ajouter un lieu", "Add a place")}</h1>
-        <p className="text-sm text-muted-foreground">
-          {text(locale, "Enregistre un lieu dans la file pour vérification.", "Add a place to the queue for review.")}
-        </p>
-      </header>
-      <form onSubmit={(event) => void submit(event)} className="space-y-5 rounded-xl border border-border p-4 sm:p-6">
+    <section className="min-w-0">
+      <form onSubmit={(event) => void submit(event)} className="space-y-4">
         <fieldset disabled={status === "saving"} className="min-w-0 space-y-5">
           <div className="grid gap-2">
-            <label htmlFor="staff-place-title" className="text-sm font-medium">{text(locale, "Nom du lieu", "Place name")}</label>
+            <label htmlFor="staff-place-title" className="text-sm font-medium">{text(locale, "Nom de la localité", "Locality name")}</label>
             <Input id="staff-place-title" name="title" required maxLength={contributionLimits.title} className="h-10" />
+          </div>
+          <div className="grid gap-2">
+            <label htmlFor="staff-place-kind" className="text-sm font-medium">{text(locale, "Type de localité", "Locality type")}</label>
+            <Select value={kind} onValueChange={setKind}>
+              <SelectTrigger id="staff-place-kind" className="min-h-10 w-full"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {Object.entries(localityKinds).filter(([key]) => key !== "country").map(([key, name]) => (
+                  <SelectItem key={key} value={key}>{name[locale === "fr" ? 0 : 1]}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div className="contribution-field">
             <label htmlFor="staff-place-parent" className="text-sm font-medium">

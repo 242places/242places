@@ -29,10 +29,23 @@ interface DecisionRow {
 export function postgresModeration(pool: Pick<Pool, 'query'>) {
   const projection = 'id, proposal, status, created_at AS "createdAt", revision';
   return {
-    async list(status: ContributionStatus | "resolved" | null) {
-      const result = await pool.query<ProposalRow>(`SELECT ${projection} FROM editorial.contribution
-        WHERE ($1::text IS NULL OR status = $1 OR ($1 = 'resolved' AND status IN ('approved', 'rejected', 'published'))) ORDER BY created_at DESC, id LIMIT 100`, [status]);
-      return result.rows;
+    async list(status: ContributionStatus | "resolved" | null, search = '', limit = 100, offset = 0) {
+      const where = `WHERE ($1::text IS NULL OR status = $1 OR
+        ($1 = 'resolved' AND status IN ('approved', 'rejected', 'published')))
+        AND ($2 = '' OR strpos(lower(proposal->>'title'), lower($2)) > 0)`;
+      const result = await pool.query<ProposalRow & { photoSlots: number[]; total: number }>(
+        `SELECT ${projection}, count(*) OVER ()::int AS total, ARRAY(
+          SELECT slot FROM editorial.contribution_photo
+          WHERE contribution_id = contribution.id AND size = 384 AND removed_at IS NULL
+          ORDER BY slot
+        ) AS "photoSlots" FROM editorial.contribution ${where}
+        ORDER BY created_at DESC, id LIMIT $3 OFFSET $4`, [status, search, limit, offset],
+      );
+      const total = result.rows[0]?.total ?? (offset > 0
+        ? (await pool.query<{ total: number }>(
+          `SELECT count(*)::int AS total FROM editorial.contribution ${where}`, [status, search],
+        )).rows[0]!.total : 0);
+      return { rows: result.rows, total };
     },
     async detail(id: string) {
       const result = await pool.query<ProposalRow & { history: DecisionRow[]; photos: { slot: number; removed: boolean }[] }>(

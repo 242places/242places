@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StaffPanel, TablePagination, TableSearch } from "./table-tools";
 import { Table, TableCell, TableHead } from "@/components/ui/table";
 import { text, type Locale } from "@/lib/i18n";
 import { ModerationError, request, type Session } from "./api";
@@ -27,6 +28,11 @@ export function StaffAccessPanel({ locale, session, onExpired }: {
 }) {
   const [list, setList] = useState<ListState>({ type: "loading" });
   const [version, setVersion] = useState(0);
+  const [adding, setAdding] = useState(false);
+  const [query, setQuery] = useState("");
+  const [roleFilter, setRoleFilter] = useState("all");
+  const [page, setPage] = useState(1);
+  const addTrigger = useRef<HTMLButtonElement>(null);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState<ManagedRole>("reviewer");
   const [pending, setPending] = useState(false);
@@ -85,7 +91,7 @@ export function StaffAccessPanel({ locale, session, onExpired }: {
     const normalized = email.trim();
     if (!normalized) return;
     if (await change("/staff/access", "POST", { email: normalized, roles: [role] },
-      text(locale, "Accès enregistré.", "Access saved."))) setEmail("");
+      text(locale, "Accès enregistré.", "Access saved."))) { setEmail(""); setAdding(false); }
   }
 
   async function changeStatus() {
@@ -96,6 +102,10 @@ export function StaffAccessPanel({ locale, session, onExpired }: {
     if (await change("/staff/access/" + encodeURIComponent(target.id), "PATCH", { revoked }, confirmation)) setTarget(undefined);
   }
 
+  const filtered = list.type === "ready" ? list.members.filter(member =>
+    member.email.toLowerCase().includes(query.trim().toLowerCase())
+      && (roleFilter === "all" || member.roles.some(role => role === roleFilter))) : [];
+  const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / 12)));
   return (
     <section className="min-w-0 space-y-6">
       <div className="space-y-1">
@@ -104,7 +114,12 @@ export function StaffAccessPanel({ locale, session, onExpired }: {
           {text(locale, "Comptes Google autorisés à accéder au back-office.", "Google accounts allowed to use the back office.")}
         </p>
       </div>
-      <form className="grid items-end gap-3 sm:grid-cols-[minmax(12rem,24rem)_10rem_auto] sm:justify-start" onSubmit={(event) => void authorize(event)}>
+      <StaffPanel open={adding} onOpenChange={open => {
+        if (!pending) { setAdding(open); setError(""); if (!open) { setEmail(""); setRole("reviewer"); } }
+      }} locale={locale} returnFocus={() => addTrigger.current?.focus()}
+        title={text(locale, "Ajouter un compte", "Add account")}
+        description={text(locale, "Utilisez l’adresse Google de la personne.", "Use the person’s Google email address.")}>
+      <form className="space-y-4" onSubmit={(event) => void authorize(event)}>
         <div className="space-y-1.5">
           <label className="text-sm font-medium" htmlFor="staff-access-email">{text(locale, "Adresse Google", "Google email address")}</label>
           <Input id="staff-access-email" type="email" value={email} required maxLength={254}
@@ -121,11 +136,13 @@ export function StaffAccessPanel({ locale, session, onExpired }: {
           </Select>
         </div>
         <Button type="submit" disabled={pending || !email.trim()} className="min-h-10">
-          <Plus aria-hidden="true" /> {text(locale, "Autoriser", "Grant access")}
+          {text(locale, "Ajouter le compte", "Add account")}
         </Button>
       </form>
+        {error && !target && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
+      </StaffPanel>
       {notice && <p role="status" className="text-sm">{notice}</p>}
-      {error && !target && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      {error && !target && !adding && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {list.type === "loading" && <Skeleton className="h-36 rounded-lg" aria-label={text(locale, "Chargement des accès", "Loading access")} />}
       {list.type === "error" && (
         <div className="flex flex-wrap items-center gap-3">
@@ -137,8 +154,22 @@ export function StaffAccessPanel({ locale, session, onExpired }: {
         </div>
       )}
       {list.type === "ready" && (
-        <div className="overflow-x-auto rounded-lg border border-border">
-          <Table className="min-w-[32rem]">
+        <div className="overflow-hidden rounded-lg border border-border">
+          <div className="flex flex-wrap items-center gap-2 p-3">
+            <TableSearch label={text(locale, "Rechercher un compte", "Search accounts")} value={query}
+              onChange={value => { setQuery(value); setPage(1); }} />
+            <Select value={roleFilter} onValueChange={value => { setRoleFilter(value); setPage(1); }}>
+              <SelectTrigger className="min-h-10" aria-label={text(locale, "Filtrer par rôle", "Filter by role")}><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">{text(locale, "Tous les rôles", "All roles")}</SelectItem>
+                {(Object.keys(roles) as Array<keyof typeof roles>).map(key => <SelectItem key={key} value={key}>{roles[key]}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Button ref={addTrigger} onClick={() => { setAdding(true); setError(""); }} className="ml-auto min-h-10">
+              <Plus aria-hidden="true" /> {text(locale, "Ajouter", "Add")}
+            </Button>
+          </div>
+          <div className="overflow-x-auto"><Table className="min-w-[29rem]">
             <caption className="sr-only">{text(locale, "Comptes autorisés", "Authorized accounts")}</caption>
             <thead className="bg-muted/50">
               <tr>
@@ -149,7 +180,7 @@ export function StaffAccessPanel({ locale, session, onExpired }: {
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
-              {list.members.map((member) => (
+              {filtered.slice((currentPage - 1) * 12, currentPage * 12).map((member) => (
                 <tr key={member.id}>
                   <TableCell className="font-medium break-all">{member.email}</TableCell>
                   <TableCell>{member.roles.map((key) => roles[key]).join(", ")}</TableCell>
@@ -171,8 +202,13 @@ export function StaffAccessPanel({ locale, session, onExpired }: {
                   </TableCell>
                 </tr>
               ))}
+              {!filtered.length && <tr><td colSpan={4} className="px-4 py-10 text-center text-sm text-muted-foreground">
+                {text(locale, "Aucun compte ne correspond aux filtres.", "No accounts match the filters.")}
+              </td></tr>}
             </tbody>
-          </Table>
+          </Table></div>
+          {filtered.length > 0 && <TablePagination locale={locale} page={currentPage} pageSize={12}
+            total={filtered.length} onPage={setPage} />}
         </div>
       )}
       <Dialog.Root open={Boolean(target)} onOpenChange={(open) => { if (!open && !pending) setTarget(undefined); }}>

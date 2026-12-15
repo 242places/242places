@@ -129,7 +129,7 @@ test("the add-place entry starts with a parent territory and links to the terms"
       <ContributionForm locale="fr" initialType="new-place" />
     </QueryClientProvider>,
   );
-  assert.equal(screen.getByRole("combobox", { name: "Type de proposition" }).textContent, "Ajouter un lieu");
+  assert.equal(screen.getByRole("combobox", { name: "Type de proposition" }).textContent, "Ajouter une localité");
   assert.ok(screen.getByLabelText("Territoire de rattachement"));
   assert.equal(screen.getByRole("link", { name: "conditions de contribution" }).getAttribute("href"), "/fr/contribute/terms");
 });

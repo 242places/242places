@@ -14,6 +14,7 @@ export type ProposalSummary = {
   type: ProposalType;
   status: ProposalStatus;
   createdAt: string;
+  photoSlots?: number[];
 };
 
 export type Proposal = ProposalSummary & {
@@ -23,6 +24,7 @@ export type Proposal = ProposalSummary & {
   photos?: ReadonlyArray<{ slot: number; removed: boolean }>;
   sourceLicense?: string | null;
   parentLabel?: string | null;
+  placeKind?: string;
   comparison: ReadonlyArray<{ label: string; current?: string | null; proposed?: string | null }>;
   history: ReadonlyArray<{ decision: DecisionAction; reason: string; createdAt: string }>;
   duplicates?: ReadonlyArray<{ id: string; label: string }>;
@@ -65,10 +67,13 @@ export async function getSession(signal: AbortSignal): Promise<Session> {
   return (await request("/staff/session", { signal })).json() as Promise<Session>;
 }
 
-export async function getContributions(status: QueueFilter, signal: AbortSignal): Promise<ProposalSummary[]> {
-  const response = await request("/staff/contributions?status=" + status, { signal });
-  const data = await response.json() as { items: ProposalSummary[] };
-  return data.items;
+export async function getContributions(
+  status: QueueFilter, signal: AbortSignal, { page, query }: { page: number; query: string },
+): Promise<{ items: ProposalSummary[]; total: number }> {
+  const params = new URLSearchParams({ status, page: String(page) });
+  if (query.trim()) params.set("q", query.trim());
+  const response = await request("/staff/contributions?" + params, { signal });
+  return response.json();
 }
 
 export async function getContribution(id: string, signal: AbortSignal): Promise<Proposal> {

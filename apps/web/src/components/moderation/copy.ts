@@ -4,7 +4,7 @@ import type { DecisionAction, ProposalStatus, ProposalType } from "./api";
 export function statusLabels(locale: Locale): Record<ProposalStatus, string> {
   return {
     pending: text(locale, "À examiner", "Needs review"),
-    "changes-requested": text(locale, "Précisions demandées", "Details requested"),
+    "changes-requested": text(locale, "À préciser", "Needs details"),
     rejected: text(locale, "Refusée", "Rejected"),
     approved: text(locale, "Approuvée", "Approved"),
     published: text(locale, "Publiée", "Published"),
@@ -14,7 +14,7 @@ export function statusLabels(locale: Locale): Record<ProposalStatus, string> {
 export function proposalType(locale: Locale, type: ProposalType): string {
   const labels: Record<ProposalType, string> = {
     correction: text(locale, "Correction", "Correction"),
-    "new-place": text(locale, "Nouveau lieu", "New place"),
+    "new-place": text(locale, "Nouvelle localité", "New locality"),
     observation: text(locale, "Observation", "Observation"),
     duplicate: text(locale, "Doublon", "Duplicate"),
   };
@@ -36,3 +36,11 @@ export function comparisonLabel(locale: Locale, field: string): string {
     default: return field;
   }
 }
+
+export const statusTone: Record<ProposalStatus, string> = {
+  pending: "bg-sky-100 text-sky-900 dark:bg-sky-950 dark:text-sky-200",
+  "changes-requested": "bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-200",
+  rejected: "bg-rose-100 text-rose-950 dark:bg-rose-950 dark:text-rose-200",
+  approved: "bg-emerald-100 text-emerald-950 dark:bg-emerald-950 dark:text-emerald-200",
+  published: "bg-violet-100 text-violet-950 dark:bg-violet-950 dark:text-violet-200",
+};

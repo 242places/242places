@@ -3,11 +3,12 @@
 import { useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Menu from "@radix-ui/react-dropdown-menu";
-import { ArrowUpRight, ChevronDown, X } from "lucide-react";
+import { ArrowUpRight, ChevronDown, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { text, type Locale } from "@/lib/i18n";
 import { contributionPhotoUrl, ModerationError, recordDecision, safeSourceUrl, setContributionPhotoRemoved, type Decision, type DecisionAction, type Proposal } from "./api";
-import { actionLabels, comparisonLabel, statusLabels } from "./copy";
+import { localityKinds } from "./staff-catalog";
+import { actionLabels, comparisonLabel, statusLabels, statusTone } from "./copy";
 
 const menuItem = "flex min-h-10 cursor-default items-center rounded-md px-3 text-sm outline-none data-[highlighted]:bg-muted";
 const menuContent = "z-50 min-w-48 rounded-lg border border-border bg-background p-1 shadow-md";
@@ -55,10 +56,10 @@ function DecisionForm({ proposal, locale, csrfToken, onSaved, onConflict, onExpi
       <Menu.Trigger asChild><Button variant="outline">
         {text(locale, "Autres décisions", "Other decisions")} <ChevronDown aria-hidden="true" />
       </Button></Menu.Trigger>
-      <Menu.Portal><Menu.Content align="end" sideOffset={6} className={menuContent}>
+      <Menu.Content align="end" sideOffset={6} className={menuContent}>
         <Menu.Item className={menuItem} onSelect={() => setAction("request-changes")}>{actions["request-changes"]}</Menu.Item>
         <Menu.Item className={menuItem} onSelect={() => setAction("reject")}>{actions.reject}</Menu.Item>
-      </Menu.Content></Menu.Portal>
+      </Menu.Content>
     </Menu.Root>
     <Dialog.Root open={Boolean(action)} onOpenChange={open => {
       if (!open && !saving) { setAction(undefined); setReason(""); setError(false); }
@@ -143,10 +144,13 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPh
   return (
     <article className="min-w-0 space-y-6">
       <div>
-        <span className="inline-block rounded-full bg-muted px-3 py-1 text-xs font-medium">
+        <span className={"inline-block rounded-full px-3 py-1 text-xs font-medium " + statusTone[proposal.status]}>
           {statusLabels(locale)[proposal.status]}
         </span>
         <h1 className="mt-3 text-balance text-2xl font-semibold tracking-tight">{proposal.title}</h1>
+        {proposal.placeKind && proposal.placeKind in localityKinds && <p className="mt-2 text-sm text-muted-foreground">
+          {localityKinds[proposal.placeKind as keyof typeof localityKinds][locale === "fr" ? 0 : 1]}
+        </p>}
         {proposal.parentLabel && <p className="mt-1 text-sm text-muted-foreground">{proposal.parentLabel}</p>}
       </div>
       {!!proposal.photos?.length && (
@@ -154,25 +158,21 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPh
           <h3 className="text-lg font-semibold">{text(locale, "Photos proposées", "Proposed photos")}</h3>
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
             {proposal.photos.map(({ slot, removed }) => (
-              <li key={slot} className="space-y-2 rounded-md border border-border p-2">
+              <li key={slot} className="relative min-w-0 space-y-1">
                 <a href={contributionPhotoUrl(proposal.id, slot)} target="_blank" rel="noopener">
-                  <img className={`aspect-[4/3] w-full rounded-sm object-cover ${removed ? "opacity-50" : ""}`}
+                  <img className={`aspect-square w-full rounded-md object-cover ${removed ? "opacity-50" : ""}`}
                     src={contributionPhotoUrl(proposal.id, slot)}
                     alt={text(locale, "Photo proposée", "Proposed photo") + " " + slot} />
                 </a>
                 {removed && <p className="text-sm">{text(locale, "Retirée", "Removed")}</p>}
-                {canReview && <Menu.Root modal={false}>
-                  <Menu.Trigger asChild><Button type="button" size="sm" variant="ghost" disabled={changingPhoto}
-                    aria-label={text(locale, "Options de la photo ", "Photo options ") + slot}>
-                    {text(locale, "Options", "Options")} <ChevronDown aria-hidden="true" />
-                  </Button></Menu.Trigger>
-                  <Menu.Portal><Menu.Content align="start" sideOffset={4} className={menuContent}>
-                    <Menu.Item className={menuItem} onSelect={() => void changePhoto(slot, !removed)}>
-                      {removed ? text(locale, "Réintégrer la photo", "Include photo again")
-                        : text(locale, "Exclure cette photo de la proposition", "Exclude this photo from the proposal")}
-                    </Menu.Item>
-                  </Menu.Content></Menu.Portal>
-                </Menu.Root>}
+                {canReview && <Button type="button" variant="outline" size="icon" className="absolute right-2 top-2 z-10 size-10 rounded-full"
+                  disabled={changingPhoto} onClick={() => void changePhoto(slot, !removed)}
+                  title={removed ? text(locale, "Réintégrer la photo", "Include photo again")
+                    : text(locale, "Retirer cette photo de la proposition", "Remove this photo from the proposal")}
+                  aria-label={text(locale, removed ? "Réintégrer la photo " : "Retirer la photo ",
+                    removed ? "Restore photo " : "Remove photo ") + slot}>
+                  {removed ? <RotateCcw aria-hidden="true" /> : <X aria-hidden="true" />}
+                </Button>}
               </li>
             ))}
           </ul>

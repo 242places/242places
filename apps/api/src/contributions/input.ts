@@ -11,6 +11,7 @@ export interface ContributionInput {
   permission: true;
   placeId?: string;
   parentId?: string;
+  placeKind?: string;
   observationDate?: string;
 }
 

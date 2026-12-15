@@ -33,7 +33,7 @@ export function registerModeration(
   const name = (id?: string) => id
     ? RESOURCE_NAMES.map(resource => catalog.find(resource, id)).find(row => row !== undefined)?.name
     : undefined;
-  const summary = ({ id, proposal, status, createdAt }: Awaited<ReturnType<ModerationStore['list']>>[number]) =>
+  const summary = ({ id, proposal, status, createdAt }: Awaited<ReturnType<ModerationStore['list']>>['rows'][number] | NonNullable<Awaited<ReturnType<ModerationStore['detail']>>>) =>
     ({ id, title: proposal.title, type: proposal.type, status, createdAt: createdAt.toISOString() });
   const unavailable = (request: FastifyRequest, reply: FastifyReply) => {
     request.log.warn('Contribution moderation database unavailable');
@@ -41,11 +41,18 @@ export function registerModeration(
   };
 
   app.get('/staff/contributions', read, async (request, reply) => {
-    const { status = 'pending' } = request.query as { status?: unknown };
+    const { status = 'pending', q = '', page } = request.query as { status?: unknown; q?: unknown; page?: unknown };
     const selected = reviewStatuses.find(value => value === status);
     if (!selected && status !== 'all' && status !== 'resolved') return fail(request, reply, 400, 'INVALID_STATUS', 'Invalid contribution status');
+    if (typeof q !== 'string' || q.length > 100 ||
+      (page !== undefined && (typeof page !== 'string' || !/^[1-9]\d{0,5}$/.test(page))))
+      return fail(request, reply, 400, 'INVALID_FILTER', 'Invalid page or search');
     try {
-      return { items: (await store.list(status === 'resolved' ? 'resolved' : selected ?? null)).map(summary) };
+      const pageSize = 12;
+      const number = Number(page ?? 1);
+      const { rows, total } = await store.list(status === 'resolved' ? 'resolved' : selected ?? null, q.trim(),
+        page === undefined ? 100 : pageSize, (number - 1) * pageSize);
+      return { items: rows.map(row => ({ ...summary(row), photoSlots: row.photoSlots })), total };
     } catch {
       return unavailable(request, reply);
     }
@@ -59,6 +66,7 @@ export function registerModeration(
       return { ...summary(row), revision: row.revision, description: row.proposal.description, source: row.proposal.source,
         parentLabel: name(row.proposal.parentId),
         comparison: [{ label: 'name', current: name(row.proposal.placeId), proposed: row.proposal.title }],
+        placeKind: row.proposal.placeKind,
         history: row.history, photos: row.photos };
     } catch {
       return unavailable(request, reply);

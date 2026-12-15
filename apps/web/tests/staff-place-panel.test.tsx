@@ -30,7 +30,7 @@ test("the staff form opens the saved dossier after a CSRF-protected draft reques
       onCreated={(id) => created.push(id)} onExpired={() => assert.fail("Unexpected session expiry")} />
   </QueryClientProvider>);
   const user = userEvent.setup();
-  await user.type(screen.getByLabelText("Nom du lieu"), "Quartier exemple");
+  await user.type(screen.getByLabelText("Nom de la localité"), "Quartier exemple");
   await user.type(screen.getByLabelText("Territoire de rattachement"), "Brazzaville");
   await user.click(await screen.findByRole("option", { name: /Brazzaville/ }));
   await user.type(screen.getByLabelText("Description"), "Un lieu décrit par la source.");
@@ -41,6 +41,6 @@ test("the staff form opens the saved dossier after a CSRF-protected draft reques
   assert.deepEqual(
     { ...JSON.parse(String(requests[0]?.body)), requestId: typeof JSON.parse(String(requests[0]?.body)).requestId },
     { parentId, title: "Quartier exemple", description: "Un lieu décrit par la source.",
-      source: "Archives territoriales, page 12", requestId: "string" },
+      source: "Archives territoriales, page 12", placeKind: "neighborhood", requestId: "string" },
   );
 });

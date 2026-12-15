@@ -29,7 +29,7 @@ export default async function ContributePage({ params, searchParams }: PageProps
     <section className="container contribution-page">
       <div className="page-head contribution-intro">
         <h1>{text(locale, "Contribuer à 242Places", "Contribute to 242Places")}</h1>
-        <p>{text(locale, "Corrigez une fiche ou proposez un lieu manquant.", "Correct a record or suggest a missing place.")}</p>
+        <p>{text(locale, "Corrigez une fiche ou proposez une localité manquante.", "Correct a record or suggest a missing locality.")}</p>
         <Link className="contribution-link" href={`/${locale}/contribute/status`}>
           {text(locale, "Suivre ma proposition", "Track my proposal")}
         </Link>

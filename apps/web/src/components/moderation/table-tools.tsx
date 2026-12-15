@@ -1,0 +1,52 @@
+"use client";
+
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import { text, type Locale } from "@/lib/i18n";
+
+export function TableSearch({ label, value, onChange }: {
+  label: string; value: string; onChange: (value: string) => void;
+}) {
+  return <label className="relative block min-w-0 flex-1 sm:max-w-72">
+    <span className="sr-only">{label}</span>
+    <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+    <Input type="search" value={value} onChange={event => onChange(event.target.value)} maxLength={100}
+      placeholder={label} className="min-h-10 pl-9" />
+  </label>;
+}
+
+export function TablePagination({ locale, page, pageSize, total, onPage }: {
+  locale: Locale; page: number; pageSize: number; total: number; onPage: (page: number) => void;
+}) {
+  const pages = Math.max(1, Math.ceil(total / pageSize));
+  const first = total ? (page - 1) * pageSize + 1 : 0;
+  return <nav aria-label={text(locale, "Pagination", "Pagination")}
+    className="flex min-h-14 flex-wrap items-center justify-between gap-2 border-t border-border px-4 py-2 text-sm">
+    <span className="text-muted-foreground tabular-nums">{first}–{Math.min(page * pageSize, total)} {text(locale, "sur", "of")} {total}</span>
+    <div className="flex items-center gap-1">
+      <Button variant="outline" size="icon" className="size-10" disabled={page <= 1}
+        aria-label={text(locale, "Page précédente", "Previous page")} onClick={() => onPage(page - 1)}><ChevronLeft aria-hidden="true" /></Button>
+      <span className="px-2 tabular-nums">{page} / {pages}</span>
+      <Button variant="outline" size="icon" className="size-10" disabled={page >= pages}
+        aria-label={text(locale, "Page suivante", "Next page")} onClick={() => onPage(page + 1)}><ChevronRight aria-hidden="true" /></Button>
+    </div>
+  </nav>;
+}
+
+export function StaffPanel({ open, onOpenChange, title, description, locale, children, returnFocus }: {
+  open: boolean; onOpenChange: (open: boolean) => void; title: string; description: string;
+  locale: Locale; children: ReactNode; returnFocus?: () => void;
+}) {
+  return <Sheet open={open} onOpenChange={onOpenChange}>
+    <SheetContent side="bottom" closeLabel={text(locale, "Fermer", "Close")}
+      onCloseAutoFocus={returnFocus ? event => { event.preventDefault(); returnFocus(); } : undefined}
+      className="max-h-[90dvh] overflow-y-auto rounded-t-xl px-5 pb-6 pt-5 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[min(35rem,calc(100%-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:border">
+      <SheetTitle className="pr-10 text-xl font-semibold">{title}</SheetTitle>
+      <SheetDescription className="mt-1">{description}</SheetDescription>
+      <div className="mt-5">{children}</div>
+    </SheetContent>
+  </Sheet>;
+}

@@ -40,10 +40,10 @@ test("displays evidence as text and approves the selected revision with CSRF pro
     if (path === "/staff/session") {
       return Response.json({ member: { roles: ["reviewer"] }, csrfToken: "fixture-csrf" });
     }
-    if (path === "/staff/contributions?status=pending") {
+    if (path === "/staff/contributions?status=pending&page=1") {
       return Response.json({ items: approved ? [] : [contribution] });
     }
-    if (path === "/staff/contributions?status=resolved") {
+    if (path === "/staff/contributions?status=resolved&page=1") {
       return Response.json({ items: approved ? [{ ...contribution, status: "approved" }] : [] });
     }
     if (path === "/staff/contributions/" + contribution.id) return Response.json(contribution);
@@ -58,7 +58,8 @@ test("displays evidence as text and approves the selected revision with CSRF pro
 
   const queue = await screen.findByRole("table", { name: "Contributions" });
   assert.equal(screen.queryByRole("table", { name: "Comparaison des données" }), null);
-  await user.click(within(queue).getByRole("button", { name: "Ouvrir La Glacière" }));
+  assert.ok(screen.getByRole("button", { name: "Ajouter une localité" }));
+  await user.click(await within(queue).findByRole("button", { name: "Ouvrir La Glacière" }));
   const table = await screen.findByRole("table", { name: "Comparaison des données" });
   assert.equal(within(table).getByRole("cell", { name: "Glacière" }).textContent, "Glacière");
   assert.equal(screen.getByText(contribution.source).tagName, "P");
@@ -104,7 +105,7 @@ test("a concurrent review refreshes the dossier without overwriting the newer re
   await user.click(await screen.findByRole("button", { name: "Open La Glacière" }));
   await screen.findByText(contribution.description);
   await user.click(screen.getByRole("button", { name: "Other decisions" }));
-  await user.click(screen.getByRole("menuitem", { name: "Request details" }));
+  await user.click(await screen.findByRole("menuitem", { name: "Request details" }));
   await user.type(screen.getByLabelText("Reason for the decision"), "Verify again.");
   await user.click(screen.getByRole("button", { name: "Confirm decision" }));
   await screen.findByRole("alert", { name: "" });

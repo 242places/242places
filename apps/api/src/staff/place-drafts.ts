@@ -3,6 +3,7 @@ import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
 import type { GeographicCatalog } from '242places';
 import { contributionInput, idempotencyKey, type ContributionInput } from '../contributions/input.ts';
 import { errorBody } from '../plugins/errors.ts';
+import { editorialKinds } from './catalog.ts';
 import type { Queryable } from './store.ts';
 
 type DraftResult =
@@ -45,14 +46,15 @@ export function registerPlaceDrafts(app: FastifyInstance, catalog: GeographicCat
     const body = request.body;
     const fields = typeof body === 'object' && body !== null && !Array.isArray(body)
       ? body as Record<string, unknown> : {};
-    const { requestId, parentId, title, description, source } = fields;
+    const { requestId, parentId, title, description, source, placeKind } = fields;
     const key = idempotencyKey(requestId);
     const proposal = contributionInput({ type: 'new-place', permission: true, parentId, title, description, source }, catalog);
-    if (Object.keys(fields).length !== 5 || !key || !proposal) {
+    if (Object.keys(fields).some(field => !['requestId','parentId','title','description','source','placeKind'].includes(field)) ||
+      !key || !proposal || (placeKind !== undefined && !editorialKinds.some(kind => kind !== 'country' && kind === placeKind))) {
       return reply.code(400).send(errorBody(request, 'INVALID_PLACE_DRAFT', 'A valid parent, title, description, source and request identifier are required'));
     }
     try {
-      const result = await store.save(request.staff!.session.memberId, key, proposal);
+      const result = await store.save(request.staff!.session.memberId, key, { ...proposal, ...(typeof placeKind === "string" ? { placeKind } : {}) });
       switch (result.status) {
         case 'saved': return reply.code(201).send({ id: result.id });
         case 'conflict': return reply.code(409).send(errorBody(request, 'PLACE_DRAFT_CONFLICT', 'Use a new request identifier for a different place draft'));
