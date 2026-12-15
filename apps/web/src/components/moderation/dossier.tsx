@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
+import { focusOverlayHeading } from "@/components/ui/overlay-focus";
 import * as Dialog from "@radix-ui/react-dialog";
 import * as Menu from "@radix-ui/react-dropdown-menu";
 import { ArrowUpRight, ChevronDown, RotateCcw, X } from "lucide-react";
@@ -66,14 +67,14 @@ function DecisionForm({ proposal, locale, csrfToken, onSaved, onConflict, onExpi
     }}>
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-50 bg-black/55" />
-        <Dialog.Content className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-background p-6 shadow-xl">
-          <Dialog.Title className="pr-8 text-lg font-semibold">{action && actions[action]}</Dialog.Title>
+        <Dialog.Content onOpenAutoFocus={focusOverlayHeading} className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-background p-6 shadow-xl">
+          <Dialog.Title data-overlay-heading="" className="pr-8 text-lg font-semibold">{action && actions[action]}</Dialog.Title>
           <Dialog.Description className="mb-4 mt-1 text-sm text-muted-foreground">
             {action === "approve" ? text(locale, "La proposition sera approuvée et restera en attente de publication.",
               "The proposal will be approved and remain unpublished.")
               : text(locale, "Le motif sera conservé dans la décision de ce dossier.", "The reason will be kept with this decision.")}
           </Dialog.Description>
-          <Dialog.Close asChild><Button variant="ghost" size="icon" className="absolute right-3 top-3"
+          <Dialog.Close asChild><Button variant="outline" size="icon" className="absolute right-3 top-3"
             disabled={saving} aria-label={text(locale, "Fermer", "Close")}><X aria-hidden="true" /></Button></Dialog.Close>
           <form onSubmit={event => { event.preventDefault(); void submit(); }}>
             <label className="block text-sm font-medium" htmlFor="moderation-reason">
@@ -143,7 +144,7 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPh
 
   return (
     <article className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6 [scrollbar-width:thin]">
+      <div className="staff-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6">
       <div className="mx-auto max-w-lg space-y-5">
       <div>
         <span className={"inline-block rounded-full px-3 py-1 text-xs font-medium " + statusTone[proposal.status]}>
@@ -155,6 +156,19 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPh
         </p>}
         {proposal.parentLabel && <p className="mt-1 text-sm text-muted-foreground">{proposal.parentLabel}</p>}
       </div>
+      {!!proposal.removedPhotoIds?.length && <section className="space-y-2">
+        <h2 className="text-sm font-semibold">
+          {text(locale, "Photos publiées à retirer", "Published photos to remove")} · {proposal.removedPhotoIds.length}
+        </h2>
+        {!!proposal.removedPhotos?.length && <ul className="grid grid-cols-3 gap-2">
+          {proposal.removedPhotos.map(({ id, src }, index) => <li key={id}>
+            <a href={src} target="_blank" rel="noopener" className="staff-current-photo rounded-md bg-muted"
+              aria-label={text(locale, "Afficher la photo ", "View photo ") + (index + 1)}>
+              <img src={src} alt="" />
+            </a>
+          </li>)}
+        </ul>}
+      </section>}
       {!!proposal.photos?.length && (
         <section className="space-y-3">
           <h3 className="text-lg font-semibold">{text(locale, "Photos proposées", "Proposed photos")}</h3>

@@ -21,12 +21,24 @@ export function postgresStaffCatalog(db: Queryable) {
     )).rows[0]!.total : 0);
     return { items: result.rows.map(({ total: _total, ...row }) => row), total };
   }
+  async function source(id: string) {
+    return (await db.query<{ source: string | null }>(`
+      SELECT proof.source FROM editorial.administrative_unit AS unit
+      LEFT JOIN LATERAL (
+        SELECT coalesce(nullif(s.detail->>'url', ''), nullif(s.detail->>'name', ''), s.id) AS source
+        FROM editorial.administrative_evidence AS e
+        JOIN editorial.reference_source AS s ON (s.dataset_version, s.id) = (e.dataset_version, e.source_id)
+        JOIN editorial.reference_import AS i ON i.dataset_version = e.dataset_version
+        WHERE e.unit_id = unit.id
+        ORDER BY i.imported_at DESC, e.dataset_version, e.ordinal LIMIT 1
+      ) AS proof ON true WHERE unit.id = $1`, [id])).rows[0];
+  }
   async function setArchived(actor: string, id: string, archived: boolean) {
     return (await db.query<{ result: string }>(
       'SELECT editorial.set_catalogue_archive($1,$2,$3) AS result', [actor, id, archived],
     )).rows[0]!.result;
   }
-  return { list, setArchived };
+  return { list, source, setArchived };
 }
 
 export function registerStaffCatalog(app: FastifyInstance, store: ReturnType<typeof postgresStaffCatalog>,
@@ -40,6 +52,20 @@ export function registerStaffCatalog(app: FastifyInstance, store: ReturnType<typ
     }
     try {
       return await store.list(q.trim(), kind, Number(page), status);
+    } catch {
+      return reply.code(503).send(errorBody(request, 'STAFF_CATALOG_UNAVAILABLE', 'Please retry later'));
+    }
+  });
+  app.get<{ Params: { id: string } }>('/staff/catalog/:id', {
+    schema: { hide: true }, preHandler: [authenticate, reviewer],
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const { id } = request.params;
+    if (!uuid.test(id)) return reply.code(404).send(errorBody(request, 'NOT_FOUND', 'Record not found'));
+    try {
+      const existing = await store.source(id);
+      if (!existing) return reply.code(404).send(errorBody(request, 'NOT_FOUND', 'Record not found'));
+      return existing;
     } catch {
       return reply.code(503).send(errorBody(request, 'STAFF_CATALOG_UNAVAILABLE', 'Please retry later'));
     }

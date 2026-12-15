@@ -12,6 +12,7 @@ export interface ContributionInput {
   placeId?: string;
   parentId?: string;
   placeKind?: string;
+  removedPhotoIds?: string[];
   observationDate?: string;
 }
 

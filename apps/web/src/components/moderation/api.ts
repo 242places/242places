@@ -1,3 +1,5 @@
+import type { PhotoThumbnail } from "@/lib/place-photo";
+
 export type ProposalStatus = "pending" | "changes-requested" | "rejected" | "approved" | "published";
 export type QueueFilter = ProposalStatus | "all" | "resolved";
 export type ProposalType = "correction" | "new-place" | "observation" | "duplicate";
@@ -22,6 +24,8 @@ export type Proposal = ProposalSummary & {
   description: string;
   source: string;
   photos?: ReadonlyArray<{ slot: number; removed: boolean }>;
+  removedPhotoIds?: readonly string[];
+  removedPhotos?: readonly PhotoThumbnail[];
   sourceLicense?: string | null;
   parentLabel?: string | null;
   placeKind?: string;

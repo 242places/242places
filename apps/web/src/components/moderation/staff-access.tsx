@@ -1,5 +1,6 @@
 "use client";
 
+import { focusOverlayHeading } from "@/components/ui/overlay-focus";
 import * as Dialog from "@radix-ui/react-dialog";
 import { Plus } from "lucide-react";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -7,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
-import { StaffPanel, TablePagination, TableSearch } from "./table-tools";
+import { StaffPanel, TablePagination, TableSearch, TableViews } from "./table-tools";
 import { Table, TableCell, TableHead } from "@/components/ui/table";
 import { text, type Locale } from "@/lib/i18n";
 import { ModerationError, request, type Session } from "./api";
@@ -127,6 +128,10 @@ export function StaffAccessPanel({ locale, session, onExpired }: {
     member.email.toLowerCase().includes(query.trim().toLowerCase())
       && (roleFilter === "all" || member.roles.some(role => role === roleFilter))) : [];
   const currentPage = Math.min(page, Math.max(1, Math.ceil(filtered.length / 12)));
+  const emailParts = /^([^@\s]+)@([^@\s]*)$/.exec(email);
+  const gmailDomain = "gmail.com";
+  const gmailSuggestion = emailParts && emailParts[2].length < gmailDomain.length
+    && gmailDomain.startsWith(emailParts[2].toLowerCase()) ? emailParts[1] + "@" + gmailDomain : "";
   return (
     <section className="min-w-0 space-y-6">
       <div className="space-y-1">
@@ -139,12 +144,31 @@ export function StaffAccessPanel({ locale, session, onExpired }: {
         if (!pending) { setAdding(open); setError(""); if (!open) { setEmail(""); setRole("reviewer"); } }
       }} locale={locale} returnFocus={() => addTrigger.current?.focus()}
         title={text(locale, "Ajouter un compte", "Add account")}
-        description={text(locale, "Utilisez l’adresse Google de la personne.", "Use the person’s Google email address.")}>
-      <form className="space-y-4" onSubmit={(event) => void authorize(event)}>
+        description={text(locale, "Utilisez l’adresse Google de la personne.", "Use the person’s Google email address.")}
+        footer={<>
+          <Button type="button" variant="ghost" disabled={pending} onClick={() => { setAdding(false); setEmail(""); setRole("reviewer"); setError(""); }}>
+            {text(locale, "Annuler", "Cancel")}
+          </Button>
+          <Button type="submit" form="staff-add-account" disabled={pending || !email.trim()} className="min-h-10">
+            {text(locale, "Ajouter le compte", "Add account")}
+          </Button>
+        </>}>
+      <form id="staff-add-account" className="space-y-4" onSubmit={(event) => void authorize(event)}>
         <div className="space-y-1.5">
           <label className="text-sm font-medium" htmlFor="staff-access-email">{text(locale, "Adresse Google", "Google email address")}</label>
           <Input id="staff-access-email" type="email" value={email} required maxLength={254}
-            className="min-h-10" onChange={(event) => setEmail(event.target.value)} />
+            autoCapitalize="none" spellCheck={false} aria-describedby={gmailSuggestion ? "staff-gmail-suggestion" : undefined}
+            className="min-h-10" onChange={(event) => setEmail(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Tab" && !event.shiftKey && gmailSuggestion) setEmail(gmailSuggestion);
+            }} />
+          {gmailSuggestion && <div id="staff-gmail-suggestion" className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+            <Button type="button" variant="ghost" size="sm" tabIndex={-1} className="h-8 max-w-full justify-start truncate px-2"
+              onClick={event => { setEmail(gmailSuggestion); event.currentTarget.closest("form")?.querySelector<HTMLElement>("#staff-access-role")?.focus(); }}>
+              {gmailSuggestion}
+            </Button>
+            <span>{text(locale, "Tab pour compléter", "Tab to complete")}</span>
+          </div>}
         </div>
         <div className="space-y-1.5">
           <label className="text-sm font-medium" htmlFor="staff-access-role">{text(locale, "Rôle", "Role")}</label>
@@ -156,9 +180,6 @@ export function StaffAccessPanel({ locale, session, onExpired }: {
             </SelectContent>
           </Select>
         </div>
-        <Button type="submit" disabled={pending || !email.trim()} className="min-h-10">
-          {text(locale, "Ajouter le compte", "Add account")}
-        </Button>
       </form>
         {error && !target && <p role="alert" className="mt-3 text-sm text-destructive">{error}</p>}
       </StaffPanel>
@@ -174,18 +195,15 @@ export function StaffAccessPanel({ locale, session, onExpired }: {
           }}>{text(locale, "Réessayer", "Try again")}</Button>
         </div>
       )}
-      {list.type === "ready" && (
+      {list.type === "ready" && <>
+        <TableViews label={text(locale, "Filtrer par rôle", "Filter by role")} value={roleFilter} options={[
+          { value: "all", label: text(locale, "Tous les rôles", "All roles") },
+          ...Object.entries(roles).map(([value, label]) => ({ value, label })),
+        ]} onChange={value => { setRoleFilter(value); setPage(1); }} />
         <div className="overflow-hidden rounded-lg border border-border">
           <div className="flex flex-wrap items-center gap-2 p-3">
             <TableSearch label={text(locale, "Rechercher un compte", "Search accounts")} value={query}
               onChange={value => { setQuery(value); setPage(1); }} />
-            <Select value={roleFilter} onValueChange={value => { setRoleFilter(value); setPage(1); }}>
-              <SelectTrigger className="min-h-10 w-auto shrink-0" aria-label={text(locale, "Filtrer par rôle", "Filter by role")}><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">{text(locale, "Tous les rôles", "All roles")}</SelectItem>
-                {(Object.keys(roles) as Array<keyof typeof roles>).map(key => <SelectItem key={key} value={key}>{roles[key]}</SelectItem>)}
-              </SelectContent>
-            </Select>
             <Button ref={addTrigger} onClick={() => { setAdding(true); setError(""); }} className="ml-auto min-h-10">
               <Plus aria-hidden="true" /> {text(locale, "Ajouter", "Add")}
             </Button>
@@ -231,15 +249,15 @@ export function StaffAccessPanel({ locale, session, onExpired }: {
           {filtered.length > 0 && <TablePagination locale={locale} page={currentPage} pageSize={12}
             total={filtered.length} onPage={setPage} />}
         </div>
-      )}
+      </>}
       <Dialog.Root open={Boolean(target)} onOpenChange={(open) => { if (!open && !pending) setTarget(undefined); }}>
         <Dialog.Portal>
           <Dialog.Overlay className="fixed inset-0 z-40 bg-black/50" />
-          <Dialog.Content onCloseAutoFocus={(event) => {
+          <Dialog.Content onOpenAutoFocus={focusOverlayHeading} onCloseAutoFocus={(event) => {
             event.preventDefault();
             action.current?.focus();
           }} className="fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 space-y-4 rounded-xl border border-border bg-background p-5">
-            <Dialog.Title className="text-lg font-semibold">
+            <Dialog.Title data-overlay-heading="" className="text-lg font-semibold">
               {target?.revokedAt ? text(locale, "Rétablir l’accès", "Restore access") : text(locale, "Révoquer l’accès", "Revoke access")}
             </Dialog.Title>
             <Dialog.Description className="text-sm text-muted-foreground break-all">{target?.email}</Dialog.Description>

@@ -19,7 +19,7 @@ test('editorial catalogue pages over the matching records and includes their par
       [id, 'Synthetic ' + String(index).padStart(2, '0'), country]);
   }
   await db.exec(await readFile(new URL('../../../database/migrations/012_catalogue_archiving.sql', import.meta.url), 'utf8'));
-  const { list, setArchived } = postgresStaffCatalog(db);
+  const { list, source, setArchived } = postgresStaffCatalog(db);
   assert.equal((await list('synthetic', 'department', 1)).items.length, 12);
   const second = await list('SYNTHETIC', 'department', 2);
   assert.equal(second.total, 14);
@@ -29,6 +29,12 @@ test('editorial catalogue pages over the matching records and includes their par
   assert.deepEqual(await list('Synthetic', 'department', 3), { items: [], total: 14 });
   assert.deepEqual(await list('%', '', 1), { items: [], total: 0 });
   const leaf = second.items[0]!.id;
+  await db.exec(`INSERT INTO editorial.reference_import (dataset_version,fingerprint,coverage) VALUES ('test',repeat('a',64),'{}');
+    INSERT INTO editorial.reference_source (dataset_version,id,detail) VALUES ('test','official','{"url":"https://example.test/gazette"}')`);
+  await db.query("INSERT INTO editorial.administrative_evidence VALUES ('test', $1, 1, 'official', '{}')", [leaf]);
+  assert.deepEqual(await source(leaf), { source: "https://example.test/gazette" });
+  assert.deepEqual(await source(country), { source: null });
+  assert.equal(await source(randomUUID()), undefined);
   const publisher = randomUUID();
   await db.query("INSERT INTO editorial.staff_member (id,email,roles) VALUES ($1,'publisher@example.test','{publisher}')", [publisher]);
   await db.exec('SET ROLE places_editor');

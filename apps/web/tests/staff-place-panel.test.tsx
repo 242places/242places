@@ -7,6 +7,31 @@ import { StaffPlacePanel } from "../src/components/moderation/place-draft.tsx";
 
 afterEach(cleanup);
 
+test("published photos are removable and restorable locally until the edit is submitted", async context => {
+  const previousFormData = globalThis.FormData;
+  globalThis.FormData = window.FormData;
+  context.after(() => { globalThis.FormData = previousFormData; });
+  const requests: Record<string, unknown>[] = [];
+  const placeId = "05d80510-ca0a-4fee-ae4f-44f17e3a8173";
+  context.mock.method(globalThis, "fetch", async (path: string, options: RequestInit) => {
+    assert.equal(path, "/staff/places/drafts");
+    requests.push(JSON.parse(String(options.body)));
+    return Response.json({ id: placeId }, { status: 201 });
+  });
+  render(<StaffPlacePanel locale="fr" session={{ member: { roles: ["reviewer"] }, csrfToken: "test" }} onCreated={() => {}} onExpired={() => {}}
+    existing={{ id: placeId, name: "Bacongo", source: "Archives", photos: [
+      { id: "photo-a", src: "/media/test-a.webp" }, { id: "photo-b", src: "/media/test-b.webp" },
+    ] }} />);
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "Marquer la photo 1 à retirer" }));
+  await user.click(screen.getByRole("button", { name: "Conserver la photo 1" }));
+  await user.click(screen.getByRole("button", { name: "Marquer la photo 2 à retirer" }));
+  assert.equal(requests.length, 0);
+  await user.type(screen.getByLabelText("Description"), "Cette photo ne représente pas la localité.");
+  await user.click(screen.getByRole("button", { name: "Soumettre la modification" }));
+  assert.deepEqual(requests[0]?.removedPhotoIds, ["photo-b"]);
+});
+
 test("the staff form opens the saved dossier after a CSRF-protected draft request", async (context) => {
   const previousFormData = globalThis.FormData;
   globalThis.FormData = window.FormData;

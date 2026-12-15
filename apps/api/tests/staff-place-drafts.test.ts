@@ -76,6 +76,16 @@ test('a reviewer can file an attributed place draft without a public receipt', a
   const media = await db.query<{ count: number }>(
     'SELECT count(*)::int AS count FROM editorial.contribution_photo WHERE contribution_id=$1', [corrected.json().id]);
   assert.equal(media.rows[0]?.count, 1);
+  const photoEdit = { ...correction, placeId: '05d80510-ca0a-4fee-ae4f-44f17e3a8173', requestId: randomUUID(),
+    removedPhotoIds: ['commons-88562381-1d3528f3f73b'] };
+  assert.equal((await submit({ ...photoEdit, removedPhotoIds: ['city-dolisie'] })).statusCode, 400);
+  assert.equal((await submit({ ...payload, removedPhotoIds: photoEdit.removedPhotoIds })).statusCode, 400);
+  const withdrawal = await submit(photoEdit);
+  assert.equal(withdrawal.statusCode, 201);
+  assert.deepEqual((await submit(photoEdit)).json(), withdrawal.json());
+  const savedWithdrawal = await db.query<{ state: string; ids: string[] }>(
+    "SELECT status AS state, proposal->'removedPhotoIds' AS ids FROM editorial.contribution WHERE id=$1", [withdrawal.json().id]);
+  assert.deepEqual(savedWithdrawal.rows[0], { state: 'pending', ids: photoEdit.removedPhotoIds });
   await assert.rejects(db.query("INSERT INTO editorial.contribution DEFAULT VALUES"), /permission denied/);
   await db.exec('RESET ROLE');
   await db.query('UPDATE editorial.staff_member SET revoked_at = now() WHERE id=$1', [reviewer]);

@@ -8,16 +8,18 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Empty, EmptyTitle, EmptyHeader } from "@/components/ui/empty";
 import { Table, TableHead, TableCell } from "@/components/ui/table";
 import { text, type Locale } from "@/lib/i18n";
+import type { PhotoThumbnail } from "@/lib/place-photo";
 import { ModerationError, request, type Session } from "./api";
-import { StaffPanel, TablePagination, TableSearch } from "./table-tools";
+import { StaffPanel, TablePagination, TableSearch, TableViews } from "./table-tools";
 
 import { localityKinds } from "./locality-kinds";
 import { StaffPlacePanel } from "./place-draft";
 import { PhotoStack } from "./photo-stack";
 
 type Row = { id: string; name: string; kind: keyof typeof localityKinds; parent: string | null; archived: boolean };
-export function StaffCatalog({ locale, session, onExpired, photos }: { locale: Locale; session: Session; onExpired: () => void; photos?: Record<string, string[]> }) {
+export function StaffCatalog({ locale, session, onExpired, photos }: { locale: Locale; session: Session; onExpired: () => void; photos?: Record<string, PhotoThumbnail[]> }) {
   const [editing, setEditing] = useState<Row>();
+  const [source, setSource] = useState<{ id: string; value: string | null; failed?: boolean }>();
   const [savingEdit, setSavingEdit] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
   const [target, setTarget] = useState<Row>();
@@ -35,7 +37,7 @@ export function StaffCatalog({ locale, session, onExpired, photos }: { locale: L
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const type = params.get("type");
-    if (type === "all" || (type && Object.hasOwn(localityKinds, type))) setKind(type);
+    if (type === "all" || (type && type !== "country" && Object.hasOwn(localityKinds, type))) setKind(type);
     const archive = params.get("archive");
     if (archive === "active" || archive === "archived") setArchiveFilter(archive);
     setQuery((params.get("q") ?? "").slice(0, 100));
@@ -67,6 +69,22 @@ export function StaffCatalog({ locale, session, onExpired, photos }: { locale: L
     }, query ? 200 : 0);
     return () => { abort.abort(); clearTimeout(timer); };
   }, [query, kind, page, version, onExpired, ready, archiveFilter]);
+
+  useEffect(() => {
+    if (!editing) return;
+    const id = editing.id;
+    const controller = new AbortController();
+    request("/staff/catalog/" + encodeURIComponent(id), { signal: controller.signal })
+      .then(response => response.json() as Promise<{ source: string | null }>)
+      .then(({ source }) => { if (!controller.signal.aborted) setSource({ id, value: source }); })
+      .catch(error => {
+        if (controller.signal.aborted) return;
+        if (error instanceof ModerationError && error.status === 401) onExpired();
+        else setSource({ id, value: null, failed: true });
+      });
+    return () => controller.abort();
+  }, [editing, onExpired]);
+  const editReady = editing && source?.id === editing.id;
 
   async function saveArchive(row: Row) {
     if (saving) return;
@@ -101,22 +119,22 @@ export function StaffCatalog({ locale, session, onExpired, photos }: { locale: L
   return <>
     <h1 className="mb-5 text-2xl font-semibold tracking-tight">{text(locale, "Catalogue éditorial", "Editorial catalogue")}</h1>
     {notice && <p role="status" className="mb-4 rounded-md bg-muted/50 p-3 text-sm">{notice}</p>}
+    <div className="mb-4">
+      <TableViews label={text(locale, "Filtrer par archivage", "Filter by archive status")} value={archiveFilter}
+        options={[
+          { value: "all", label: text(locale, "Tous les états", "All statuses") },
+          { value: "active", label: text(locale, "Actives", "Active") },
+          { value: "archived", label: text(locale, "Archivées", "Archived") },
+        ]} onChange={value => { setArchiveFilter(value); setPage(1); setState("loading"); }} />
+    </div>
     <div className="overflow-hidden rounded-lg border border-border">
-      <div className="flex flex-wrap items-center justify-between gap-2 p-3">
+      <div className="flex flex-wrap items-center gap-2 p-3">
         <TableSearch label={text(locale, "Rechercher une fiche", "Search records")} value={query}
           onChange={value => { setQuery(value); setPage(1); setState("loading"); }} />
         <Select value={kind} onValueChange={value => { setKind(value); setPage(1); setState("loading"); }}>
           <SelectTrigger className="min-h-10 w-auto max-w-[47%] shrink-0 sm:max-w-56" aria-label={text(locale, "Filtrer par type", "Filter by type")}><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value="all">{text(locale, "Tous les types", "All types")}</SelectItem>
-            {Object.entries(localityKinds).map(([key, name]) => <SelectItem key={key} value={key}>{key === "commune" ? text(locale, "Villes (communes)", "Cities (communes)") : name[locale === "fr" ? 0 : 1]}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <Select value={archiveFilter} onValueChange={value => { setArchiveFilter(value); setPage(1); setState("loading"); }}>
-          <SelectTrigger className="min-h-10 w-auto" aria-label={text(locale, "Filtrer par archivage", "Filter by archive status")}><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{text(locale, "Tous les états", "All statuses")}</SelectItem>
-            <SelectItem value="active">{text(locale, "Actives", "Active")}</SelectItem>
-            <SelectItem value="archived">{text(locale, "Archivées", "Archived")}</SelectItem>
+            {Object.entries(localityKinds).filter(([key]) => key !== "country").map(([key, name]) => <SelectItem key={key} value={key}>{key === "commune" ? text(locale, "Villes (communes)", "Cities (communes)") : name[locale === "fr" ? 0 : 1]}</SelectItem>)}
           </SelectContent>
         </Select>
       </div>
@@ -129,12 +147,12 @@ export function StaffCatalog({ locale, session, onExpired, photos }: { locale: L
         </tr></thead>
         <tbody className="divide-y divide-border">
           {typeof state === "object" && state.items.map(row => <tr key={row.id}>
-            <TableCell className="font-medium"><div className="flex items-center gap-2"><PhotoStack sources={photos?.[row.id]} />{row.name}{row.archived && <span className="ml-2 inline-flex rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-950 dark:bg-amber-950 dark:text-amber-100">{text(locale, "Archivée", "Archived")}</span>}</div></TableCell>
+            <TableCell className="font-medium"><div className="flex items-center gap-2"><PhotoStack sources={photos?.[row.id]?.map(photo => photo.src)} />{row.name}{row.archived && <span className="ml-2 inline-flex rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-950 dark:bg-amber-950 dark:text-amber-100">{text(locale, "Archivée", "Archived")}</span>}</div></TableCell>
             <TableCell>{localityKinds[row.kind] ? localityKinds[row.kind][locale === "fr" ? 0 : 1] : row.kind}</TableCell>
             <TableCell className="hidden sm:table-cell">{row.parent ?? "—"}</TableCell>
             <TableCell className="text-right">
               {!row.archived && <Button variant="ghost" size="icon" className="size-10"
-                onClick={event => { trigger.current = event.currentTarget; setEditing(row); }}
+                onClick={event => { trigger.current = event.currentTarget; setSource(undefined); setEditing(row); }}
                 aria-label={text(locale, "Modifier ", "Edit ") + row.name} title={text(locale, "Modifier", "Edit")}>
                 <Pencil aria-hidden="true" />
               </Button>}
@@ -177,8 +195,16 @@ export function StaffCatalog({ locale, session, onExpired, photos }: { locale: L
       description={text(locale, "Les modifications sont soumises à la revue éditoriale.", "Changes are submitted for editorial review.")}
       returnFocus={() => trigger.current?.focus()}
       footer={<><Button variant="ghost" disabled={savingEdit} onClick={() => setEditing(undefined)}>{text(locale, "Annuler", "Cancel")}</Button>
-        <Button type="submit" form="staff-edit-place" disabled={savingEdit}>{text(locale, "Soumettre la modification", "Submit changes")}</Button></>}>
-      {editing && <StaffPlacePanel key={editing.id} locale={locale} existing={editing} session={session}
+        <Button type="submit" form="staff-edit-place" disabled={savingEdit || !editReady}>{text(locale, "Soumettre la modification", "Submit changes")}</Button></>}>
+      {editing && !editReady && <div role="status" className="space-y-3">
+        <span className="sr-only">{text(locale, "Chargement de la fiche…", "Loading record…")}</span>
+        <Skeleton className="h-10" /><Skeleton className="h-10" />
+      </div>}
+      {editReady && source.failed && <p role="alert" className="mb-4 text-sm text-muted-foreground">
+        {text(locale, "Impossible de charger la source de cette fiche. Vous pouvez saisir une référence.", "Could not load this record’s source. You can enter a reference.")}
+      </p>}
+      {editReady && <StaffPlacePanel key={editing.id} locale={locale}
+        existing={{...editing, source: source.value, photos: photos?.[editing.id] }} session={session}
         onExpired={onExpired} formId="staff-edit-place" onBusy={setSavingEdit}
         onCreated={() => {
           setEditing(undefined);

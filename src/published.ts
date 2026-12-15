@@ -6,6 +6,7 @@ import { canonicalJson } from './validation.ts';
 export interface PublishedEdition {
   metadata: SnapshotMetadata;
   entities: Entity[];
+  photoExclusions?: Record<string, string[]>;
   coverage: { status: 'partial'; completeGeographicInventory: false; reviewedAt: string | null;
     referenceCounts: Record<string, number>; sourceDates: string[] };
 }

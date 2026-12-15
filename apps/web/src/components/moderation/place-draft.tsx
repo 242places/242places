@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent } from "react";
+import { RotateCcw, X } from "lucide-react";
 import { ContributionPhotos } from "@/components/contribution-photos";
 import { PlaceAutocomplete } from "@/components/place-autocomplete";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { localityKinds } from "./locality-kinds";
 import { Input } from "@/components/ui/input";
 import { contributionLimits, encodeContributionPhoto } from "@/lib/contribution-request";
 import { text, type Locale } from "@/lib/i18n";
+import type { PhotoThumbnail } from "@/lib/place-photo";
 import type { Session } from "./api";
 
 export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId, onBusy, existing }: {
@@ -18,9 +20,10 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
   onCreated: (id: string) => void;
   formId?: string;
   onBusy?: (busy: boolean) => void;
-  existing?: { id: string; name: string };
+  existing?: { id: string; name: string; source: string | null; photos?: PhotoThumbnail[] };
 }) {
   const [photos, setPhotos] = useState<File[]>([]);
+  const [markedPhotos, setMarkedPhotos] = useState<string[]>([]);
   const [photoPermission, setPhotoPermission] = useState(false);
   const [kind, setKind] = useState<string>("neighborhood");
   const [parentName, setParentName] = useState("");
@@ -52,6 +55,7 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
       const input = {
         ...(existing ? { placeId: existing.id } : { parentId, placeKind: kind }),
         title, description, source,
+        ...(markedPhotos.length ? { removedPhotoIds: [...markedPhotos].sort() } : {}),
         ...(photos.length ? { photos: await Promise.all(photos.map(encodeContributionPhoto)), photoPermission: true } : {}),
       };
       const payload = JSON.stringify(input);
@@ -123,16 +127,45 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
           </div>
           <div className="grid gap-2">
             <label htmlFor="staff-place-source" className="text-sm font-medium">Source</label>
-            <Input id="staff-place-source" name="source" required maxLength={contributionLimits.source} className="h-10"
+            <Input id="staff-place-source" name="source" defaultValue={existing?.source?.slice(0, contributionLimits.source) ?? ""} required maxLength={contributionLimits.source} className="h-10"
               placeholder={text(locale, "Lien ou référence", "Link or reference")} />
           </div>
+          {existing && <section className="space-y-2">
+            <h3 className="text-sm font-medium">{text(locale, "Photos déjà publiées", "Published photos")}</h3>
+            {existing.photos?.length ? <>
+              <p className="text-xs text-muted-foreground">{text(locale,
+                "Les retraits sont enregistrés à l’envoi et appliqués après approbation et publication.",
+                "Removals are recorded on submission and applied after approval and publication.")}</p>
+              <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                {existing.photos.map(({ id, src }, index) => {
+                  const marked = markedPhotos.includes(id);
+                  return <li key={id} className="relative">
+                    <a href={src} target="_blank" rel="noopener" className={"staff-current-photo rounded-md bg-muted" + (marked ? " opacity-45" : "")}
+                      aria-label={text(locale, "Voir la photo publiée ", "View published photo ") + (index + 1)}>
+                      <img src={src} alt="" />
+                    </a>
+                    <Button type="button" size="icon" variant="outline" className="absolute right-1 top-1 size-8"
+                      aria-label={text(locale, marked ? "Conserver la photo " : "Marquer la photo ", marked ? "Keep photo " : "Mark photo ") +
+                        (index + 1) + (marked ? "" : text(locale, " à retirer", " for removal"))}
+                      onClick={() => setMarkedPhotos(current => marked ? current.filter(value => value !== id) : [...current, id])}>
+                      {marked ? <RotateCcw aria-hidden="true" /> : <X aria-hidden="true" />}
+                    </Button>
+                    {marked && <span className="absolute bottom-1 left-1 rounded bg-background px-1.5 py-0.5 text-xs">
+                      {text(locale, "À retirer", "Marked for removal")}
+                    </span>}
+                  </li>;
+                })}
+              </ul>
+            </> : <p className="text-sm">{text(locale, "Aucune photo publiée pour cette fiche.", "No photos are published for this record.")}</p>}
+          </section>}
           <ContributionPhotos locale={locale} files={photos} onChange={setPhotos} accepted={photoPermission}
             onAccept={setPhotoPermission} readOnly={false} />
         </fieldset>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {!formId && <div className="flex justify-end">
           <Button type="submit" className="min-h-10" disabled={status === "saving"}>
-            {status === "saving" ? text(locale, "Enregistrement…", "Saving…") : text(locale, "Créer le brouillon", "Create draft")}
+            {status === "saving" ? text(locale, "Enregistrement…", "Saving…") : existing
+              ? text(locale, "Soumettre la modification", "Submit changes") : text(locale, "Créer le brouillon", "Create draft")}
           </Button>
         </div>}
       </form>

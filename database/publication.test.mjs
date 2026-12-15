@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
+import { applyPhotoWithdrawals, switchEdition } from './publish-edition.mjs';
+import { importEditorialReference } from './seed-reference.mjs';
+import { createEditorialDatabase } from '../apps/api/tests/support/database.ts';
 import { PGlite } from '@electric-sql/pglite';
 
 test('an edition is immutable and its active pointer can be rolled back', async t => {
@@ -56,4 +60,53 @@ test('the approved projection withholds undocumented records and private evidenc
   }
   assert.throws(() => approvedProjection('invalid',reference,[{...rows[0],name:'Unapproved change'},...rows.slice(1)],sources),
     /separately approved/);
+});
+
+test('published photo removals are limited to explicitly associated photos and localities in the edition', () => {
+  const photos = [
+    { id: 'shared', placeId: 'a', relatedPlaceIds: ['b'], reviewStatus: 'approved' },
+    { id: 'pending', placeId: 'a', reviewStatus: 'pending' },
+  ];
+  const edition = { entities: [{ id: 'a' }, { id: 'b' }, { id: 'c' }] };
+  applyPhotoWithdrawals(edition, [
+    { placeId: 'a', removedPhotoIds: ['shared', 'shared', 'pending'] },
+    { placeId: 'outside-edition', removedPhotoIds: ['shared'] },
+    { placeId: 'c', removedPhotoIds: ['shared'] },
+  ], photos);
+  assert.deepEqual(edition.photoExclusions, { a: ['shared'] });
+});
+
+test('the public edition applies an approved photo withdrawal and rollback restores its association', async t => {
+  const db = await createEditorialDatabase();
+  t.after(() => db.close());
+  await db.exec('CREATE ROLE places_intake NOLOGIN');
+  for (const migration of ['004_editorial_reference', '006_contributions', '007_contribution_review',
+    '008_published_editions', '011_staff_place_drafts', '012_catalogue_archiving']) {
+    await db.exec(await readFile(new URL(`./migrations/${migration}.sql`, import.meta.url), 'utf8'));
+  }
+  const [catalog, registry, photos] = await Promise.all(['reference/congo.json', 'reference/identities.json', 'media/photos.json']
+    .map(file => readFile(new URL('../' + file, import.meta.url), 'utf8').then(JSON.parse)));
+  await importEditorialReference(db, catalog, registry);
+  const published = async () => JSON.parse((await db.query(`SELECT e.payload FROM published.edition_pointer p
+    JOIN published.edition e ON e.id = p.edition_id WHERE singleton`)).rows[0].payload);
+  await switchEdition(db, 'publish', 'photos-before', null);
+  const before = await published();
+  const publishedPlaces = new Set(before.entities.map(entity => entity.id));
+  const photo = photos.find(photo => photo.reviewStatus === 'approved' && publishedPlaces.has(photo.placeId));
+  assert.ok(photo);
+  const staff = randomUUID(), draft = randomUUID();
+  await db.query("INSERT INTO editorial.staff_member (id, email, roles) VALUES ($1,'photo-reviewer@example.test','{reviewer}')", [staff]);
+  await db.query(`INSERT INTO editorial.contribution
+    (id, request_digest, payload_digest, tracking_digest, expires_at, proposal, staff_author_id)
+    VALUES ($1, repeat('a',64), repeat('b',64), repeat('c',64), now(), $2, $3)`,
+  [draft, { type: 'correction', placeId: photo.placeId, removedPhotoIds: [photo.id] }, staff]);
+  await switchEdition(db, 'publish', 'photos-pending', 'photos-before');
+  assert.equal((await published()).photoExclusions, undefined);
+  const decision = await db.query("SELECT editorial.review_contribution($1,$2,'approve','Verified',1,$3) AS result",
+    [draft, staff, randomUUID()]);
+  assert.equal(decision.rows[0].result, 'accepted');
+  await switchEdition(db, 'publish', 'photos-after', 'photos-pending');
+  assert.deepEqual((await published()).photoExclusions, { [photo.placeId]: [photo.id] });
+  await switchEdition(db, 'rollback', 'photos-before', 'photos-after');
+  assert.deepEqual(await published(), before);
 });

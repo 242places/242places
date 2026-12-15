@@ -364,9 +364,16 @@ test('moderation requires a live reviewer session, same origin and CSRF', async 
   const row = { id, proposal, status: 'pending' as const, createdAt, revision: 1 };
   const actions: Array<{ id: string; actor: string; revision: number }> = [];
   const { app, db, store } = await setup(t, 'http://localhost:3000', {
+    staffCatalog: {
+      list: async () => ({ items: [], total: 0 }),
+      source: async target => target === id ? { source: 'Synthetic evidence' } : undefined,
+      setArchived: async () => 'forbidden',
+    },
     moderation: {
-      list: async () => [row],
+      list: async () => ({ rows: [{ ...row, photoSlots: [] }], total: 1 }),
       detail: async () => ({ ...row, history: [] }),
+      photo: async () => undefined,
+      setPhotoRemoved: async () => 'not-found',
       decide: async (id, actor, input) => {
         actions.push({ id, actor, revision: input.revision });
         return input.revision === 1 ? 'accepted' : 'conflict';
@@ -374,16 +381,23 @@ test('moderation requires a live reviewer session, same origin and CSRF', async 
     },
   });
   const listUrl = '/staff/contributions';
+  const catalogDetail = '/staff/catalog/' + id;
+  assert.equal((await app.inject(catalogDetail)).statusCode, 401);
   const url = '/staff/contributions/' + id + '/decision';
   const payload = { decision: 'approve', reason: 'Source checked', revision: 1, requestId };
   assert.equal((await app.inject(listUrl)).statusCode, 401);
   const signedIn = await signIn(store, db, 'moderator@example.test', ['reviewer']);
   const sessionHeaders = { cookie: signedIn.cookie, origin: 'http://localhost:3000' };
+  const record = await app.inject({ url: catalogDetail, headers: sessionHeaders });
+  assert.equal(record.statusCode, 200);
+  assert.equal(record.headers['cache-control'], 'no-store');
+  assert.deepEqual(record.json(), { source: 'Synthetic evidence' });
+  assert.equal((await app.inject({ url: '/staff/catalog/invalid', headers: sessionHeaders })).statusCode, 404);
   const list = await app.inject({ url: listUrl, headers: sessionHeaders });
   assert.equal(list.statusCode, 200);
   assert.equal(list.headers['cache-control'], 'no-store');
   assert.deepEqual(list.json().items, [{ id, title: proposal.title, type: proposal.type, status: row.status,
-    createdAt: createdAt.toISOString() }]);
+    createdAt: createdAt.toISOString(), photoSlots: [] }]);
   const detail = await app.inject({ url: listUrl + '/' + id, headers: sessionHeaders });
   assert.equal(detail.statusCode, 200);
   assert.equal(detail.json().source, proposal.source);

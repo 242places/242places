@@ -29,5 +29,5 @@ export default async function ModerationPage({ params }: { params: Promise<{ loc
   const session = await response.json().catch(() => null) as Session | null;
   if (!session?.member.roles.some(role => ["reviewer", "publisher", "access-admin"].includes(role)))
     redirect(`/${locale}/admin/login?reason=denied`);
-  return <ModerationWorkspace locale={locale} initialSession={session} cataloguePhotos={catalogueThumbnails()} />;
+  return <ModerationWorkspace locale={locale} initialSession={session} cataloguePhotos={await catalogueThumbnails()} />;
 }

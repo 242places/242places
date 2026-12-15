@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest, preHandlerAsyncHook
 import { RESOURCE_NAMES, type GeographicCatalog } from '242places';
 import { errorBody } from '../plugins/errors.ts';
 import { uuid } from './input.ts';
+import { publishedPhotosById } from '../staff/catalogue-photos.ts';
 import { reviewDecisions, reviewStatuses, type ModerationStore, type ReviewRequest } from './moderation-store.ts';
 
 interface Guards {
@@ -63,11 +64,13 @@ export function registerModeration(
     try {
       const row = await store.detail(id);
       if (!row) return fail(request, reply, 404, 'NOT_FOUND', 'Contribution not found');
+      const { placeId, removedPhotoIds } = row.proposal;
+      const removedPhotos = placeId && removedPhotoIds?.length ? await publishedPhotosById(placeId, removedPhotoIds) : undefined;
       return { ...summary(row), revision: row.revision, description: row.proposal.description, source: row.proposal.source,
         parentLabel: name(row.proposal.parentId),
         comparison: [{ label: 'name', current: name(row.proposal.placeId), proposed: row.proposal.title }],
         placeKind: row.proposal.placeKind,
-        history: row.history, photos: row.photos };
+        history: row.history, photos: row.photos, removedPhotoIds, removedPhotos };
     } catch {
       return unavailable(request, reply);
     }

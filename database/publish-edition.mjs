@@ -66,6 +66,24 @@ export function approvedProjection(id, reference, rows, sources) {
   return edition;
 }
 
+export function applyPhotoWithdrawals(edition, withdrawals, photos) {
+  const included = new Set(edition.entities.map(entity => entity.id));
+  const approvedPhotos = new Map(photos.filter(photo => photo.reviewStatus === 'approved').map(photo => [photo.id, photo]));
+  const exclusions = new Map();
+  for (const { placeId, removedPhotoIds } of withdrawals) {
+    if (!included.has(placeId) || !Array.isArray(removedPhotoIds)) continue;
+    for (const id of removedPhotoIds) {
+      const photo = approvedPhotos.get(id);
+      if (!photo || (photo.placeId !== placeId && !photo.relatedPlaceIds?.includes(placeId))) continue;
+      if (!exclusions.has(placeId)) exclusions.set(placeId, new Set());
+      exclusions.get(placeId).add(id);
+    }
+  }
+  if (exclusions.size) {
+    edition.photoExclusions = Object.fromEntries([...exclusions].map(([placeId, ids]) => [placeId, [...ids].sort()]));
+  }
+}
+
 async function projection(client, id) {
   const read = async name => JSON.parse(await readFile(new URL(`../reference/${name}`, import.meta.url), 'utf8'));
   const [raw, registry] = await Promise.all([read('congo.json'), read('identities.json')]);
@@ -84,7 +102,16 @@ async function projection(client, id) {
   if (rows.length !== reference.entities.length) throw new Error('The reviewed baseline has missing or unapproved rows');
   const {rows: sources} = await client.query(
     'SELECT id, detail FROM editorial.reference_source WHERE dataset_version=$1', [baseline]);
-  return approvedProjection(id, reference, rows, sources);
+  const edition = approvedProjection(id, reference, rows, sources);
+  const {rows: withdrawals} = await client.query(`SELECT proposal->>'placeId' AS "placeId",
+    proposal->'removedPhotoIds' AS "removedPhotoIds" FROM editorial.contribution
+    WHERE staff_author_id IS NOT NULL AND status IN ('approved','published') AND proposal->>'type' = 'correction'
+      AND proposal ? 'removedPhotoIds'`);
+  if (withdrawals.length) {
+    const photos = JSON.parse(await readFile(new URL('../media/photos.json', import.meta.url), 'utf8'));
+    applyPhotoWithdrawals(edition, withdrawals, photos);
+  }
+  return edition;
 }
 
 export async function switchEdition(client, action, id, expected) {

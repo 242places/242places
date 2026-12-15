@@ -7,6 +7,18 @@ import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { text, type Locale } from "@/lib/i18n";
 
+export function TableViews<Value extends string>({ label, options, value, onChange }: {
+  label: string; options: readonly { value: Value; label: string }[]; value: Value; onChange: (next: Value) => void;
+}) {
+  return <div className="flex flex-wrap gap-1" role="group" aria-label={label}>
+    {options.map(option => <Button key={option.value} type="button" variant={value === option.value ? "secondary" : "ghost"}
+      aria-pressed={value === option.value} className="min-h-10 px-3 shadow-none"
+      onClick={() => { if (value !== option.value) onChange(option.value); }}>
+      {option.label}
+    </Button>)}
+  </div>;
+}
+
 export function TableSearch({ label, value, onChange }: {
   label: string; value: string; onChange: (value: string) => void;
 }) {
@@ -48,7 +60,7 @@ export function StaffPanel({ open, onOpenChange, title, description, locale, chi
         <SheetTitle className="text-lg font-semibold">{title}</SheetTitle>
         <SheetDescription className="mt-1">{description}</SheetDescription>
       </header>
-      <div className="min-h-0 overflow-y-auto overscroll-contain px-5 pb-5 [scrollbar-width:thin]">{children}</div>
+      <div className="staff-scroll min-h-0 overflow-y-auto overscroll-contain px-5 pb-5">{children}</div>
       {footer && <footer className="flex shrink-0 flex-wrap justify-end gap-2 bg-muted/40 px-5 py-3">{footer}</footer>}
     </SheetContent>
   </Sheet>;

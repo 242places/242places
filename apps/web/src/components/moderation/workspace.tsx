@@ -7,9 +7,10 @@ import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { Table, TableHead, TableCell } from "@/components/ui/table";
 import { text, type Locale } from "@/lib/i18n";
+import type { PhotoThumbnail } from "@/lib/place-photo";
 import { ContributionDossier } from "./dossier";
 import { ProposalPhotoStack } from "./photo-stack";
-import { StaffPanel, TablePagination, TableSearch } from "./table-tools";
+import { StaffPanel, TablePagination, TableSearch, TableViews } from "./table-tools";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Skeleton } from "@/components/ui/skeleton";
 import { proposalType, statusLabels, statusTone } from "./copy";
@@ -19,7 +20,7 @@ import { StaffCatalog } from "./staff-catalog";
 import { StaffPlacePanel } from "./place-draft";
 import {
   endSession, getContribution, getContributions, getSession, ModerationError,
-  type Proposal, type ProposalSummary, type QueueFilter, type Session,
+  type Proposal, type ProposalSummary, type Session,
 } from "./api";
 
 type Section = "queue" | "catalog" | "access";
@@ -36,7 +37,7 @@ function Loading({ locale }: { locale: Locale }) {
 }
 
 function LoadError({ locale, retry }: { locale: Locale; retry: () => void }) {
-  return <div className="space-y-3 rounded-lg border border-border p-5">
+  return <div className="space-y-3 p-5">
     <p role="alert" className="text-sm">{text(locale, "Impossible de charger les données.", "Could not load the data.")}</p>
     <Button variant="outline" onClick={retry}>{text(locale, "Réessayer", "Try again")}</Button>
   </div>;
@@ -83,7 +84,7 @@ function Dossier({ locale, id, session, onDecided, onExpired }: {
 }
 
 function Queue({ locale, session, onExpired }: { locale: Locale; session: Session; onExpired: () => void }) {
-  const [filter, setFilter] = useState<QueueFilter>("pending");
+  const [filter, setFilter] = useState<(typeof contributionViews)[number]>("pending");
   const [state, setState] = useState<LoadState<{ items: ProposalSummary[]; total: number }>>(pending);
   const [selected, setSelected] = useState<string>();
   const [adding, setAdding] = useState(false);
@@ -147,19 +148,17 @@ function Queue({ locale, session, onExpired }: { locale: Locale; session: Sessio
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Africa/Brazzaville" });
   return <>
     <h1 ref={heading} tabIndex={-1} className="text-2xl font-semibold tracking-tight">{text(locale, "Contributions", "Contributions")}</h1>
-    <div className="mb-4 mt-5 flex flex-wrap gap-1" role="group" aria-label={text(locale, "Filtrer les contributions", "Filter contributions")}>
-      {contributionViews.map(view => <Button key={view} variant={filter === view ? "secondary" : "ghost"}
-        aria-pressed={filter === view} className="min-h-10 px-3"
-        onClick={() => { if (view !== filter) { setNotice(""); setState(pending); setPage(1); setFilter(view); } }}>
-        {labels[view]}
-      </Button>)}
+    <div className="mb-4 mt-5">
+      <TableViews label={text(locale, "Filtrer les contributions", "Filter contributions")} value={filter}
+        options={contributionViews.map(view => ({ value: view, label: labels[view] }))}
+        onChange={value => { setNotice(""); setState(pending); setPage(1); setFilter(value); }} />
     </div>
     {notice && <p role="status" className="mb-4 rounded-md bg-muted/50 px-4 py-3 text-sm">{notice}</p>}
     <div className="overflow-hidden rounded-lg border border-border">
-      <div className="flex flex-wrap items-center justify-between gap-3 p-3">
+      <div className="flex flex-wrap items-center gap-2 p-3">
         <TableSearch label={text(locale, "Rechercher une proposition", "Search proposals")} value={query}
           onChange={value => { setQuery(value); setPage(1); setState(pending); }} />
-        <Button ref={addButton} onClick={() => setAdding(true)}><Plus aria-hidden="true" />
+        <Button className="ml-auto" ref={addButton} onClick={() => setAdding(true)}><Plus aria-hidden="true" />
           {text(locale, "Ajouter une localité", "Add a locality")}
         </Button>
       </div>
@@ -256,7 +255,7 @@ function Queue({ locale, session, onExpired }: { locale: Locale; session: Sessio
 }
 
 type SessionState = LoadState<Session> | { type: "anonymous" };
-export function ModerationWorkspace({ locale, initialSession, cataloguePhotos }: { locale: Locale; initialSession?: Session; cataloguePhotos?: Record<string, string[]> }) {
+export function ModerationWorkspace({ locale, initialSession, cataloguePhotos }: { locale: Locale; initialSession?: Session; cataloguePhotos?: Record<string, PhotoThumbnail[]> }) {
   const [session, setSession] = useState<SessionState>(initialSession ? { type: "loaded", value: initialSession } : pending);
   const [section, setSection] = useState<Section>("queue");
   useEffect(() => {

@@ -220,3 +220,36 @@ figcaption {
 .brand > span { display: block; translate: 0 1px; }
 
 .site-header a:has(.brand):hover, .site-footer a:has(.brand):hover, footer a:has(.brand):hover { color: inherit; }
+
+[data-ui-sheet] :is(h1, h2, [data-overlay-heading])[tabindex="-1"]:focus,
+[data-overlay-heading][tabindex="-1"]:focus {
+  outline: none;
+}
+.staff-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted) transparent;
+}
+.staff-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.staff-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--muted);
+}
+.staff-photo-stack-frame {
+  width: 2rem;
+  height: 2rem;
+  overflow: hidden;
+}
+.staff-photo-stack-frame img,
+.staff-current-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.staff-current-photo {
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+}

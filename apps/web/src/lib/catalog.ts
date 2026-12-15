@@ -9,8 +9,8 @@ const { loadCatalog, placeSummary, placeAncestors, discoverPlaces, editionCatalo
     "242places",
   ) as typeof import("242places");
 const bundledCatalog = createCatalogCache(loadCatalog);
-export const catalog = cache(async () => {
-  if (process.env.PUBLISHED_EDITION_READS !== "1") return bundledCatalog();
+export const activePublishedEdition = cache(async () => {
+  if (process.env.PUBLISHED_EDITION_READS !== "1") return null;
   const origin = process.env.API_INTERNAL_ORIGIN;
   if (!origin) throw new Error("The published edition API origin is required");
   const response = await fetch(new URL("/v1/edition", origin), { cache: "no-store", signal: AbortSignal.timeout(8000) });
@@ -21,7 +21,11 @@ export const catalog = cache(async () => {
       edition.metadata.datasetVersion !== response.headers.get("x-242places-edition")) {
     throw new Error("The published edition failed integrity verification");
   }
-  return editionCatalog(edition);
+  return edition;
+});
+export const catalog = cache(async () => {
+  const edition = await activePublishedEdition();
+  return edition ? editionCatalog(edition) : bundledCatalog();
 });
 export async function overview() {
   const c = await catalog();

@@ -6,6 +6,23 @@ import { StaffAccessPanel } from "../src/components/moderation/staff-access.tsx"
 
 afterEach(cleanup);
 
+test("the account form completes a Gmail suggestion with Tab and accepts custom domains", async (context) => {
+  context.mock.method(globalThis, "fetch", async () => Response.json({ members: [] }));
+  const user = userEvent.setup();
+  render(<StaffAccessPanel locale="fr" session={{ member: { roles: ["access-admin"] }, csrfToken: "fixture" }} onExpired={() => {}} />);
+  await user.click(await screen.findByRole("button", { name: "Ajouter" }));
+  const address = screen.getByRole<HTMLInputElement>("textbox", { name: "Adresse Google" });
+  await user.type(address, "personne@gm");
+  assert.ok(screen.getByRole("button", { name: "personne@gmail.com" }));
+  await user.tab();
+  assert.equal(address.value, "personne@gmail.com");
+  assert.equal(document.activeElement, screen.getByRole("combobox", { name: "Rôle" }));
+  await user.clear(address);
+  await user.type(address, "personne@organisation.org");
+  await user.tab();
+  assert.equal(address.value, "personne@organisation.org");
+});
+
 test("shows protected admins and revokes reviewer access after confirmation", async (context) => {
   const reviewer = { id: "fixture-reviewer", email: "reviewer@example.test", roles: ["reviewer"], revokedAt: null };
   let revoked = false;

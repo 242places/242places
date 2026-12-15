@@ -5,6 +5,7 @@ import { contributionInput, idempotencyKey, type ContributionInput } from '../co
 import { errorBody } from '../plugins/errors.ts';
 import { InvalidContributionPhoto, PhotoProcessorBusy, photoInputs, photoSubmissionLimit, processContributionPhotos, type ContributionPhoto } from '../contributions/photos.ts';
 import { editorialKinds } from './catalog.ts';
+import { publishedPhotosById } from './catalogue-photos.ts';
 import type { Queryable } from './store.ts';
 
 type DraftResult =
@@ -52,17 +53,28 @@ export function registerPlaceDrafts(app: FastifyInstance, catalog: GeographicCat
     const body = request.body;
     const fields = typeof body === 'object' && body !== null && !Array.isArray(body)
       ? body as Record<string, unknown> : {};
-    const { requestId, parentId, title, description, source, placeKind, placeId, photos, photoPermission } = fields;
+    const { requestId, parentId, title, description, source, placeKind, placeId, photos, photoPermission, removedPhotoIds } = fields;
     const key = idempotencyKey(requestId);
     const proposal = contributionInput({ type: placeId === undefined ? 'new-place' : 'correction', permission: true, parentId, placeId, title, description, source }, catalog);
-    if (Object.keys(fields).some(field => !['requestId','parentId','title','description','source','placeKind','placeId','photos','photoPermission'].includes(field)) ||
+    if (Object.keys(fields).some(field => !['requestId','parentId','title','description','source','placeKind','placeId','photos','photoPermission','removedPhotoIds'].includes(field)) ||
       !key || !proposal || (photos !== undefined ? photoPermission !== true : photoPermission !== undefined) ||
       (placeId !== undefined && placeKind !== undefined) || (placeKind !== undefined && !editorialKinds.some(kind => kind !== 'country' && kind === placeKind))) {
       return reply.code(400).send(errorBody(request, 'INVALID_PLACE_DRAFT', 'A valid parent, title, description, source and request identifier are required'));
     }
+    const removals = removedPhotoIds === undefined ? [] : removedPhotoIds;
+    if (!Array.isArray(removals) || removals.length > 32 ||
+      removals.some(id => typeof id !== 'string' || !/^[a-z0-9-]{1,96}$/.test(id)) ||
+      new Set(removals).size !== removals.length || (removals.length > 0 && !proposal.placeId)) {
+      return reply.code(400).send(errorBody(request, 'INVALID_PHOTO_REMOVAL', 'Invalid published photo selection'));
+    }
     try {
+      if (removals.length && (await publishedPhotosById(proposal.placeId!, removals)).length !== removals.length)
+        return reply.code(400).send(errorBody(request, 'INVALID_PHOTO_REMOVAL', 'Invalid published photo selection'));
       const images = await processContributionPhotos(photoInputs(photos));
-      const result = await store.save(request.staff!.session.memberId, key, { ...proposal, ...(typeof placeKind === "string" ? { placeKind } : {}) }, images);
+      const result = await store.save(request.staff!.session.memberId, key, { ...proposal,
+        ...(typeof placeKind === "string" ? { placeKind } : {}),
+        ...(removals.length ? { removedPhotoIds: removals.sort() } : {}),
+      }, images);
       switch (result.status) {
         case 'saved': return reply.code(201).send({ id: result.id });
         case 'conflict': return reply.code(409).send(errorBody(request, 'PLACE_DRAFT_CONFLICT', 'Use a new request identifier for a different place draft'));
