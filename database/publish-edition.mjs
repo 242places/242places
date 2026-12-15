@@ -5,9 +5,11 @@ import { canonicalJson } from '../src/validation.ts';
 import { validateCongoReference } from '../src/congo.ts';
 import { editionCatalog, editionDigest, editionId } from '../src/published.ts';
 
-// Sources approved for factual transcription under issue #49. New sources require an explicit rights review.
-const approved = new Set([
-  'arrete-1856-2025', 'jo-2024-42', 'jo-2024-51', 'law-2003-03', 'copyright-1982-24', 'cg-jo-2022-28',
+// Explicit publication decisions under issue #49, independent of each source's license label.
+const rightsDecisions = new Map([
+  ['arrete-1856-2025', 'approved'], ['jo-2024-42', 'approved'], ['jo-2024-51', 'approved'],
+  ['law-2003-03', 'approved'], ['copyright-1982-24', 'approved'], ['cg-jo-2022-28', 'approved'],
+  ['cg-par-tsieme-2024-01', 'withheld'], ['cg-administrative-cascade-2026-11-14', 'withheld'],
 ]);
 const kinds = new Set(['country','department','commune','district','arrondissement',
   'urban-community','rural-community','neighborhood','village']);
@@ -21,8 +23,14 @@ function publicEntity(entity) {
 }
 
 export function approvedProjection(id, reference, rows, sources) {
+  const pendingRights = reference.metadata.sources
+    .filter(source => /^Official\b/i.test(source.license) && !rightsDecisions.has(source.id))
+    .map(source => source.id).sort();
+  if (pendingRights.length) {
+    throw new Error(`An explicit rights decision is required for: ${pendingRights.join(', ')}`);
+  }
   const baseline = new Map(reference.entities.map(entity => [entity.id, entity]));
-  const sourceById = new Map(sources.filter(row => approved.has(row.id) &&
+  const sourceById = new Map(sources.filter(row => rightsDecisions.get(row.id) === 'approved' &&
     /^Official .*factual transcription only$/i.test(row.detail.license)).map(row => [row.id, row.detail]));
   const eligible = new Map();
   for (const row of rows) {

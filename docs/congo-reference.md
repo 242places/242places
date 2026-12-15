@@ -70,3 +70,5 @@ Coverage/provenance files are manifest metadata, not geographic payloads for dat
 No invented coordinates, polygons, neighborhood names, or parent links fill gaps. The default source set is documentary; geometry options only include supplied, validated geometry. No automatic network refresh changes the bundled data between runs.
 
 Updates need reviewed source evidence, stable-ID preservation, and a new data revision. A new application release does not make old source observations current. See [source licensing](data-sources.md), [seeding](seeding.md), and the [contribution guide](../CONTRIBUTING.md).
+
+When adding a source labeled `Official`, record its approved or withheld decision in [the edition publisher](../database/publish-edition.mjs) after reviewing its reuse terms. Publication and its CI test stop with the source ID if the decision is missing. Approved sources must also qualify for factual transcription.

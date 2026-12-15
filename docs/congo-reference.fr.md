@@ -70,3 +70,5 @@ Couverture/provenance sont des métadonnées du manifeste, pas des entités à i
 Aucune coordonnée, frontière, nom de quartier ou relation ne sont inventés pour combler les manques. Les sources par défaut sont documentaires ; les options géométriques n'incluent que des géométries fournies et validées. Aucun rafraîchissement réseau automatique ne modifie les données intégrées entre deux exécutions.
 
 Une mise à jour exige des preuves relues, le maintien des IDs et une nouvelle révision des données. Une nouvelle version logicielle ne rend pas actuelles les observations anciennes. Voir [les licences](data-sources.fr.md), [l'amorçage](seeding.fr.md) et [la contribution](../CONTRIBUTING.fr.md).
+
+Pour toute nouvelle source portant la mention `Official`, vérifiez ses conditions de réutilisation puis inscrivez la décision, autorisée ou exclue, dans [le script de publication](../database/publish-edition.mjs). Si la décision manque, la publication et son test CI s’arrêtent en indiquant l’identifiant de la source. Les sources autorisées doivent aussi permettre la transcription des faits.

@@ -39,6 +39,15 @@ test('the approved projection withholds undocumented records and private evidenc
     sources: evidence.map(item => item.sourceId),
   }));
   const sources = input.sources.map(detail => ({ id: detail.id, detail: { ...detail, reviewer: 'private marker' } }));
+  const unreviewedSource = {
+    ...reference.metadata.sources[0],
+    id: 'synthetic-official-source',
+    license: 'Official document — factual transcription only',
+  };
+  assert.throws(() => approvedProjection('staging-test', {
+    ...reference, metadata: { ...reference.metadata, sources: [...reference.metadata.sources, unreviewedSource] },
+  }, rows, [...sources, { id: unreviewedSource.id, detail: unreviewedSource }]),
+  /explicit rights decision.*synthetic-official-source/i);
   const edition = approvedProjection('staging-test',reference,rows,sources);
   assert.equal(edition.entities.length,376);
   const parentIds = new Set(edition.entities.map(entity => entity.parentId));
