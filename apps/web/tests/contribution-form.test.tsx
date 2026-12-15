@@ -23,6 +23,22 @@ const receipt = {
   trackingToken: "example-token-for-tests".padEnd(43, "0"),
 };
 
+test("the context distinguishes places in same-named territories", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } });
+  render(
+    <QueryClientProvider client={client}>
+      <ContributionForm locale="fr" initialPlace={{
+        ...place,
+        ancestors: [
+          { name: "Brazzaville", resource: "departments" },
+          { name: "Brazzaville", resource: "communes" },
+        ],
+      }} />
+    </QueryClientProvider>,
+  );
+  assert.ok(screen.getByText("Brazzaville (Département) › Brazzaville (Commune)"));
+});
+
 test("review precedes submission and a failed request retries with the same key", async () => {
   const posted: RequestInit[] = [];
   globalThis.fetch = async (url, init) => {
