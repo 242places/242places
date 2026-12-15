@@ -60,6 +60,7 @@ jobs:
       - run: docker compose exec -T db bash /workspace/database/test.sh
       - run: node --test database/reference.test.mjs
       - run: node --test database/contribution-review.test.mjs
+      - run: node --test database/publication.test.mjs
       - run: npm run test:postgres
       - if: always()
         run: docker compose down --volumes
