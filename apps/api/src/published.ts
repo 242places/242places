@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { Pool } from 'pg';
 import { editionCatalog, editionDigest, editionId, type GeographicCatalog, type PublishedEdition } from '242places';
 import { errorBody } from './plugins/errors.ts';
+import { sameSecret } from './staff/tokens.ts';
 
 export interface PublishedSnapshot {
   id: string;
@@ -49,8 +50,8 @@ export function postgresEditions(pool: Pick<Pool, 'query'>): EditionSource {
   return { get, current };
 }
 
-export function registerPublishedReads(app: FastifyInstance, source: EditionSource): void {
-  app.addHook('onRequest', async (request, reply) => {
+export function registerPublishedReads(app: FastifyInstance, source: EditionSource, internalToken?: string): void {
+  app.addHook('preHandler', async (request, reply) => {
     const path = request.url.split('?')[0]!;
     const reads = request.method === 'GET' || request.method === 'HEAD';
     const publicCatalog = path.startsWith('/v1/') && !path.startsWith('/v1/editions/') && reads;
@@ -66,12 +67,28 @@ export function registerPublishedReads(app: FastifyInstance, source: EditionSour
         .send(errorBody(request, 'EDITION_UNAVAILABLE', 'The public edition is temporarily unavailable'));
     }
   });
-  // Server-rendered pages share an API origin and must not consume the public API quota.
-  app.get('/v1/edition', { schema: { hide: true }, config: { rateLimit: false } }, async (request, reply) => {
+  app.get('/v1/edition', { schema: { hide: true } }, async (request, reply) => {
     const current = request.published!;
     return reply.header('Cache-Control', 'no-store').header('X-Content-SHA256', current.sha256)
       .type('application/json; charset=utf-8').send(current.payload);
   });
+  if (internalToken && /^[a-f\d]{64}$/i.test(internalToken)) {
+    app.get('/internal/edition', { schema: { hide: true }, config: { rateLimit: false } }, async (request, reply) => {
+      reply.header('Cache-Control', 'private, no-store');
+      if (!sameSecret('Bearer ' + internalToken, request.headers.authorization)) {
+        return reply.code(401).send(errorBody(request, 'UNAUTHORIZED', 'Internal edition credentials required'));
+      }
+      try {
+        const current = await source.current();
+        const etag = `"${current.sha256}"`;
+        reply.header('X-242Places-Edition', current.id).header('X-Content-SHA256', current.sha256).header('ETag', etag);
+        if (request.headers['if-none-match'] === etag) return reply.code(304).send();
+        return reply.type('application/json; charset=utf-8').send(current.payload);
+      } catch {
+        return reply.code(503).send(errorBody(request, 'EDITION_UNAVAILABLE', 'The public edition is temporarily unavailable'));
+      }
+    });
+  }
   app.get<{ Params: { id: string } }>('/v1/editions/:id', { schema: { hide: true } }, async (request, reply) => {
     try {
       const id = request.params.id;

@@ -17,6 +17,7 @@ import { registerStaffRoutes, registerStaffUnavailable, type StaffRouteOptions }
 export interface AppOptions {
   catalog?: GeographicCatalog;
   editionSource?: EditionSource;
+  editionInternalToken?: string;
   logger?: boolean;
   trustedProxies?: false | string[];
   rateLimitMax?: number;
@@ -45,7 +46,7 @@ export async function buildApp(options: AppOptions = {}) {
     const query = request.query as Record<string, unknown>;
     if (query && typeof query.q === 'string') query.q = query.q.trim();
   });
-  if (options.editionSource) registerPublishedReads(app, options.editionSource);
+  if (options.editionSource) registerPublishedReads(app, options.editionSource, options.editionInternalToken);
   registerHealthRoutes(app);
   registerAdministrationRoutes(app, catalog);
   registerPlacesRoutes(app, catalog);

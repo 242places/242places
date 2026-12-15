@@ -26,8 +26,10 @@ const intake = contributionAccess(process.env);
 const editionPool = process.env.PUBLISHED_DATABASE_URL ? new pg.Pool({
   connectionString: process.env.PUBLISHED_DATABASE_URL, max: 3, connectionTimeoutMillis: 3000,
 }) : undefined;
+const editionInternalToken = process.env.PUBLISHED_EDITION_INTERNAL_TOKEN;
 const app = await buildApp({
   ...(editionPool ? { editionSource: postgresEditions(editionPool) } : {}),
+  ...(editionInternalToken ? { editionInternalToken } : {}),
   ...(intake.options ? { contributions: intake.options } : {}),
   logger: true, trustedProxies: config.trustedProxies, rateLimitMax: config.rateLimitMax,
   ...(staff ? { staff } : access.unavailable ? { staffUnavailable: true } : {}),

@@ -19,8 +19,10 @@ test('public reads, downloads and conditional caching follow the active revision
   };
   const a = make('edition-a',true), b = make('edition-b',false);
   let active: PublishedSnapshot | undefined = a;
-  const app = await buildApp({ rateLimitMax: 5, editionSource: {
-    async current() { if (!active) throw new Error(); return active; },
+  let reads = 0;
+  const token = 'a'.repeat(64);
+  const app = await buildApp({ rateLimitMax: 5, editionInternalToken: token, editionSource: {
+    async current() { reads++; if (!active) throw new Error(); return active; },
     async get(id) { return [a,b].find(snapshot => snapshot.id === id); },
   } });
   t.after(() => app.close());
@@ -29,15 +31,6 @@ test('public reads, downloads and conditional caching follow the active revision
   assert.equal(first.json().meta.datasetVersion, a.id);
   assert.equal(first.json().data[0].id, eligible.id);
   assert.match(first.headers['cache-control']!, /max-age=0/);
-  for (let index = 0; index < 6; index++) {
-    const edition = await app.inject('/v1/edition');
-    assert.equal(edition.statusCode, 200);
-    assert.equal(edition.body, a.payload);
-  }
-  const editionHead = await app.inject({ method: 'HEAD', url: '/v1/edition' });
-  assert.equal(editionHead.statusCode, 200);
-  assert.equal(editionHead.headers['x-content-sha256'], a.sha256);
-  assert.equal(editionHead.body, '');
   const unchanged = await app.inject({ url: departmentList, headers: { 'if-none-match': first.headers.etag! } });
   assert.equal(unchanged.statusCode,304);
   active=b;
@@ -45,7 +38,7 @@ test('public reads, downloads and conditional caching follow the active revision
   assert.equal(changed.statusCode,200);
   assert.equal(changed.json().meta.datasetVersion,b.id);
   assert.deepEqual(changed.json().data,[]);
-  const live = await app.inject('/v1/edition');
+  const live = await app.inject({ url: '/v1/edition', remoteAddress: '192.0.2.2' });
   assert.equal(live.body,b.payload);
   assert.equal(live.headers['cache-control'],'no-store');
   assert.equal(live.headers.etag,undefined);
@@ -57,6 +50,27 @@ test('public reads, downloads and conditional caching follow the active revision
   assert.equal(head.headers['x-242places-edition'], a.id);
   assert.equal(head.headers.etag,first.headers.etag);
   assert.equal((await app.inject(departmentList)).statusCode,429);
+  const readsBeforeDenied = reads;
+  assert.equal((await app.inject('/v1/edition')).statusCode, 429);
+  assert.equal((await app.inject('/internal/edition')).statusCode, 401);
+  assert.equal(reads, readsBeforeDenied);
+  const internal = (etag?: string) => app.inject({ url: '/internal/edition',
+    headers: { authorization: 'Bearer ' + token, ...(etag ? { 'if-none-match': etag } : {}) } });
+  const editionA = await internal();
+  assert.equal(editionA.statusCode, 200);
+  assert.equal(editionA.body, a.payload);
+  for (let index = 0; index < 6; index++) {
+    const response = await internal(editionA.headers.etag);
+    assert.equal(response.statusCode, 304);
+    assert.equal(response.body, '');
+  }
+  active=b;
+  const editionB = await internal(editionA.headers.etag);
+  assert.equal(editionB.statusCode, 200);
+  assert.equal(editionB.body, b.payload);
+  active=a;
+  assert.equal((await internal(editionB.headers.etag)).body, a.payload);
   active=undefined;
+  assert.equal((await internal()).statusCode, 503);
   assert.equal((await app.inject({ url: '/v1/dataset', remoteAddress: '192.0.2.1' })).statusCode,503);
 });
