@@ -37,6 +37,13 @@ test('the approved projection withholds undocumented records and private evidenc
   const sources = input.sources.map(detail => ({ id: detail.id, detail: { ...detail, reviewer: 'private marker' } }));
   const edition = approvedProjection('staging-test',reference,rows,sources);
   assert.equal(edition.entities.length,376);
+  const parentIds = new Set(edition.entities.map(entity => entity.parentId));
+  const leaf = edition.entities.find(entity => !parentIds.has(entity.id));
+  assert.ok(leaf);
+  const archived = approvedProjection('archived',reference,rows.map(row =>
+    row.id === leaf.id ? {...row, archived_at: '2026-12-15'} : row),sources);
+  assert.equal(archived.entities.length,375);
+  assert.ok(!archived.entities.some(entity => entity.id === leaf.id));
   assert.equal(edition.coverage.referenceCounts.country,1);
   assert.doesNotMatch(JSON.stringify(edition), /private marker|submitterEmail|synthetic@example|NOASSERTION|rawLabel|locator/);
   const published = new Set(edition.entities.map(entity => entity.id));

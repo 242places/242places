@@ -127,7 +127,7 @@ export function registerStaffRoutes(app: FastifyInstance, catalog: GeographicCat
     }
   }
 
-  if (options.staffCatalog) registerStaffCatalog(app, options.staffCatalog, authenticate, reviewer);
+  if (options.staffCatalog) registerStaffCatalog(app, options.staffCatalog, authenticate, reviewer, protect);
   if (options.placeDrafts) registerPlaceDrafts(app, records, options.placeDrafts, { authenticate, reviewer, protect });
   if (options.accessManagement) registerAccessManagement(app, options.accessManagement, { authenticate, protect });
   if (options.moderation) registerModeration(app, records, options.moderation, { authenticate, reviewer, protect });

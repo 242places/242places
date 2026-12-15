@@ -103,3 +103,7 @@ VALUES ('admin@example.test', ARRAY['access-admin', 'reviewer']);
 La page **Accès** permet d’autoriser les comptes de relecture et de publication, de modifier leur rôle et de révoquer leur accès. Les comptes chargés des accès se gèrent avec le rôle de migration. Une révocation met fin aux sessions actives. Un compte rétabli doit se reconnecter et conserve son identifiant déjà associé auprès du fournisseur. Les modifications sont consignées dans `editorial.staff_access_audit`.
 
 Le fournisseur OpenID Connect vérifie l’adresse lors de la connexion. Pour Google, utilisez l’adresse vérifiée exacte du compte Google du membre.
+
+## Archivage du catalogue
+
+La migration 012 permet à un compte de publication d’archiver ou de rétablir une fiche administrative depuis Catalogue. La fiche et son UUID sont conservés. Une fiche avec des enfants actifs ne peut pas être archivée, et un enfant ne peut pas être rétabli tant que son parent est archivé. Les changements sont audités. Ils affectent la prochaine édition publiée et les éditions précédentes restent disponibles pour un retour arrière.

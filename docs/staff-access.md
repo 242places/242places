@@ -103,3 +103,7 @@ VALUES ('admin@example.test', ARRAY['access-admin', 'reviewer']);
 The **Access** page grants, updates, and revokes reviewer or publisher accounts. Administrator accounts are managed through migrations. A revocation ends live sessions. Restoring access requires a fresh sign-in and retains the previously pinned provider subject. Changes are recorded in `editorial.staff_access_audit`.
 
 The configured OpenID Connect provider verifies the email during sign-in. For Google, use the exact verified address that the staff member uses with that provider.
+
+## Catalogue archiving
+
+Migration 012 lets publishing staff archive or restore an administrative record from Catalogue. It preserves the record and its UUID. A record with active children cannot be archived, and a child cannot be restored while its parent is archived. Changes are audited. They affect the next published edition and previous editions remain available for rollback.

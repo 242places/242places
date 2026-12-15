@@ -293,7 +293,7 @@ export function ModerationWorkspace({ locale, initialSession }: { locale: Locale
   }
   let content: ReactNode;
   if (visible.key === "access") content = <StaffAccessPanel locale={locale} session={session.value} onExpired={expire} />;
-  else if (visible.key === "catalog") content = <StaffCatalog locale={locale} onExpired={expire} />;
+  else if (visible.key === "catalog") content = <StaffCatalog locale={locale} session={session.value} onExpired={expire} />;
   else content = <Queue locale={locale} session={session.value} onExpired={expire} />;
 
   const other = locale === "fr" ? "en" : "fr";

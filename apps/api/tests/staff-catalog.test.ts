@@ -18,7 +18,8 @@ test('editorial catalogue pages over the matching records and includes their par
     await db.query("INSERT INTO editorial.administrative_unit (id, kind, name, parent_id, parent_kind) VALUES ($1, 'department', $2, $3, 'country')",
       [id, 'Synthetic ' + String(index).padStart(2, '0'), country]);
   }
-  const list = postgresStaffCatalog(db);
+  await db.exec(await readFile(new URL('../../../database/migrations/012_catalogue_archiving.sql', import.meta.url), 'utf8'));
+  const { list, setArchived } = postgresStaffCatalog(db);
   assert.equal((await list('synthetic', 'department', 1)).items.length, 12);
   const second = await list('SYNTHETIC', 'department', 2);
   assert.equal(second.total, 14);
@@ -27,4 +28,15 @@ test('editorial catalogue pages over the matching records and includes their par
   ]);
   assert.deepEqual(await list('Synthetic', 'department', 3), { items: [], total: 14 });
   assert.deepEqual(await list('%', '', 1), { items: [], total: 0 });
+  const leaf = second.items[0]!.id;
+  const publisher = randomUUID();
+  await db.query("INSERT INTO editorial.staff_member (id,email,roles) VALUES ($1,'publisher@example.test','{publisher}')", [publisher]);
+  await db.exec('SET ROLE places_editor');
+  await assert.rejects(db.query('UPDATE editorial.administrative_unit SET archived_at = now() WHERE id = $1', [leaf]), /permission denied/);
+  assert.equal(await setArchived(randomUUID(), leaf, true), 'forbidden');
+  assert.equal(await setArchived(publisher, country, true), 'protected');
+  assert.equal(await setArchived(publisher, leaf, true), 'saved');
+  assert.equal((await list('Synthetic 12', 'department', 1)).items[0]?.archived, true);
+  assert.equal(await setArchived(publisher, leaf, false), 'saved');
+  assert.equal((await list('Synthetic 12', 'department', 1)).items[0]?.archived, false);
 });

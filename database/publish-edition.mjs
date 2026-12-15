@@ -34,7 +34,7 @@ export function approvedProjection(id, reference, rows, sources) {
     }
     const reviewedSources = new Set(reference.provenance[row.id].map(item => item.sourceId));
     const evidence = row.sources.filter(source => reviewedSources.has(source) && sourceById.has(source));
-    if (evidence.length) eligible.set(row.id, { entity: publicRow, evidence });
+    if (evidence.length && !row.archived_at) eligible.set(row.id, { entity: publicRow, evidence });
   }
   const hasPublicAncestry = (record) => {
     let parent = record.entity.parentId;
@@ -76,7 +76,7 @@ async function projection(client, id) {
   if (ledger?.fingerprint !== editionDigest(canonicalJson({ catalog: raw, registry }))) {
     throw new Error('The reviewed reference fingerprint is missing from the editorial database');
   }
-  const {rows} = await client.query(`SELECT unit.id,unit.kind,unit.name,unit.parent_id,unit.attributes,
+  const {rows} = await client.query(`SELECT unit.id,unit.kind,unit.name,unit.parent_id,unit.attributes,unit.archived_at,
     coalesce(array_agg(DISTINCT proof.source_id) FILTER (WHERE proof.source_id IS NOT NULL),'{}') AS sources
     FROM editorial.administrative_unit unit LEFT JOIN editorial.administrative_evidence proof
       ON proof.unit_id=unit.id AND proof.dataset_version=$1
