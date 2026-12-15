@@ -6,6 +6,8 @@ import { OidcError, type OidcClient } from './oidc.ts';
 import { challenge, csrfToken, digest, isToken, newToken, sameSecret } from './tokens.ts';
 import type { StaffAction, StaffSession, StaffStore } from './store.ts';
 import { errorBody } from '../plugins/errors.ts';
+import { registerModeration } from '../contributions/moderation-routes.ts';
+import type { ModerationStore } from '../contributions/moderation-store.ts';
 
 const SESSION_COOKIE = '242staff_session';
 const BINDING_COOKIE = '242staff_binding';
@@ -28,6 +30,7 @@ export interface StaffRouteOptions {
   config: StaffAccessConfig;
   store: StaffStore;
   oidc: OidcClient;
+  moderation?: ModerationStore;
   /**
    * The reference staff actions are checked against. Defaults to the public catalog of this
    * server; the editorial edition can be injected so a record withheld from public outputs
@@ -112,6 +115,14 @@ export function registerStaffRoutes(app: FastifyInstance, catalog: GeographicCat
     }
   }
 
+  async function reviewer(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+    if (!allowed('review', request.staff!.session.roles)) {
+      await fail(request, reply, 403, 'STAFF_FORBIDDEN', 'Reviewer access required');
+    }
+  }
+
+  if (options.moderation) registerModeration(app, records, options.moderation, { authenticate, reviewer, protect });
+
   app.get('/staff/auth/start', { schema: { hide: true } }, async (request, reply) => {
     const state = newToken();
     const binding = newToken();
@@ -159,7 +170,7 @@ export function registerStaffRoutes(app: FastifyInstance, catalog: GeographicCat
     await store.openSession(member.memberId, digest(token), config.sessionTtlSeconds);
     return privateReply(reply).code(303)
       .header('set-cookie', [clearBinding, sessionCookie(config, token, config.sessionTtlSeconds)])
-      .header('location', `${config.origin}/`).send();
+      .header('location', config.origin + (options.moderation ? '/fr/admin' : '/')).send();
   });
 
   app.get('/staff/session', { schema: { hide: true }, preHandler: authenticate }, async (request, reply) => {

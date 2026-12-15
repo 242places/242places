@@ -1,6 +1,7 @@
 import pg from 'pg';
 import { buildApp } from './app.ts';
 import { contributionAccess } from './contributions/config.ts';
+import { postgresModeration } from './contributions/moderation-store.ts';
 import { readServerConfig } from './config.ts';
 import { installShutdown } from './shutdown.ts';
 import { resolveStaffAccess } from './staff/access.ts';
@@ -14,7 +15,7 @@ let pool: pg.Pool | undefined;
 let staff: StaffRouteOptions | undefined;
 if (access.config) {
   pool = new pg.Pool({ connectionString: access.config.databaseUrl, max: 5 });
-  staff = { config: access.config, store: new PgStaffStore(pool), oidc: new OidcClient(access.config) };
+  staff = { config: access.config, store: new PgStaffStore(pool), oidc: new OidcClient(access.config), moderation: postgresModeration(pool) };
 }
 const intake = contributionAccess(process.env);
 const app = await buildApp({

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict';
 import { generateKeyPairSync, sign } from 'node:crypto';
 import { test } from 'node:test';
+import { readFile } from 'node:fs/promises';
+import { postgresContributions } from '../src/contributions/store.ts';
+import { postgresModeration } from '../src/contributions/moderation-store.ts';
 import type { PGlite } from '@electric-sql/pglite';
 import { loadCatalog } from '242places';
 import type { GeographicCatalog } from '242places';
@@ -10,7 +13,7 @@ import { OidcClient, type FetchLike } from '../src/staff/oidc.ts';
 import type { StaffRouteOptions } from '../src/staff/routes.ts';
 import { PgStaffStore } from '../src/staff/store.ts';
 import { digest, newToken } from '../src/staff/tokens.ts';
-import { asAdministrator, createStoreDatabase } from './support/database.ts';
+import { asAdministrator, asRole, createEditorialDatabase, createStoreDatabase } from './support/database.ts';
 
 const issuer = 'https://issuer.example';
 const clientId = 'synthetic-client';
@@ -350,4 +353,103 @@ test('staff actions check the editorial reference when it is injected', async t 
     method: 'POST', url: '/staff/records/communes/00000000-0000-4000-8000-0000000000bb/review', headers,
   });
   assert.equal(unknown.statusCode, 404);
+});
+
+test('moderation requires a live reviewer session, same origin and CSRF', async t => {
+  const id = 'be83c679-2667-4935-9dad-0f63456298ad';
+  const requestId = '05d80510-ca0a-4fee-ae4f-44f17e3a8173';
+  const createdAt = new Date('2026-12-15T00:00:00Z');
+  const proposal = { type: 'correction', title: 'Synthetic correction', description: 'Transcription',
+    source: 'Synthetic evidence', placeId: id, permission: true } as const;
+  const row = { id, proposal, status: 'pending' as const, createdAt, revision: 1 };
+  const actions: Array<{ id: string; actor: string; revision: number }> = [];
+  const { app, db, store } = await setup(t, 'http://localhost:3000', {
+    moderation: {
+      list: async () => [row],
+      detail: async () => ({ ...row, history: [] }),
+      decide: async (id, actor, input) => {
+        actions.push({ id, actor, revision: input.revision });
+        return input.revision === 1 ? 'accepted' : 'conflict';
+      },
+    },
+  });
+  const listUrl = '/staff/contributions';
+  const url = '/staff/contributions/' + id + '/decision';
+  const payload = { decision: 'approve', reason: 'Source checked', revision: 1, requestId };
+  assert.equal((await app.inject(listUrl)).statusCode, 401);
+  const signedIn = await signIn(store, db, 'moderator@example.test', ['reviewer']);
+  const sessionHeaders = { cookie: signedIn.cookie, origin: 'http://localhost:3000' };
+  const list = await app.inject({ url: listUrl, headers: sessionHeaders });
+  assert.equal(list.statusCode, 200);
+  assert.equal(list.headers['cache-control'], 'no-store');
+  assert.deepEqual(list.json().items, [{ id, title: proposal.title, type: proposal.type, status: row.status,
+    createdAt: createdAt.toISOString() }]);
+  const detail = await app.inject({ url: listUrl + '/' + id, headers: sessionHeaders });
+  assert.equal(detail.statusCode, 200);
+  assert.equal(detail.json().source, proposal.source);
+  assert.equal((await app.inject({ method: 'POST', url, payload, headers: sessionHeaders })).statusCode, 403);
+  const headers = { ...sessionHeaders, 'x-242places-csrf': await csrf(app, signedIn.cookie) };
+  assert.equal((await app.inject({ method: 'POST', url, payload, headers: { ...headers, origin: 'https://other.example' } })).statusCode, 403);
+  assert.equal((await app.inject({ method: 'POST', url, payload, headers })).statusCode, 204);
+  assert.deepEqual(actions, [{ id, actor: signedIn.memberId, revision: 1 }]);
+  assert.equal((await app.inject({ method: 'POST', url, payload: { ...payload, revision: 2 }, headers })).statusCode, 409);
+  await store.endSession(digest(signedIn.token));
+  assert.equal((await app.inject({ url: listUrl, headers })).statusCode, 401);
+});
+
+test('an external submission advances to approved only through private review', async t => {
+  const database = await createEditorialDatabase();
+  t.after(() => database.close());
+  await database.exec('CREATE ROLE places_intake NOLOGIN');
+  for (const file of ['006_contributions.sql', '007_contribution_review.sql']) {
+    await database.exec(await readFile(new URL(`../../../database/migrations/${file}`, import.meta.url), 'utf8'));
+  }
+  const origin = 'http://localhost:3000';
+  const config = readStaffAccessConfig({
+    STAFF_OIDC_CLIENT_ID: clientId, STAFF_OIDC_CLIENT_SECRET: clientSecret,
+    STAFF_PUBLIC_ORIGIN: origin, STAFF_OIDC_ISSUER: issuer,
+    EDITORIAL_DATABASE_URL: 'postgres://editor:synthetic-password@127.0.0.1:5432/places',
+  })!;
+  const store = new PgStaffStore(database);
+  const app = await buildApp({
+    contributions: { store: postgresContributions(database), receiptSecret: 'test-secret-for-receipts' },
+    staff: { config, store, oidc: new OidcClient(config, oidcFetch), moderation: postgresModeration(database) },
+  });
+  t.after(() => app.close());
+
+  const submitted = await asRole(database, 'places_intake', () => app.inject({
+    method: 'POST', url: '/v1/contributions',
+    headers: { 'idempotency-key': '18bc9729-185a-4e09-8cc8-b912d8020ada' },
+    payload: { type: 'correction', placeId: target.id, title: 'Synthetic correction',
+      description: 'Test the editorial decision', source: 'Synthetic gazette', permission: true },
+  }));
+  assert.equal(submitted.statusCode, 201);
+  const receipt = submitted.json();
+  async function receivedStatus() {
+    const response = await asRole(database, 'places_intake', () => app.inject({
+      method: 'POST', url: '/v1/contributions/status', payload: receipt,
+    }));
+    assert.equal(response.statusCode, 200);
+    assert.equal(response.headers['cache-control'], 'no-store');
+    return response.json();
+  }
+  assert.deepEqual(await receivedStatus(), { status: 'pending' });
+  const signedIn = await signIn(store, database, 'moderator@example.test', ['reviewer']);
+  await database.exec('SET ROLE places_editor');
+  const headers = { origin, cookie: signedIn.cookie, 'x-242places-csrf': await csrf(app, signedIn.cookie) };
+  const targetPath = '/staff/contributions/' + receipt.id;
+  const dossier = await app.inject({ url: targetPath, headers });
+  assert.equal(dossier.json().source, 'Synthetic gazette');
+  assert.equal(dossier.json().trackingToken, undefined);
+  const decision = await app.inject({
+    method: 'POST', url: targetPath + '/decision', headers,
+    payload: { decision: 'approve', reason: 'Source checked', revision: dossier.json().revision,
+      requestId: '37a84175-856b-4844-adb3-d3853fc2c57a' },
+  });
+  assert.equal(decision.statusCode, 204);
+  await database.exec('RESET ROLE');
+  assert.deepEqual(await receivedStatus(), { status: 'approved' });
+  const publicPlace = await app.inject('/v1/places/' + target.id);
+  assert.equal(publicPlace.statusCode, 200);
+  assert.doesNotMatch(publicPlace.body, /Synthetic correction|Synthetic gazette/);
 });
