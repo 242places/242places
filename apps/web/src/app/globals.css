@@ -8,6 +8,7 @@
 @import "../styles/editorial.css";
 @import "../styles/gallery.css";
 @import "../styles/explorer.css";
+@import "../styles/contribution.css";
 @import "../styles/motion.css";
 @import "../styles/responsive.css";
 @custom-variant dark (&:is([data-theme=dark] *));
