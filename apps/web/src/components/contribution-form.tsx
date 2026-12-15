@@ -15,6 +15,8 @@ import {
   contributionError,
   contributionTypeLabel,
 } from "@/lib/contribution-copy";
+import { encodeContributionPhoto } from "@/lib/contribution-request";
+import { ContributionPhotos } from "./contribution-photos";
 import { ContributionFields, type EditableContribution as Draft } from "./contribution-fields";
 import { Button } from "./ui/button";
 
@@ -97,6 +99,8 @@ export function ContributionForm({ locale, initialPlace, initialType = "correcti
   const [draft, setDraft] = useState(() => ({ ...initialDraft, type: initialType } as Draft));
   const [place, setPlace] = useState(initialPlace);
   const [query, setQuery] = useState(initialPlace?.name ?? "");
+  const [photos, setPhotos] = useState<File[]>([]);
+  const [photoPermission, setPhotoPermission] = useState(false);
   const [review, setReview] = useState(false);
   const [receipt, setReceipt] = useState<ContributionReceipt>();
   const [submitted, setSubmitted] = useState(false);
@@ -122,15 +126,21 @@ export function ContributionForm({ locale, initialPlace, initialType = "correcti
       setError(text(locale, "Sélectionnez un lieu dans les résultats et complétez les champs requis.", "Select a place from the results and complete the required fields."));
       return;
     }
+    if (photos.length && !photoPermission) {
+      setError(text(locale, "Confirmez que vous autorisez la publication de ces photos.", "Confirm that you allow publication of these photos."));
+      return;
+    }
     setError("");
     if (!review) {
       setReview(true);
       return;
     }
     setSubmitted(true);
-    const request = nextSubmission(payload, attempt.current);
-    attempt.current = request;
     try {
+      const request = nextSubmission(photos.length ? {
+        ...payload, photoPermission: true, photos: await Promise.all(photos.map(encodeContributionPhoto)),
+      } : payload, attempt.current);
+      attempt.current = request;
       setReceipt(await submitContribution(request));
     } catch (problem) {
       setError(contributionError(locale, problem));
@@ -183,6 +193,8 @@ export function ContributionForm({ locale, initialPlace, initialType = "correcti
             }}
           />
         )}
+        <ContributionPhotos locale={locale} files={photos} onChange={setPhotos}
+          accepted={photoPermission} onAccept={setPhotoPermission} readOnly={review} />
         {error && <p className="contribution-error" role="alert">{error}</p>}
         <div className="contribution-actions">
           {review && (

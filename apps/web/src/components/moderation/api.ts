@@ -20,6 +20,7 @@ export type Proposal = ProposalSummary & {
   revision: number;
   description: string;
   source: string;
+  photos?: ReadonlyArray<{ slot: number; removed: boolean }>;
   sourceLicense?: string | null;
   parentLabel?: string | null;
   comparison: ReadonlyArray<{ label: string; current?: string | null; proposed?: string | null }>;
@@ -79,6 +80,20 @@ export async function recordDecision(id: string, decision: Decision, csrfToken: 
     method: "POST",
     headers: { "Content-Type": "application/json", "x-242places-csrf": csrfToken },
     body: JSON.stringify(decision),
+  });
+}
+
+export function contributionPhotoUrl(id: string, slot: number) {
+  return "/staff/contributions/" + encodeURIComponent(id) + "/photos/" + slot;
+}
+
+export async function setContributionPhotoRemoved(
+  id: string, slot: number, removed: boolean, revision: number, csrfToken: string,
+) {
+  await request(contributionPhotoUrl(id, slot), {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-242places-csrf": csrfToken },
+    body: JSON.stringify({ removed, revision }),
   });
 }
 

@@ -40,6 +40,12 @@ const sections = [
     "By accepting these terms, you agree that your original contributions selected for publication may be published under CC0 1.0 to the extent permitted by law. Anyone can then copy, modify, or reuse them, including commercially. This applies to rights you can actually grant."
   ],
   [
+    "Photographies du lieu",
+    "Place photographs",
+    "Joignez des photos que vous avez prises. Choisissez des vues qui permettent de reconnaître le lieu et évitez les visages ou informations privées identifiables. Les photos reçues sont vérifiées avec la proposition. Les copies de revue sont redimensionnées et leurs métadonnées sont retirées.",
+    "Attach photographs you took yourself. Choose views that help identify the place and avoid identifiable faces or private information. Submitted photographs are reviewed with the proposal. Review copies are resized and their metadata is removed."
+  ],
+  [
     "Respect de la vie privée",
     "Respecting privacy",
     "Limitez votre proposition aux informations nécessaires pour vérifier le lieu. Évitez les coordonnées personnelles, les adresses privées, les documents d’identité et toute donnée sur une autre personne qui serait sans rapport avec la fiche.",

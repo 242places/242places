@@ -59,7 +59,38 @@ export function registerModeration(
       return { ...summary(row), revision: row.revision, description: row.proposal.description, source: row.proposal.source,
         parentLabel: name(row.proposal.parentId),
         comparison: [{ label: 'name', current: name(row.proposal.placeId), proposed: row.proposal.title }],
-        history: row.history };
+        history: row.history, photos: row.photos };
+    } catch {
+      return unavailable(request, reply);
+    }
+  });
+  app.get('/staff/contributions/:id/photos/:slot', read, async (request, reply) => {
+    const { id, slot } = request.params as { id: string; slot: string };
+    if (!uuid.test(id) || !/^[1-3]$/.test(slot)) return fail(request, reply, 404, 'NOT_FOUND', 'Photo not found');
+    try {
+      const image = await store.photo(id, Number(slot));
+      if (!image) return fail(request, reply, 404, 'NOT_FOUND', 'Photo not found');
+      return reply.type('image/webp').header('X-Content-Type-Options', 'nosniff').send(image);
+    } catch {
+      return unavailable(request, reply);
+    }
+  });
+  app.post('/staff/contributions/:id/photos/:slot', {
+    ...read, bodyLimit: 512, preHandler: [...read.preHandler, guards.protect],
+  }, async (request, reply) => {
+    const { id, slot } = request.params as { id: string; slot: string };
+    const { removed, revision } = (request.body ?? {}) as { removed?: unknown; revision?: unknown };
+    if (!uuid.test(id) || !/^[1-3]$/.test(slot) || typeof removed !== 'boolean' ||
+      typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 1 || revision >= 2147483647)
+      return fail(request, reply, 400, 'INVALID_PHOTO_ACTION', 'Invalid photo or revision');
+    try {
+      switch (await store.setPhotoRemoved(id, request.staff!.session.memberId, Number(slot), removed, revision)) {
+        case 'accepted': return reply.code(204).send();
+        case 'forbidden': return fail(request, reply, 403, 'STAFF_FORBIDDEN', 'Reviewer access required');
+        case 'not-found': return fail(request, reply, 404, 'NOT_FOUND', 'Photo not found');
+        case 'conflict': return fail(request, reply, 409, 'MODERATION_CONFLICT', 'Reload the contribution');
+        case 'invalid': return fail(request, reply, 400, 'INVALID_PHOTO_ACTION', 'Invalid photo action');
+      }
     } catch {
       return unavailable(request, reply);
     }

@@ -133,3 +133,40 @@ test("the add-place entry starts with a parent territory and links to the terms"
   assert.ok(screen.getByLabelText("Territoire de rattachement"));
   assert.equal(screen.getByRole("link", { name: "conditions de contribution" }).getAttribute("href"), "/fr/contribute/terms");
 });
+
+test("choosing and removing photos keeps the draft local", async () => {
+  const { ContributionPhotos } = await import("../src/components/contribution-photos.tsx");
+  const { useState } = await import("react");
+  const preview = URL.createObjectURL;
+  const revoke = URL.revokeObjectURL;
+  URL.createObjectURL = () => "blob:test-preview";
+  URL.revokeObjectURL = () => {};
+  const requests: unknown[] = [];
+  globalThis.fetch = async url => {
+    requests.push(url);
+    return new Response(null, { status: 500 });
+  };
+  function DraftPhotos() {
+    const [files, setFiles] = useState<File[]>([]);
+    return <ContributionPhotos locale="fr" files={files} onChange={setFiles}
+      accepted={false} onAccept={() => {}} readOnly={false} />;
+  }
+  try {
+    render(<DraftPhotos />);
+    const user = userEvent.setup();
+    await user.upload(screen.getByLabelText("Photos du lieu"), [
+      new File(["one"], "quartier.jpg", { type: "image/jpeg" }),
+      new File(["two"], "rue.png", { type: "image/png" }),
+    ]);
+    assert.ok(screen.getByText("quartier.jpg"));
+    assert.ok(screen.getByText("rue.png"));
+    await user.click(screen.getByRole("button", { name: "Retirer quartier.jpg" }));
+    assert.equal(screen.queryByText("quartier.jpg"), null);
+    assert.ok(screen.getByText("rue.png"));
+    assert.deepEqual(requests, []);
+  } finally {
+    cleanup();
+    URL.createObjectURL = preview;
+    URL.revokeObjectURL = revoke;
+  }
+});

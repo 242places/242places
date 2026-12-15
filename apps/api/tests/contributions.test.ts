@@ -107,3 +107,33 @@ test('contribution service disabled without a configured store', async t => {
   assert.equal((await app.inject({ method: 'POST', url: submitUrl, payload: proposal })).statusCode, 404);
   assert.equal((await app.inject('/v1/communes?limit=1')).statusCode, 200);
 });
+
+test('photos are accepted atomically with a submitted proposal and stay out of its receipt', async t => {
+  const { store, records } = setupStore();
+  const app = await buildApp({ contributions: { store, receiptSecret: 'test-secret-for-receipts' } });
+  t.after(() => app.close());
+  const { default: sharp } = await import('sharp');
+  const photo = await sharp({ create: { width: 900, height: 600, channels: 3, background: 'orange' } }).jpeg().toBuffer();
+  const headers = { 'idempotency-key': randomUUID() };
+  const payload = { ...proposal, photoPermission: true, photos: [photo.toString('base64')] };
+  const response = await app.inject({ method: 'POST', url: submitUrl, headers, payload });
+  assert.equal(response.statusCode, 201);
+  assert.deepEqual(Object.keys(response.json()).sort(), ['id', 'trackingToken']);
+  const stored = [...records.values()][0]!;
+  assert.ok(!('photos' in stored.input));
+  assert.deepEqual(stored.photos?.[0]?.variants.map(({ width, height }) => [width, height]),
+    [[384, 256], [768, 512], [900, 600]]);
+  const largest = stored.photos?.[0]?.variants.at(-1);
+  const metadata = await sharp(largest!.data).metadata();
+  assert.equal(metadata.format, 'webp');
+  assert.equal(metadata.exif, undefined);
+  const retry = await app.inject({ method: 'POST', url: submitUrl, headers, payload });
+  assert.deepEqual(retry.json(), response.json());
+  const withoutPermission = await app.inject({ method: 'POST', url: submitUrl, headers,
+    payload: { ...payload, photoPermission: false } });
+  assert.equal(withoutPermission.statusCode, 400);
+  const changed = await app.inject({ method: 'POST', url: submitUrl, headers,
+    payload: { ...payload, photos: [Buffer.from('not an image').toString('base64')] } });
+  assert.equal(changed.statusCode, 400);
+  assert.equal(records.size, 1);
+});

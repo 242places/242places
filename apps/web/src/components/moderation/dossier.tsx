@@ -4,7 +4,7 @@ import { useRef, useState } from "react";
 import { ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { text, type Locale } from "@/lib/i18n";
-import { ModerationError, recordDecision, safeSourceUrl, type Decision, type DecisionAction, type Proposal } from "./api";
+import { contributionPhotoUrl, ModerationError, recordDecision, safeSourceUrl, setContributionPhotoRemoved, type Decision, type DecisionAction, type Proposal } from "./api";
 import { actionLabels, comparisonLabel, statusLabels } from "./copy";
 
 const decisionActions = ["request-changes", "reject", "approve"] as const;
@@ -105,6 +105,24 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onCo
   const actions = actionLabels(locale);
   const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Africa/Brazzaville" });
 
+  const [changingPhoto, setChangingPhoto] = useState(false);
+  const [photoError, setPhotoError] = useState(false);
+
+  async function changePhoto(slot: number, removed: boolean) {
+    setChangingPhoto(true);
+    setPhotoError(false);
+    try {
+      await setContributionPhotoRemoved(proposal.id, slot, removed, proposal.revision, csrfToken);
+      onSaved();
+    } catch (error) {
+      if (error instanceof ModerationError && error.status === 409) onConflict();
+      else if (error instanceof ModerationError && error.status === 401) onExpired();
+      else setPhotoError(true);
+    } finally {
+      setChangingPhoto(false);
+    }
+  }
+
   return (
     <article className="min-w-0 space-y-6">
       <div>
@@ -114,6 +132,28 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onCo
         <h2 className="mt-3 text-2xl font-semibold tracking-tight">{proposal.title}</h2>
         {proposal.parentLabel && <p className="mt-1 text-sm text-muted-foreground">{proposal.parentLabel}</p>}
       </div>
+      {!!proposal.photos?.length && (
+        <section className="space-y-3">
+          <h3 className="text-lg font-semibold">{text(locale, "Photos proposées", "Proposed photos")}</h3>
+          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+            {proposal.photos.map(({ slot, removed }) => (
+              <li key={slot} className="space-y-2 rounded-md border border-border p-2">
+                <a href={contributionPhotoUrl(proposal.id, slot)} target="_blank" rel="noopener">
+                  <img className={`aspect-[4/3] w-full rounded-sm object-cover ${removed ? "opacity-50" : ""}`}
+                    src={contributionPhotoUrl(proposal.id, slot)}
+                    alt={text(locale, "Photo proposée", "Proposed photo") + " " + slot} />
+                </a>
+                {removed && <p className="text-sm">{text(locale, "Retirée", "Removed")}</p>}
+                {canReview && <Button type="button" size="sm" variant="outline" disabled={changingPhoto}
+                  onClick={() => void changePhoto(slot, !removed)}>
+                  {removed ? text(locale, "Restaurer", "Restore") : text(locale, "Retirer", "Remove")}
+                </Button>}
+              </li>
+            ))}
+          </ul>
+          {photoError && <p role="alert">{text(locale, "La modification de la photo a échoué.", "The photo could not be updated.")}</p>}
+        </section>
+      )}
       <div className="overflow-hidden rounded-lg border border-border">
         <table className="w-full table-fixed border-collapse text-left text-sm">
           <caption className="sr-only">{text(locale, "Comparaison des données", "Data comparison")}</caption>

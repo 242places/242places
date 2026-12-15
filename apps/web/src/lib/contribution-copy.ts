@@ -31,7 +31,12 @@ export function contributionStatusLabel(locale: Locale, status: ContributionStat
 }
 
 export function contributionError(locale: Locale, error: unknown, tracking = false) {
+  if (error instanceof ContributionRequestError && error.code === "INVALID_CONTRIBUTION_PHOTO")
+    return text(locale, "Utilisez des photos fixes JPEG, PNG ou WebP de 24 mégapixels maximum chacune.",
+      "Use still JPEG, PNG or WebP photos of at most 24 megapixels each.");
   const status = error instanceof ContributionRequestError ? error.status : 0;
+  if (status === 413)
+    return text(locale, "Les photos dépassent la taille autorisée.", "The photos exceed the allowed size.");
   if (status === 429)
     return text(locale, "Trop de tentatives. Réessayez dans un instant.", "Too many attempts. Try again shortly.");
   if (tracking && [400, 401, 403, 404, 410].includes(status))

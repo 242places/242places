@@ -3,6 +3,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { GeographicCatalog } from '242places';
 import { errorBody } from '../plugins/errors.ts';
 import { contributionInput, idempotencyKey, statusInput } from './input.ts';
+import { InvalidContributionPhoto, PhotoProcessorBusy, photoDigest, photoInputs, photoSubmissionLimit, processContributionPhotos } from './photos.ts';
 import type { ContributionStore } from './store.ts';
 
 const receiptLifetime = 90 * 24 * 60 * 60 * 1000;
@@ -26,28 +27,39 @@ export function registerContributions(app: FastifyInstance, catalog: GeographicC
   const { store, receiptSecret, now = () => new Date() } = options;
   const privateResponse = async (_request: FastifyRequest, reply: FastifyReply) => { reply.header('Cache-Control', 'no-store'); };
 
-  app.post('/v1/contributions', { onRequest: privateResponse, bodyLimit: 16384,
+  app.post('/v1/contributions', { onRequest: privateResponse, bodyLimit: photoSubmissionLimit,
     schema: { hide: true }, config: { rateLimit: { max: 8, timeWindow: '1 minute' } } },
   async (request, reply) => {
     const key = idempotencyKey(request.headers['idempotency-key']);
-    const input = contributionInput(request.body, request.published?.catalog ?? catalog);
-    if (!key || !input) return reply.code(400)
+    const body = request.body;
+    const { photos, photoPermission, ...proposal } = body !== null && typeof body === 'object' && !Array.isArray(body)
+      ? body as Record<string, unknown> : {};
+    const input = contributionInput(proposal, request.published?.catalog ?? catalog);
+    if (!key || !input || (photos !== undefined ? photoPermission !== true : photoPermission !== undefined)) return reply.code(400)
       .send(errorBody(request, 'INVALID_CONTRIBUTION', 'A valid proposal and idempotency key are required'));
 
     const trackingToken = createHmac('sha256', receiptSecret).update('contribution-receipt-v1:').update(key).digest('base64url');
     const trackingDigest = digest(trackingToken);
-    const payloadDigest = digest(JSON.stringify(input));
+
     const time = now();
     try {
+      const rawPhotos = photoInputs(photos);
+      const payloadDigest = digest(JSON.stringify(rawPhotos.length
+        ? { ...input, photos: rawPhotos.map(photoDigest) } : input));
+      const images = await processContributionPhotos(rawPhotos);
       const record = await store.save({
-        id: randomUUID(), input, requestDigest: digest(key), payloadDigest, trackingDigest,
+        id: randomUUID(), input, photos: images, requestDigest: digest(key), payloadDigest, trackingDigest,
         expiresAt: new Date(time.getTime() + receiptLifetime),
       });
       if (record.payloadDigest !== payloadDigest || record.trackingDigest !== trackingDigest || record.expiresAt <= time) {
         return reply.code(409).send(errorBody(request, 'CONTRIBUTION_CONFLICT', 'Submit again with a new key'));
       }
       return reply.code(201).send({ id: record.id, trackingToken });
-    } catch {
+    } catch (error) {
+      if (error instanceof InvalidContributionPhoto)
+        return reply.code(400).send(errorBody(request, 'INVALID_CONTRIBUTION_PHOTO', 'Use up to three still JPEG, PNG or WebP images, 6 MiB combined and 24 megapixels per image'));
+      if (error instanceof PhotoProcessorBusy)
+        return reply.code(503).send(errorBody(request, 'PHOTO_PROCESSOR_BUSY', 'Please retry later'));
       return unavailable(request, reply);
     }
   });

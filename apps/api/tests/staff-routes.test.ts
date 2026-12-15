@@ -401,7 +401,7 @@ test('an external submission advances to approved only through private review', 
   const database = await createEditorialDatabase();
   t.after(() => database.close());
   await database.exec('CREATE ROLE places_intake NOLOGIN');
-  for (const file of ['006_contributions.sql', '007_contribution_review.sql']) {
+  for (const file of ['006_contributions.sql', '007_contribution_review.sql', '009_contribution_photos.sql']) {
     await database.exec(await readFile(new URL(`../../../database/migrations/${file}`, import.meta.url), 'utf8'));
   }
   const origin = 'http://localhost:3000';

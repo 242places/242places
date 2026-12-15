@@ -28,6 +28,8 @@ type Payload = {
   source: string;
   observationDate?: string;
   permission: true;
+  photoPermission?: true;
+  photos?: string[];
 };
 
 export const contributionLimits = { title: 160, description: 2000, source: 500 };
@@ -49,6 +51,15 @@ export function contributionPayload(draft: ContributionDraft): Payload | undefin
   };
 }
 
+export async function encodeContributionPhoto(file: File): Promise<string> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let binary = "";
+  for (let offset = 0; offset < bytes.length; offset += 16384) {
+    binary += String.fromCharCode(...bytes.subarray(offset, offset + 16384));
+  }
+  return btoa(binary);
+}
+
 export function nextSubmission(payload: Payload, previous?: Submission): Submission {
   const body = JSON.stringify(payload);
   return previous?.body === body ? previous : { body, key: crypto.randomUUID() };
@@ -68,9 +79,12 @@ export type ContributionStatus = (typeof contributionStatuses)[number];
 export class ContributionRequestError extends Error {
   readonly status: number;
 
-  constructor(status: number) {
+  readonly code?: string;
+
+  constructor(status: number, code?: string) {
     super("Contribution request failed");
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -86,7 +100,10 @@ export async function submitContribution(
     },
     body: submission.body,
   });
-  if (!response.ok) throw new ContributionRequestError(response.status);
+  if (!response.ok) {
+    const failure = await response.json().catch(() => null);
+    throw new ContributionRequestError(response.status, failure?.error?.code);
+  }
   const { id, trackingToken } = await response.json();
   if (typeof id !== "string" || !id || typeof trackingToken !== "string" || !trackingToken)
     throw new ContributionRequestError(502);
