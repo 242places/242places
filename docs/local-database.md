@@ -19,3 +19,11 @@ Add each numbered SQL migration to the ordered dispatch in `database/migrate.sql
 The integration test creates disposable databases, migrates concurrently, exercises privileges, dumps synthetic records with `pg_dump -Fc`, and restores with `pg_restore --exit-on-error` into a new database from `template0`. It checks both data and permissions before cleaning up. For a restore to a fresh cluster, create the group roles first and use a server with the matching PostGIS extension available. After restoring into a named database, rerun bootstrap to grant database-level privileges on that target, then rerun migrations. Keep dumps and real credentials outside Git.
 
 The hosted target is Render Managed PostgreSQL. When provisioning is approved, verify the available extension version on the selected PostgreSQL major and run the administrator bootstrap with the provider's supported privileges. The current API still reads its bundled dataset. [Supported Render extensions](https://render.com/docs/postgresql-extensions)
+
+## Seed the editorial reference
+
+After bootstrap and migrations, set `EDITORIAL_MIGRATION_DATABASE_URL` in the shell or secret store to a connection for a login granted `places_migrator`. From the repository root, run `node database/seed-reference.mjs`. The importer switches to that role and uses the checked-in Congo reference and identity registry. It writes the administrative hierarchy, sources, evidence, unresolved coverage and reserved identities to the `editorial` schema in one transaction. This operation does not populate the `published` schema or change what the public API reads.
+
+Run the same command again to verify the edition. It reports `unchanged` and leaves later editorial corrections intact. Modified contents for an already imported edition are rejected. Public UUIDs are shareable references. Private operations require server-side authorization, and private contribution tracking uses a separate credential.
+
+Run `node --test database/reference.test.mjs` for the embedded PostgreSQL check. CI also runs it with `DATABASE_URL` and a disposable database on the Compose server.
