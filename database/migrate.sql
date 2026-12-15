@@ -15,4 +15,10 @@ SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '001') AS pendi
     \ir migrations/001_roles_and_schemas.sql
     INSERT INTO migration.applied (version) VALUES ('001');
 \endif
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '006') AS pending
+\gset
+\if :pending
+    \ir migrations/006_contributions.sql
+    INSERT INTO migration.applied (version) VALUES ('006');
+\endif
 COMMIT;
