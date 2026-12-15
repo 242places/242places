@@ -30,14 +30,9 @@ export default async function ContributePage({ params, searchParams }: PageProps
       <div className="page-head contribution-intro">
         <h1>{text(locale, "Contribuer à 242Places", "Contribute to 242Places")}</h1>
         <p>{text(locale, "Corrigez une fiche ou proposez un lieu manquant.", "Correct a record or suggest a missing place.")}</p>
-        <div className="contribution-actions">
-          <Link className="outline-link" href={`/${locale}/contribute?type=new-place`}>
-            {text(locale, "Ajouter un lieu", "Add a place")}
-          </Link>
         <Link className="contribution-link" href={`/${locale}/contribute/status`}>
           {text(locale, "Suivre ma proposition", "Track my proposal")}
         </Link>
-        </div>
       </div>
       <ContributionForm key={initialType + (initialPlace?.id ?? "")} initialType={initialType} locale={locale} initialPlace={initialPlace} />
     </section>
