@@ -1,0 +1,75 @@
+import { RESOURCE_NAMES, type GeographicCatalog } from '242places';
+
+export const types = ['correction', 'new-place', 'observation', 'duplicate'] as const;
+type ContributionType = typeof types[number];
+
+export interface ContributionInput {
+  type: ContributionType;
+  title: string;
+  description: string;
+  source: string;
+  permission: true;
+  placeId?: string;
+  parentId?: string;
+  observationDate?: string;
+}
+
+export const uuid = /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i;
+const uuidV4 = /^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i;
+const inputFields = new Set(['type', 'title', 'description', 'source', 'permission',
+  'placeId', 'parentId', 'observationDate']);
+
+function fields(value: unknown): Record<string, unknown> | undefined {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : undefined;
+}
+
+function boundedText(value: unknown, max: number): string | undefined {
+  if (typeof value !== 'string') return;
+  const trimmed = value.trim();
+  return trimmed.length > 0 && trimmed.length <= max && !trimmed.includes('\0') ? trimmed : undefined;
+}
+
+function date(value: unknown): value is string {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith('0000')) return false;
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value;
+}
+
+export function contributionInput(value: unknown, catalog: GeographicCatalog): ContributionInput | undefined {
+  const data = fields(value);
+  if (!data || Object.keys(data).some(key => !inputFields.has(key)) || data.permission !== true) return;
+  const type = types.find(candidate => candidate === data.type);
+  const title = boundedText(data.title, 160);
+  const description = boundedText(data.description, 2000);
+  const source = boundedText(data.source, 500);
+  if (!type || !title || !description || !source) return;
+  if (data.observationDate !== undefined && !date(data.observationDate)) return;
+
+  const existingPlace = (id: unknown): id is string => typeof id === 'string' && uuid.test(id) &&
+    RESOURCE_NAMES.some(resource => catalog.find(resource, id.toLowerCase()) !== undefined);
+  if (data.placeId !== undefined && !existingPlace(data.placeId)) return;
+  if (data.parentId !== undefined && !existingPlace(data.parentId)) return;
+  const placeId = typeof data.placeId === 'string' ? data.placeId.toLowerCase() : undefined;
+  const parentId = typeof data.parentId === 'string' ? data.parentId.toLowerCase() : undefined;
+  if (placeId && parentId) return;
+  if (type === 'new-place' ? !parentId : type === 'observation' ? !placeId && !parentId : !placeId) return;
+
+  return { type, title, description, source, permission: true,
+    ...(placeId ? { placeId } : {}),
+    ...(parentId ? { parentId } : {}),
+    ...(date(data.observationDate) ? { observationDate: data.observationDate } : {}),
+  };
+}
+
+export function idempotencyKey(input: unknown): string | undefined {
+  return typeof input === 'string' && uuidV4.test(input) ? input.toLowerCase() : undefined;
+}
+
+export function statusInput(input: unknown): { id: string; trackingToken: string } | undefined {
+  const data = fields(input);
+  if (!data || Object.keys(data).length !== 2 || typeof data.id !== 'string' || !uuid.test(data.id)
+    || typeof data.trackingToken !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(data.trackingToken)) return;
+  return { id: data.id.toLowerCase(), trackingToken: data.trackingToken };
+}

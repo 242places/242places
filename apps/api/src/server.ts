@@ -1,5 +1,6 @@
 import pg from 'pg';
 import { buildApp } from './app.ts';
+import { contributionAccess } from './contributions/config.ts';
 import { readServerConfig } from './config.ts';
 import { installShutdown } from './shutdown.ts';
 import { resolveStaffAccess } from './staff/access.ts';
@@ -15,7 +16,9 @@ if (access.config) {
   pool = new pg.Pool({ connectionString: access.config.databaseUrl, max: 5 });
   staff = { config: access.config, store: new PgStaffStore(pool), oidc: new OidcClient(access.config) };
 }
+const intake = contributionAccess(process.env);
 const app = await buildApp({
+  ...(intake.options ? { contributions: intake.options } : {}),
   logger: true, trustedProxies: config.trustedProxies, rateLimitMax: config.rateLimitMax,
   ...(staff ? { staff } : access.unavailable ? { staffUnavailable: true } : {}),
 });
@@ -27,6 +30,8 @@ if (pool) {
   const connections = pool;
   app.addHook('onClose', async () => { await connections.end(); });
 }
+if (intake.invalid) app.log.warn('Invalid contribution database or receipt secret configuration');
+if (intake.close) app.addHook('onClose', intake.close);
 const dispose = installShutdown(app);
 app.addHook('onClose', async () => { dispose(); });
 try {

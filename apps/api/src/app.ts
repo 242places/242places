@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import { registerContributions, type ContributionOptions } from './contributions/routes.ts';
 import { registerDiscoveryRoutes } from './routes/discovery.ts';
 import { loadCatalog, type GeographicCatalog } from '242places';
 import { registerErrors } from './plugins/errors.ts';
@@ -18,6 +19,7 @@ export interface AppOptions {
   trustedProxies?: false | string[];
   rateLimitMax?: number;
   repositoryFetch?: RepositoryFetch;
+  contributions?: ContributionOptions;
   staff?: StaffRouteOptions;
   /** The staff configuration is present but invalid: staff paths answer 503 while the public API serves. */
   staffUnavailable?: boolean;
@@ -49,5 +51,6 @@ export async function buildApp(options: AppOptions = {}) {
   registerRepository(app, options.repositoryFetch);
   if (options.staff) registerStaffRoutes(app, catalog, options.staff);
   else if (options.staffUnavailable) registerStaffUnavailable(app);
+  if (options.contributions) registerContributions(app, catalog, options.contributions);
   return app;
 }

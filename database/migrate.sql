@@ -29,4 +29,10 @@ SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '003') AS pendi
     \ir migrations/003_staff_actions.sql
     INSERT INTO migration.applied (version) VALUES ('003');
 \endif
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '006') AS pending
+\gset
+\if :pending
+    \ir migrations/006_contributions.sql
+    INSERT INTO migration.applied (version) VALUES ('006');
+\endif
 COMMIT;
