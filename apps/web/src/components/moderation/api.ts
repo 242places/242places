@@ -1,0 +1,87 @@
+export type ProposalStatus = "pending" | "changes-requested" | "rejected" | "approved" | "published";
+export type QueueFilter = ProposalStatus | "all";
+export type ProposalType = "correction" | "new-place" | "observation" | "duplicate";
+export type DecisionAction = "request-changes" | "reject" | "approve";
+
+export type Session = {
+  member: { roles: readonly string[] };
+  csrfToken: string;
+};
+
+export type ProposalSummary = {
+  id: string;
+  title: string;
+  type: ProposalType;
+  status: ProposalStatus;
+  createdAt: string;
+};
+
+export type Proposal = ProposalSummary & {
+  revision: number;
+  description: string;
+  source: string;
+  sourceLicense?: string | null;
+  parentLabel?: string | null;
+  comparison: ReadonlyArray<{ label: string; current?: string | null; proposed?: string | null }>;
+  history: ReadonlyArray<{ decision: DecisionAction; reason: string; createdAt: string }>;
+  duplicates?: ReadonlyArray<{ id: string; label: string }>;
+  location?: { latitude: number; longitude: number };
+};
+
+export type Decision = {
+  decision: DecisionAction;
+  reason: string;
+  revision: number;
+  requestId: string;
+};
+
+export class ModerationError extends Error {
+  readonly status: number;
+  constructor(status: number) {
+    super("Moderation request failed");
+    this.status = status;
+  }
+}
+
+export function safeSourceUrl(source: string): string | undefined {
+  if (!/^https?:\/\//i.test(source)) return;
+  try {
+    const url = new URL(source);
+    if (url.username || url.password) return;
+    return url.href;
+  } catch {
+    return;
+  }
+}
+
+async function request(path: string, options?: RequestInit): Promise<Response> {
+  const response = await fetch(path, { credentials: "same-origin", cache: "no-store", ...options });
+  if (!response.ok) throw new ModerationError(response.status);
+  return response;
+}
+
+export async function getSession(signal: AbortSignal): Promise<Session> {
+  return (await request("/staff/session", { signal })).json() as Promise<Session>;
+}
+
+export async function getContributions(status: QueueFilter, signal: AbortSignal): Promise<ProposalSummary[]> {
+  const response = await request("/staff/contributions?status=" + status, { signal });
+  const data = await response.json() as { items: ProposalSummary[] };
+  return data.items;
+}
+
+export async function getContribution(id: string, signal: AbortSignal): Promise<Proposal> {
+  return (await request("/staff/contributions/" + encodeURIComponent(id), { signal })).json() as Promise<Proposal>;
+}
+
+export async function recordDecision(id: string, decision: Decision, csrfToken: string): Promise<void> {
+  await request("/staff/contributions/" + encodeURIComponent(id) + "/decision", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-242places-csrf": csrfToken },
+    body: JSON.stringify(decision),
+  });
+}
+
+export async function endSession(csrfToken: string): Promise<void> {
+  await request("/staff/auth/sign-out", { method: "POST", headers: { "x-242places-csrf": csrfToken } });
+}
