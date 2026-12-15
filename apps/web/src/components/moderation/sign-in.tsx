@@ -1,4 +1,5 @@
 import { ArrowUpRight, LockKeyhole } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Brand } from "@/components/brand";
 import { text, type Locale } from "@/lib/i18n";
 
@@ -28,11 +29,12 @@ export function ModerationSignIn({ locale, unavailable = false, denied = false }
             {denied ? text(locale, "Ce compte Google n’est pas autorisé.", "This Google account is not authorized.")
               : text(locale, "Le service de connexion est momentanément indisponible.", "Sign-in is temporarily unavailable.")}
           </p>}
-          <a href={unavailable ? `/${locale}/admin` : "/staff/auth/start"}
-            className="moderation-signin-action flex min-h-11 w-full items-center justify-center gap-2 rounded-md px-4 py-2.5 text-center text-sm font-semibold">
+          <Button asChild className="min-h-11 w-full">
+          <a href={unavailable ? `/${locale}/admin` : "/staff/auth/start"}>
             {unavailable ? text(locale, "Réessayer", "Try again") : text(locale, "Se connecter avec Google", "Sign in with Google")}
             {!unavailable && <ArrowUpRight aria-hidden="true" className="size-4" />}
           </a>
+          </Button>
         </section>
       </div>
     </main>

@@ -159,7 +159,7 @@ export function StaffAccessPanel({ locale, session, onExpired }: {
             <TableSearch label={text(locale, "Rechercher un compte", "Search accounts")} value={query}
               onChange={value => { setQuery(value); setPage(1); }} />
             <Select value={roleFilter} onValueChange={value => { setRoleFilter(value); setPage(1); }}>
-              <SelectTrigger className="min-h-10" aria-label={text(locale, "Filtrer par rôle", "Filter by role")}><SelectValue /></SelectTrigger>
+              <SelectTrigger className="min-h-10 w-auto shrink-0" aria-label={text(locale, "Filtrer par rôle", "Filter by role")}><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">{text(locale, "Tous les rôles", "All roles")}</SelectItem>
                 {(Object.keys(roles) as Array<keyof typeof roles>).map(key => <SelectItem key={key} value={key}>{roles[key]}</SelectItem>)}

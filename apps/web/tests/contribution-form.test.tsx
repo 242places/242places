@@ -76,6 +76,7 @@ test("review precedes submission and a failed request retries with the same key"
   await user.click(submit);
   await screen.findByRole("heading", { name: "Proposition envoyée" });
   assert.ok(screen.getByText(receipt.trackingToken));
+  assert.ok(screen.getByRole("link", { name: "Suivre ma proposition" }).hasAttribute("data-ui-button"));
   assert.equal(posted.length, 2);
   assert.equal(posted[0].body, posted[1].body);
   assert.equal(new Headers(posted[0].headers).get("idempotency-key"), new Headers(posted[1].headers).get("idempotency-key"));

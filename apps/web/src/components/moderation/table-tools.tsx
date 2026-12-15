@@ -43,7 +43,7 @@ export function StaffPanel({ open, onOpenChange, title, description, locale, chi
   return <Sheet open={open} onOpenChange={onOpenChange}>
     <SheetContent side="bottom" closeLabel={text(locale, "Fermer", "Close")}
       onCloseAutoFocus={returnFocus ? event => { event.preventDefault(); returnFocus(); } : undefined}
-      className="max-h-[90dvh] overflow-y-auto rounded-t-xl px-5 pb-6 pt-5 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[min(35rem,calc(100%-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl sm:border">
+      className="max-h-[90dvh] overflow-y-auto rounded-t-xl px-5 pb-6 pt-5 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[min(35rem,calc(100%-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl">
       <SheetTitle className="pr-10 text-xl font-semibold">{title}</SheetTitle>
       <SheetDescription className="mt-1">{description}</SheetDescription>
       <div className="mt-5">{children}</div>

@@ -84,11 +84,11 @@ export function StaffCatalog({ locale, session, onExpired }: { locale: Locale; s
     <h1 className="mb-5 text-2xl font-semibold tracking-tight">{text(locale, "Catalogue éditorial", "Editorial catalogue")}</h1>
     {notice && <p role="status" className="mb-4 rounded-md bg-muted/50 p-3 text-sm">{notice}</p>}
     <div className="overflow-hidden rounded-lg border border-border">
-      <div className="flex flex-wrap gap-2 p-3">
+      <div className="flex items-center justify-between gap-2 p-3">
         <TableSearch label={text(locale, "Rechercher une fiche", "Search records")} value={query}
           onChange={value => { setQuery(value); setPage(1); setState("loading"); }} />
         <Select value={kind} onValueChange={value => { setKind(value); setPage(1); setState("loading"); }}>
-          <SelectTrigger className="min-h-10" aria-label={text(locale, "Filtrer par type", "Filter by type")}><SelectValue /></SelectTrigger>
+          <SelectTrigger className="min-h-10 w-auto max-w-[47%] shrink-0 sm:max-w-56" aria-label={text(locale, "Filtrer par type", "Filter by type")}><SelectValue /></SelectTrigger>
           <SelectContent><SelectItem value="all">{text(locale, "Tous les types", "All types")}</SelectItem>
             {Object.entries(localityKinds).map(([key, name]) => <SelectItem key={key} value={key}>{name[locale === "fr" ? 0 : 1]}</SelectItem>)}
           </SelectContent>
