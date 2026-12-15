@@ -34,6 +34,10 @@ test('public reads, downloads and conditional caching follow the active revision
     assert.equal(edition.statusCode, 200);
     assert.equal(edition.body, a.payload);
   }
+  const editionHead = await app.inject({ method: 'HEAD', url: '/v1/edition' });
+  assert.equal(editionHead.statusCode, 200);
+  assert.equal(editionHead.headers['x-content-sha256'], a.sha256);
+  assert.equal(editionHead.body, '');
   const unchanged = await app.inject({ url: departmentList, headers: { 'if-none-match': first.headers.etag! } });
   assert.equal(unchanged.statusCode,304);
   active=b;
