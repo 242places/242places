@@ -35,3 +35,16 @@ Réservez un UUID dans `editorial.place_identity` avant de créer un point d’i
 Conservez les preuves de localisation et de limite dans `editorial.geographic_observation`. Chaque observation concerne une unité administrative ou un point d’intérêt. Les points et polygones utilisent le SRID 4326. Pour remplacer une observation approuvée, marquez-la comme historique et insérez sa nouvelle révision active dans la même transaction. Le test d’intégration vérifie les contraintes, la conservation de l’historique et l’index spatial des points actifs.
 
 Le service de contribution utilise un compte PostgreSQL dédié, membre uniquement de `places_intake`. Définissez son URL via `CONTRIBUTIONS_DATABASE_URL` et renseignez `CONTRIBUTIONS_RECEIPT_SECRET` avec 32 octets aléatoires encodés sur 64 caractères hexadécimaux. Conservez ces valeurs dans les variables d’environnement. La fonction reste désactivée sans ces deux valeurs. Les preuves restent dans le schéma éditorial et les reçus expirent au bout de 90 jours.
+
+## Publier une édition et revenir en arrière
+
+Appliquez `database/migrate.sql` avant la première publication. Depuis une session de migration, indiquez l’édition active attendue.
+
+```sh
+node database/publish-edition.mjs publish EDITION EDITION_ACTIVE_ATTENDUE
+node database/publish-edition.mjs rollback EDITION_PRECEDENTE EDITION_ACTIVE_ATTENDUE
+```
+
+Utilisez `none` comme édition attendue à la première publication. La commande vérifie le référentiel administratif approuvé et son empreinte, construit un sous-ensemble public avec tous ses parents, conserve son fichier JSON immuable et change le pointeur de façon atomique. Toute modification éditoriale attend une révision approuvée séparément. Les preuves privées et les géométries de tiers ne figurent pas dans le fichier.
+
+Définissez `PUBLISHED_DATABASE_URL` sur le service combiné avec un compte PostgreSQL membre uniquement de `places_reader`. Le site utilise l’API interne. Vérifiez l’édition sur `/v1/dataset`, dans l’en-tête `X-242Places-Edition` et dans l’attribut `data-dataset-edition` de la page publique. Le fichier JSON immuable et son en-tête `X-Content-SHA256` sont accessibles à `/v1/editions/EDITION`. Sauvegardez et restaurez le schéma publié avec le schéma éditorial et le registre des migrations.

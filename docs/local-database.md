@@ -35,3 +35,18 @@ Allocate a UUID in `editorial.place_identity` before creating a point of interes
 Store location and boundary evidence in `editorial.geographic_observation`. Each observation targets one administrative unit or one POI. Point and polygon geometries use SRID 4326. Replace an approved observation by marking it historical and inserting a new current revision in the same transaction. The database integration test exercises the constraints, historical retention and the current-point spatial index.
 
 The public submission process uses a dedicated PostgreSQL login with membership in `places_intake` only. Configure its URL with `CONTRIBUTIONS_DATABASE_URL` and set `CONTRIBUTIONS_RECEIPT_SECRET` to 32 random bytes encoded as 64 hexadecimal characters. Keep both values in the environment. The feature stays disabled unless both are set. Contributor evidence stays in the editorial schema, and receipts expire after 90 days.
+
+## Publish and roll back an edition
+
+Run `database/migrate.sql` before the first publication. From a migration session, specify the expected active edition explicitly.
+
+```sh
+node database/publish-edition.mjs publish EDITION EXPECTED_ACTIVE_ID
+node database/publish-edition.mjs rollback PREVIOUS_EDITION EXPECTED_ACTIVE_ID
+```
+
+Use `none` as the expected value for the first publication. The release command verifies the reviewed administrative baseline and its source fingerprint, checks a closed public subset, stores an immutable JSON artifact and atomically changes the pointer. It rejects changed editorial rows until there is a separately approved revision. It excludes records with no approved source and descendants of withheld parents. Unresolved evidence and third-party geometries remain private. Rolling back selects a stored checksum-verified edition.
+
+Set `PUBLISHED_DATABASE_URL` in the combined site service to a PostgreSQL login granted only `places_reader`. The service reads the active pointer for each public read and returns 503 if the configured edition is unavailable. Without that variable the existing bundled-catalog mode remains available. The web server uses the combined service's internal API. It does not require database credentials.
+
+Check `/v1/dataset` and the `data-dataset-edition` attribute on a public page. The `X-242Places-Edition` header identifies a public API response. `/v1/editions/EDITION` serves the immutable JSON file and its `X-Content-SHA256` header. Back up and restore the published schema alongside the editorial schema and migration ledger.

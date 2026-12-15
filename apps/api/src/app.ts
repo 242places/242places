@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import { registerPublishedReads, type EditionSource } from './published.ts';
 import { registerContributions, type ContributionOptions } from './contributions/routes.ts';
 import { registerDiscoveryRoutes } from './routes/discovery.ts';
 import { loadCatalog, type GeographicCatalog } from '242places';
@@ -15,6 +16,7 @@ import { registerStaffRoutes, registerStaffUnavailable, type StaffRouteOptions }
 
 export interface AppOptions {
   catalog?: GeographicCatalog;
+  editionSource?: EditionSource;
   logger?: boolean;
   trustedProxies?: false | string[];
   rateLimitMax?: number;
@@ -43,6 +45,7 @@ export async function buildApp(options: AppOptions = {}) {
     const query = request.query as Record<string, unknown>;
     if (query && typeof query.q === 'string') query.q = query.q.trim();
   });
+  if (options.editionSource) registerPublishedReads(app, options.editionSource);
   registerHealthRoutes(app);
   registerAdministrationRoutes(app, catalog);
   registerPlacesRoutes(app, catalog);

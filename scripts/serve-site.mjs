@@ -56,7 +56,11 @@ launch(
     "--port",
     port,
   ],
-  { API_INTERNAL_ORIGIN: "http://127.0.0.1:" + apiPort },
+    {
+    API_INTERNAL_ORIGIN: "http://127.0.0.1:" + apiPort,
+    PUBLISHED_EDITION_READS: process.env.PUBLISHED_DATABASE_URL ? "1" : "0",
+    PUBLISHED_DATABASE_URL: undefined,
+  },
 );
 process.on("SIGTERM", () => stop());
 process.on("SIGINT", () => stop());

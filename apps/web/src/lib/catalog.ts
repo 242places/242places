@@ -1,13 +1,28 @@
 import "server-only";
+import { cache } from "react";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { createCatalogCache } from "./catalog-cache";
 // Load the local Node SDK natively: its file-relative catalog paths must not be rewritten by the web bundler.
-const { loadCatalog, placeSummary, placeAncestors, discoverPlaces } =
+const { loadCatalog, placeSummary, placeAncestors, discoverPlaces, editionCatalog, editionDigest } =
   createRequire(join(process.cwd(), "package.json"))(
     "242places",
   ) as typeof import("242places");
-export const catalog = createCatalogCache(loadCatalog);
+const bundledCatalog = createCatalogCache(loadCatalog);
+export const catalog = cache(async () => {
+  if (process.env.PUBLISHED_EDITION_READS !== "1") return bundledCatalog();
+  const origin = process.env.API_INTERNAL_ORIGIN;
+  if (!origin) throw new Error("The published edition API origin is required");
+  const response = await fetch(new URL("/v1/edition", origin), { cache: "no-store", signal: AbortSignal.timeout(8000) });
+  if (!response.ok) throw new Error("The published edition is temporarily unavailable");
+  const payload = await response.text();
+  const edition = JSON.parse(payload) as import("242places").PublishedEdition;
+  if (editionDigest(payload) !== response.headers.get("x-content-sha256") ||
+      edition.metadata.datasetVersion !== response.headers.get("x-242places-edition")) {
+    throw new Error("The published edition failed integrity verification");
+  }
+  return editionCatalog(edition);
+});
 export async function overview() {
   const c = await catalog();
   return {

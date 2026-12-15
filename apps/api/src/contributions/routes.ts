@@ -30,7 +30,7 @@ export function registerContributions(app: FastifyInstance, catalog: GeographicC
     schema: { hide: true }, config: { rateLimit: { max: 8, timeWindow: '1 minute' } } },
   async (request, reply) => {
     const key = idempotencyKey(request.headers['idempotency-key']);
-    const input = contributionInput(request.body, catalog);
+    const input = contributionInput(request.body, request.published?.catalog ?? catalog);
     if (!key || !input) return reply.code(400)
       .send(errorBody(request, 'INVALID_CONTRIBUTION', 'A valid proposal and idempotency key are required'));
 

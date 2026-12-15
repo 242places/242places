@@ -1,4 +1,5 @@
 import pg from 'pg';
+import { postgresEditions } from './published.ts';
 import { buildApp } from './app.ts';
 import { contributionAccess } from './contributions/config.ts';
 import { postgresModeration } from './contributions/moderation-store.ts';
@@ -18,7 +19,11 @@ if (access.config) {
   staff = { config: access.config, store: new PgStaffStore(pool), oidc: new OidcClient(access.config), moderation: postgresModeration(pool) };
 }
 const intake = contributionAccess(process.env);
+const editionPool = process.env.PUBLISHED_DATABASE_URL ? new pg.Pool({
+  connectionString: process.env.PUBLISHED_DATABASE_URL, max: 3, connectionTimeoutMillis: 3000,
+}) : undefined;
 const app = await buildApp({
+  ...(editionPool ? { editionSource: postgresEditions(editionPool) } : {}),
   ...(intake.options ? { contributions: intake.options } : {}),
   logger: true, trustedProxies: config.trustedProxies, rateLimitMax: config.rateLimitMax,
   ...(staff ? { staff } : access.unavailable ? { staffUnavailable: true } : {}),
@@ -26,6 +31,10 @@ const app = await buildApp({
 if (access.unavailable) {
   // Names the variables to fix; the message never contains a value, a secret or the database URL.
   app.log.error({ reason: access.unavailable }, 'Staff access disabled: invalid configuration');
+}
+if (editionPool) {
+  editionPool.on('error', () => app.log.warn('Published edition database connection closed'));
+  app.addHook('onClose', async () => { await editionPool.end(); });
 }
 if (pool) {
   const connections = pool;
