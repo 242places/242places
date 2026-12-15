@@ -16,11 +16,21 @@ Use the repository root as the build directory, a Node web service, and Node.js 
 | `NODE_VERSION` | `24.18.0` |
 | `NODE_ENV` | `production` |
 | `PORT` | Provided by Render |
+| `API_RATE_LIMIT_MAX` | `600` (see [Rate limit](#rate-limit)) |
 
 The reference is bundled in Git: no database, disk, runtime download or private environment secret is required. Build with development dependencies to compile the core, API and web workspaces. The Node supervisor exposes Next.js on `0.0.0.0`, keeps Fastify on loopback and forwards shutdown signals to both processes.
 
 The production service follows `main` and automatically deploys only after CI checks pass. Task PRs target `dev`; reviewed releases go from `dev` to `main`. Applying the combined-site build/start commands is a separate delivery configuration change. Keep repository branch protections in place. Free web services can sleep when idle; their first request may take longer.
 
-Verify a terminal `live` deploy, root/language redirects, a real `/v1/congo` response, `/v1/dataset`, both documentation locales and `/health/ready`. A successful creation or deploy trigger alone does not prove the service is live.
+Verify a terminal `live` deploy, root/language redirects, a real `/v1/congo` response, `/v1/dataset`, both documentation locales, `/health/ready` and `npm run deployment:check -- https://two42places.onrender.com`. A successful creation or deploy trigger alone does not prove the service is live.
 
 These are the combined-site production settings. See [the website guide](website.md) for the internal port, graceful shutdown, build-time proxy origin, SEO configuration and aggregate rate limit. The root opens the public frontend; `/docs` and `/v1` remain available. Verify `/robots.txt`, `/sitemap.xml` and `/fr/opengraph-image` after deployment as well.
+
+## Rate limit
+
+Set `API_RATE_LIMIT_MAX=600` on the production service: 600 requests per minute, so one client at 10 requests per second is not throttled. Without the variable, Fastify falls back to the development default of 60, which is what production still returns until the variable is applied.
+
+- **Scope: aggregate.** Fastify only sees the gateway on loopback, so every visitor and API client shares the same 600 requests per minute. One client sending more than that still blocks the others until the window resets. Per-client limiting needs a verified forwarded address from the gateway and is not enabled yet ([#85](https://github.com/242places/242places/issues/85)).
+- **Basis: a local load test.** `npm run build:site && npm run test:load` starts the built site on loopback with `API_RATE_LIMIT_MAX=600` and sends 10 requests per second for 60 seconds across `/v1` routes. It fails on any `429`, any failed request, or a p95 latency of 300 ms or more. Never load-test the shared production service.
+- **Change procedure.** A maintainer with access to the Render service changes `API_RATE_LIMIT_MAX` under Environment, redeploys, then runs `npm run deployment:check -- https://two42places.onrender.com`. The check sends one request to `/v1/communes` and fails when `X-RateLimit-Limit` is missing, is 60 or is below 600. Raise the value with a new load test at the new budget, and update this section.
+- **Limits.** The counter is in memory and per process: each Render instance or restart has its own budget.
