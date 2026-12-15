@@ -17,7 +17,10 @@ const contribution = {
   history: [],
 };
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  window.history.replaceState(null, "", window.location.pathname);
+});
 configure({ asyncUtilTimeout: 7000 });
 
 test("an anonymous visitor sees only the sign-in action", async (context) => {
@@ -60,8 +63,9 @@ test("displays evidence as text and approves the selected revision with CSRF pro
   assert.equal(screen.queryByRole("table", { name: "Comparaison des données" }), null);
   assert.ok(screen.getByRole("button", { name: "Ajouter une localité" }));
   await user.click(await within(queue).findByRole("button", { name: "Ouvrir La Glacière" }));
-  const table = await screen.findByRole("table", { name: "Comparaison des données" });
-  assert.equal(within(table).getByRole("cell", { name: "Glacière" }).textContent, "Glacière");
+  const drawer = await screen.findByRole("dialog", { name: "Dossier de contribution" });
+  assert.ok(await within(drawer).findByText("Actuellement: La Glacière"));
+  assert.equal(within(drawer).queryByRole("table"), null);
   assert.equal(screen.getByText(contribution.source).tagName, "P");
   assert.equal(screen.queryByRole("link", { name: contribution.source }), null);
   assert.equal(screen.queryByText("Relecteur"), null);

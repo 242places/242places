@@ -87,6 +87,7 @@ function Queue({ locale, session, onExpired }: { locale: Locale; session: Sessio
   const [state, setState] = useState<LoadState<{ items: ProposalSummary[]; total: number }>>(pending);
   const [selected, setSelected] = useState<string>();
   const [adding, setAdding] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [version, setVersion] = useState(0);
@@ -102,7 +103,26 @@ function Queue({ locale, session, onExpired }: { locale: Locale; session: Sessio
     resolved: text(locale, "Traitées", "Processed"),
   };
   const reload = () => { setState(pending); setVersion(current => current + 1); };
+  const [filtersReady, setFiltersReady] = useState(false);
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const review = contributionViews.find(value => value === params.get("review"));
+    if (review) setFilter(review);
+    setQuery((params.get("rq") ?? "").slice(0, 100));
+    const rawPage = params.get("rp");
+    if (rawPage && /^[1-9]\d{0,5}$/.test(rawPage)) setPage(Number(rawPage));
+    setFiltersReady(true);
+  }, []);
+  useEffect(() => {
+    if (!filtersReady) return;
+    const url = new URL(window.location.href);
+    if (filter !== "pending") url.searchParams.set("review", filter);
+    else url.searchParams.delete("review");
+    if (query.trim()) url.searchParams.set("rq", query.trim());
+    else url.searchParams.delete("rq");
+    if (page > 1) url.searchParams.set("rp", String(page));
+    else url.searchParams.delete("rp");
+    window.history.replaceState(window.history.state, "", url);
     const controller = new AbortController();
     const delay = setTimeout(() => {
       getContributions(filter, controller.signal, { page, query }).then(
@@ -115,7 +135,7 @@ function Queue({ locale, session, onExpired }: { locale: Locale; session: Sessio
       );
     }, query ? 200 : 0);
     return () => { clearTimeout(delay); controller.abort(); };
-  }, [filter, page, query, version, onExpired]);
+  }, [filter, page, query, version, onExpired, filtersReady]);
 
   const items = state.type === "loaded" ? state.value.items : [];
   const total = state.type === "loaded" ? state.value.total ?? items.length : 0;
@@ -189,7 +209,10 @@ function Queue({ locale, session, onExpired }: { locale: Locale; session: Sessio
       {state.type === "loaded" && total > 0 && <TablePagination locale={locale} page={Math.min(page, lastPage)} pageSize={12}
         total={total} onPage={value => { setPage(value); setState(pending); }} />}
     </div>
-    <StaffPanel open={adding} onOpenChange={setAdding} locale={locale}
+    <StaffPanel open={adding} onOpenChange={open => { if (!savingDraft) setAdding(open); }} locale={locale}
+      footer={<><Button variant="ghost" disabled={savingDraft} onClick={() => setAdding(false)}>{text(locale, "Annuler", "Cancel")}</Button>
+        <Button type="submit" form="staff-new-place" disabled={savingDraft}>{savingDraft
+          ? text(locale, "Enregistrement…", "Saving…") : text(locale, "Créer le brouillon", "Create draft")}</Button></>}
       title={text(locale, "Ajouter une localité", "Add a locality")}
       description={text(locale, "La localité sera enregistrée comme brouillon.", "The locality will be saved as a draft.")}
       returnFocus={() => {
@@ -201,7 +224,7 @@ function Queue({ locale, session, onExpired }: { locale: Locale; session: Sessio
           reload();
         } else addButton.current?.focus();
       }}>
-      <StaffPlacePanel locale={locale} session={session} onExpired={onExpired}
+      <StaffPlacePanel locale={locale} session={session} onExpired={onExpired} formId="staff-new-place" onBusy={setSavingDraft}
         onCreated={id => { draft.current = id; setAdding(false); }} />
     </StaffPanel>
     <Sheet open={Boolean(selected)} onOpenChange={open => { if (!open) setSelected(undefined); }}>
@@ -210,9 +233,11 @@ function Queue({ locale, session, onExpired }: { locale: Locale; session: Sessio
           event.preventDefault();
           (opener.current?.isConnected ? opener.current : heading.current)?.focus();
         }}
-        className="w-full overflow-y-auto px-4 py-6 sm:w-[min(44rem,100vw)] sm:max-w-none sm:px-7">
-        <SheetTitle className="mb-4 pr-10 text-sm text-muted-foreground">{text(locale, "Dossier de contribution", "Contribution details")}</SheetTitle>
-        <SheetDescription className="sr-only">{text(locale, "Éléments de la proposition et décisions.", "Proposal evidence and decisions.")}</SheetDescription>
+        className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:w-[min(38rem,100vw)] sm:max-w-none">
+        <header className="shrink-0 px-5 py-4 pr-14">
+          <SheetTitle className="text-base font-semibold">{text(locale, "Dossier de contribution", "Contribution details")}</SheetTitle>
+          <SheetDescription className="sr-only">{text(locale, "Éléments de la proposition et décisions.", "Proposal evidence and decisions.")}</SheetDescription>
+        </header>
         {selected && <Dossier key={selected} id={selected} locale={locale} session={session} onExpired={onExpired}
           onDecided={decision => {
             setFilter(decision === "request-changes" ? "changes-requested" : "resolved");
@@ -231,9 +256,13 @@ function Queue({ locale, session, onExpired }: { locale: Locale; session: Sessio
 }
 
 type SessionState = LoadState<Session> | { type: "anonymous" };
-export function ModerationWorkspace({ locale, initialSession }: { locale: Locale; initialSession?: Session }) {
+export function ModerationWorkspace({ locale, initialSession, cataloguePhotos }: { locale: Locale; initialSession?: Session; cataloguePhotos?: Record<string, string[]> }) {
   const [session, setSession] = useState<SessionState>(initialSession ? { type: "loaded", value: initialSession } : pending);
   const [section, setSection] = useState<Section>("queue");
+  useEffect(() => {
+    const current = new URLSearchParams(window.location.search).get("view");
+    if (current === "catalog" || current === "access") setSection(current);
+  }, []);
   const [version, setVersion] = useState(0);
   const [signOutError, setSignOutError] = useState(false);
   const expire = useCallback(() => {
@@ -278,7 +307,12 @@ export function ModerationWorkspace({ locale, initialSession }: { locale: Locale
   if (roles.includes("access-admin")) navigation.push({ key: "access", icon: ShieldCheck, label: text(locale, "Accès", "Access") });
   const visible = navigation.find(item => item.key === section) ?? navigation[0];
   if (!visible) return <ModerationSignIn locale={locale} denied />;
-  function select(key: Section) { setSection(key); }
+  function select(key: Section) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("view", key);
+    window.history.replaceState(window.history.state, "", url);
+    setSection(key);
+  }
 
   function nav(mobile = false) {
     return <nav aria-label={text(locale, "Navigation du back-office", "Back office navigation")} className="grid gap-1">
@@ -293,7 +327,7 @@ export function ModerationWorkspace({ locale, initialSession }: { locale: Locale
   }
   let content: ReactNode;
   if (visible.key === "access") content = <StaffAccessPanel locale={locale} session={session.value} onExpired={expire} />;
-  else if (visible.key === "catalog") content = <StaffCatalog locale={locale} session={session.value} onExpired={expire} />;
+  else if (visible.key === "catalog") content = <StaffCatalog locale={locale} session={session.value} onExpired={expire} photos={cataloguePhotos} />;
   else content = <Queue locale={locale} session={session.value} onExpired={expire} />;
 
   const other = locale === "fr" ? "en" : "fr";

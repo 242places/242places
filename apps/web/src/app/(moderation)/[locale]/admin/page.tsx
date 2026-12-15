@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { ModerationWorkspace } from "@/components/moderation/workspace";
 import { ModerationSignIn } from "@/components/moderation/sign-in";
+import { catalogueThumbnails } from "@/lib/place-photos";
 import type { Session } from "@/components/moderation/api";
 
 export const metadata: Metadata = { title: "Modération", robots: { index: false, follow: false } };
@@ -28,5 +29,5 @@ export default async function ModerationPage({ params }: { params: Promise<{ loc
   const session = await response.json().catch(() => null) as Session | null;
   if (!session?.member.roles.some(role => ["reviewer", "publisher", "access-admin"].includes(role)))
     redirect(`/${locale}/admin/login?reason=denied`);
-  return <ModerationWorkspace locale={locale} initialSession={session} />;
+  return <ModerationWorkspace locale={locale} initialSession={session} cataloguePhotos={catalogueThumbnails()} />;
 }

@@ -46,6 +46,27 @@ export function StaffAccessPanel({ locale, session, onExpired }: {
     "access-admin": text(locale, "Gestion des accès", "Access management"),
   };
 
+  const [filtersReady, setFiltersReady] = useState(false);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    setQuery((params.get("aq") ?? "").slice(0, 100));
+    const role = params.get("ar");
+    if (role && ["reviewer", "publisher", "access-admin"].includes(role)) setRoleFilter(role);
+    const rawPage = params.get("ap");
+    if (rawPage && /^[1-9]\d{0,5}$/.test(rawPage)) setPage(Number(rawPage));
+    setFiltersReady(true);
+  }, []);
+  useEffect(() => {
+    if (!filtersReady) return;
+    const url = new URL(window.location.href);
+    for (const [key, value] of Object.entries({
+      aq: query.trim(), ar: roleFilter === "all" ? "" : roleFilter, ap: page > 1 ? String(page) : "",
+    })) {
+      if (value) url.searchParams.set(key, value);
+      else url.searchParams.delete(key);
+    }
+    window.history.replaceState(window.history.state, "", url);
+  }, [filtersReady, query, roleFilter, page]);
   useEffect(() => {
     const controller = new AbortController();
     request("/staff/access", { signal: controller.signal })

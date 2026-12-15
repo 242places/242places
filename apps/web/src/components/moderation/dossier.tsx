@@ -7,7 +7,7 @@ import { ArrowUpRight, ChevronDown, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { text, type Locale } from "@/lib/i18n";
 import { contributionPhotoUrl, ModerationError, recordDecision, safeSourceUrl, setContributionPhotoRemoved, type Decision, type DecisionAction, type Proposal } from "./api";
-import { localityKinds } from "./staff-catalog";
+import { localityKinds } from "./locality-kinds";
 import { actionLabels, comparisonLabel, statusLabels, statusTone } from "./copy";
 
 const menuItem = "flex min-h-10 cursor-default items-center rounded-md px-3 text-sm outline-none data-[highlighted]:bg-muted";
@@ -50,7 +50,7 @@ function DecisionForm({ proposal, locale, csrfToken, onSaved, onConflict, onExpi
     }
   }
 
-  return <div className="flex flex-wrap items-center gap-2">
+  return <div className="flex flex-wrap items-center justify-end gap-2">
     <Button onClick={() => setAction("approve")}>{actions.approve}</Button>
     <Menu.Root modal={false}>
       <Menu.Trigger asChild><Button variant="outline">
@@ -142,12 +142,14 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPh
   }
 
   return (
-    <article className="min-w-0 space-y-6">
+    <article className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-6 [scrollbar-width:thin]">
+      <div className="mx-auto max-w-lg space-y-5">
       <div>
         <span className={"inline-block rounded-full px-3 py-1 text-xs font-medium " + statusTone[proposal.status]}>
           {statusLabels(locale)[proposal.status]}
         </span>
-        <h1 className="mt-3 text-balance text-2xl font-semibold tracking-tight">{proposal.title}</h1>
+        <h1 className="mt-3 text-balance text-lg font-semibold tracking-tight">{proposal.title}</h1>
         {proposal.placeKind && proposal.placeKind in localityKinds && <p className="mt-2 text-sm text-muted-foreground">
           {localityKinds[proposal.placeKind as keyof typeof localityKinds][locale === "fr" ? 0 : 1]}
         </p>}
@@ -156,11 +158,11 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPh
       {!!proposal.photos?.length && (
         <section className="space-y-3">
           <h3 className="text-lg font-semibold">{text(locale, "Photos proposées", "Proposed photos")}</h3>
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+          <ul className={proposal.photos.length === 1 ? "grid max-w-sm gap-3" : "grid grid-cols-2 gap-3 sm:grid-cols-3"}>
             {proposal.photos.map(({ slot, removed }) => (
               <li key={slot} className="relative min-w-0 space-y-1">
                 <a href={contributionPhotoUrl(proposal.id, slot)} target="_blank" rel="noopener">
-                  <img className={`aspect-square w-full rounded-md object-cover ${removed ? "opacity-50" : ""}`}
+                  <img className={`aspect-[4/3] w-full rounded-md object-cover ${removed ? "opacity-50" : ""}`}
                     src={contributionPhotoUrl(proposal.id, slot)}
                     alt={text(locale, "Photo proposée", "Proposed photo") + " " + slot} />
                 </a>
@@ -179,30 +181,16 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPh
           {photoError && <p role="alert">{text(locale, "La modification de la photo a échoué.", "The photo could not be updated.")}</p>}
         </section>
       )}
-      <div className="overflow-hidden rounded-lg border border-border">
-        <table className="w-full table-fixed border-collapse text-left text-sm">
-          <caption className="sr-only">{text(locale, "Comparaison des données", "Data comparison")}</caption>
-          <thead className="bg-muted">
-            <tr>
-              <th className="w-1/4 p-3" scope="col">{text(locale, "Champ", "Field")}</th>
-              <th className="p-3" scope="col">{text(locale, "Fiche actuelle", "Current record")}</th>
-              <th className="p-3" scope="col">{text(locale, "Proposition", "Proposal")}</th>
-            </tr>
-          </thead>
-          <tbody>
-            {proposal.comparison.map(({ label, current, proposed }) => (
-              <tr key={label} className="border-t border-border align-top">
-                <th className="p-3 font-medium wrap-break-word" scope="row">{comparisonLabel(locale, label)}</th>
-                <td className="p-3 wrap-break-word">{current ?? "—"}</td>
-                <td className={current === proposed ? "p-3 wrap-break-word" : "bg-muted p-3 font-semibold wrap-break-word"}>
-                  {proposed ?? "—"}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <div className="grid gap-4 border-y border-border py-4 text-sm sm:grid-cols-2">
+      <dl className="space-y-4 text-sm" aria-label={text(locale, "Modifications proposées", "Proposed changes")}>
+        {proposal.comparison.map(({ label, current, proposed }) => (
+          <div key={label} className="space-y-1">
+            <dt className="font-semibold">{comparisonLabel(locale, label)}</dt>
+            {current && current !== proposed && <dd className="text-muted-foreground">{text(locale, "Actuellement", "Current")}: {current}</dd>}
+            <dd className="wrap-anywhere">{proposed ?? "—"}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="space-y-4 text-sm">
         <section className="space-y-1">
           <h3 className="font-semibold">Source</h3>
           {source ? (
@@ -235,7 +223,7 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPh
           </section>
         )}
       </div>
-      {proposal.history.length > 0 && <details className="border-b border-border pb-4 text-sm">
+      {proposal.history.length > 0 && <details className="pb-4 text-sm">
         <summary className="cursor-pointer font-medium">
           {text(locale, "Décisions précédentes", "Previous decisions")}
         </summary>
@@ -251,7 +239,10 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPh
           </ol>
         ) : <p className="mt-3 text-muted-foreground">{text(locale, "Aucune décision.", "No decisions yet.")}</p>}
       </details>}
+      </div>
+      </div>
       {canReview && (
+        <footer className="shrink-0 bg-muted/40 px-5 py-3">
         <DecisionForm
           key={proposal.id + "-" + proposal.revision}
           proposal={proposal}
@@ -261,6 +252,7 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPh
           onConflict={onConflict}
           onExpired={onExpired}
         />
+        </footer>
       )}
     </article>
   );
