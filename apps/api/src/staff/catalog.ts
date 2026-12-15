@@ -8,15 +8,16 @@ export const editorialKinds = ['country', 'department', 'commune', 'district', '
 type CatalogRow = { id: string; name: string; kind: string; parent: string | null; archived: boolean; total: number };
 
 export function postgresStaffCatalog(db: Queryable) {
-  async function list(query: string, kind: string, page: number) {
+  async function list(query: string, kind: string, page: number, status = "all") {
     const filter = `WHERE ($1 = '' OR strpos(lower(unit.name), lower($1)) > 0)
-      AND ($2 = '' OR unit.kind = $2)`;
+      AND ($2 = '' OR unit.kind = $2)
+      AND ($3 = 'all' OR (unit.archived_at IS NOT NULL) = ($3 = 'archived'))`;
     const result = await db.query<CatalogRow>(`SELECT unit.id, unit.name, unit.kind, parent.name AS parent, (unit.archived_at IS NOT NULL) AS archived,
       count(*) OVER ()::int AS total FROM editorial.administrative_unit AS unit
       LEFT JOIN editorial.administrative_unit AS parent ON parent.id = unit.parent_id
-      ${filter} ORDER BY lower(unit.name), unit.id LIMIT 12 OFFSET $3`, [query, kind, (page - 1) * 12]);
+      ${filter} ORDER BY lower(unit.name), unit.id LIMIT 12 OFFSET $4`, [query, kind, status, (page - 1) * 12]);
     const total = result.rows[0]?.total ?? (page > 1 ? (await db.query<{ total: number }>(
-      `SELECT count(*)::int AS total FROM editorial.administrative_unit AS unit ${filter}`, [query, kind],
+      `SELECT count(*)::int AS total FROM editorial.administrative_unit AS unit ${filter}`, [query, kind, status],
     )).rows[0]!.total : 0);
     return { items: result.rows.map(({ total: _total, ...row }) => row), total };
   }
@@ -32,13 +33,13 @@ export function registerStaffCatalog(app: FastifyInstance, store: ReturnType<typ
   authenticate: preHandlerAsyncHookHandler, reviewer: preHandlerAsyncHookHandler, protect: preHandlerAsyncHookHandler) {
   app.get('/staff/catalog', { schema: { hide: true }, preHandler: [authenticate, reviewer] }, async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
-    const { q = '', kind = '', page = '1' } = request.query as { q?: unknown; kind?: unknown; page?: unknown };
+    const { q = '', kind = '', page = '1', status = 'all' } = request.query as { q?: unknown; kind?: unknown; page?: unknown; status?: unknown };
     if (typeof q !== 'string' || q.length > 100 || (kind !== '' && !editorialKinds.some(value => value === kind)) ||
-      typeof kind !== 'string' || typeof page !== 'string' || !/^[1-9]\d{0,5}$/.test(page)) {
+      typeof kind !== 'string' || (status !== 'all' && status !== 'archived' && status !== 'active') || typeof page !== 'string' || !/^[1-9]\d{0,5}$/.test(page)) {
       return reply.code(400).send(errorBody(request, 'INVALID_FILTER', 'Invalid catalog filter'));
     }
     try {
-      return await store.list(q.trim(), kind, Number(page));
+      return await store.list(q.trim(), kind, Number(page), status);
     } catch {
       return reply.code(503).send(errorBody(request, 'STAFF_CATALOG_UNAVAILABLE', 'Please retry later'));
     }

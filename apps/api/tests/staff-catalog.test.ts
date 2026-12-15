@@ -36,7 +36,8 @@ test('editorial catalogue pages over the matching records and includes their par
   assert.equal(await setArchived(randomUUID(), leaf, true), 'forbidden');
   assert.equal(await setArchived(publisher, country, true), 'protected');
   assert.equal(await setArchived(publisher, leaf, true), 'saved');
-  assert.equal((await list('Synthetic 12', 'department', 1)).items[0]?.archived, true);
+  assert.equal((await list('Synthetic 12', 'department', 1, 'archived')).items[0]?.archived, true);
+  assert.deepEqual(await list('Synthetic 12', 'department', 1, 'active'), { items: [], total: 0 });
   assert.equal(await setArchived(publisher, leaf, false), 'saved');
   assert.equal((await list('Synthetic 12', 'department', 1)).items[0]?.archived, false);
 });

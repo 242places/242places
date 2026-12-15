@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import sharp from 'sharp';
 import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
@@ -15,7 +16,7 @@ test('a reviewer can file an attributed place draft without a public receipt', a
   const db = await createEditorialDatabase();
   t.after(() => db.close());
   await db.exec('CREATE ROLE places_intake NOLOGIN');
-  for (const migration of ['006_contributions', '007_contribution_review', '011_staff_place_drafts']) {
+  for (const migration of ['006_contributions', '007_contribution_review', '009_contribution_photos', '011_staff_place_drafts', '013_staff_proposal_photos']) {
     await db.exec(await readFile(new URL('../../../database/migrations/' + migration + '.sql', import.meta.url), 'utf8'));
   }
   const catalog = await loadCatalog();
@@ -64,6 +65,17 @@ test('a reviewer can file an attributed place draft without a public receipt', a
   assert.equal(rows[0]?.proposal.type, 'new-place');
   assert.equal(rows[0]?.proposal.parentId, parentId);
   assert.equal(rows[0]?.revoked, true);
+  const jpeg = await sharp({ create: { width: 50, height: 40, channels: 3, background: 'white' } }).jpeg().toBuffer();
+  const { parentId: _parent, ...correction } = payload;
+  const withPhoto = { ...correction, placeId: parentId, requestId: randomUUID(),
+    photos: [jpeg.toString('base64')], photoPermission: true };
+  const corrected = await submit(withPhoto);
+  assert.equal(corrected.statusCode, 201);
+  assert.deepEqual((await submit(withPhoto)).json(), corrected.json());
+  assert.equal((await submit({ ...withPhoto, photoPermission: false })).statusCode, 400);
+  const media = await db.query<{ count: number }>(
+    'SELECT count(*)::int AS count FROM editorial.contribution_photo WHERE contribution_id=$1', [corrected.json().id]);
+  assert.equal(media.rows[0]?.count, 1);
   await assert.rejects(db.query("INSERT INTO editorial.contribution DEFAULT VALUES"), /permission denied/);
   await db.exec('RESET ROLE');
   await db.query('UPDATE editorial.staff_member SET revoked_at = now() WHERE id=$1', [reviewer]);

@@ -3,6 +3,7 @@ import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
 import type { GeographicCatalog } from '242places';
 import { contributionInput, idempotencyKey, type ContributionInput } from '../contributions/input.ts';
 import { errorBody } from '../plugins/errors.ts';
+import { InvalidContributionPhoto, PhotoProcessorBusy, photoInputs, photoSubmissionLimit, processContributionPhotos, type ContributionPhoto } from '../contributions/photos.ts';
 import { editorialKinds } from './catalog.ts';
 import type { Queryable } from './store.ts';
 
@@ -11,18 +12,23 @@ type DraftResult =
   | { status: 'conflict' | 'forbidden' | 'invalid'; id: null };
 
 export interface PlaceDraftStore {
-  save(actor: string, requestId: string, proposal: ContributionInput): Promise<DraftResult>;
+  save(actor: string, requestId: string, proposal: ContributionInput, photos?: ContributionPhoto[]): Promise<DraftResult>;
 }
 
 export function postgresPlaceDrafts(db: Queryable): PlaceDraftStore {
   const digest = (value: string) => createHash('sha256').update(value).digest('hex');
   return {
-    async save(actor, requestId, proposal) {
+    async save(actor, requestId, proposal, photos = []) {
       const input = JSON.stringify(proposal);
+      const variants = photos.flatMap((photo, index) => photo.variants.map(variant => ({
+        slot: index + 1, size: variant.size, width: variant.width, height: variant.height,
+        digest: photo.digest, image: variant.data.toString('base64'),
+      })));
+      const payload = photos.length ? JSON.stringify({ ...proposal, photos: photos.map(photo => photo.digest) }) : input;
       const { rows: [row] } = await db.query<DraftResult>(
-        'SELECT outcome AS status, draft_id AS id FROM editorial.create_staff_place_draft($1, $2, $3, $4, $5, $6)',
+        'SELECT outcome AS status, draft_id AS id FROM editorial.save_staff_proposal($1, $2, $3, $4, $5, $6, $7)',
         [actor, randomUUID(), digest('staff-place-draft:' + actor + ':' + requestId),
-          digest(input), randomBytes(32).toString('hex'), input],
+          digest(payload), randomBytes(32).toString('hex'), input, JSON.stringify(variants)],
       );
       if (!row) throw new Error('Place draft result unavailable');
       return row;
@@ -40,28 +46,34 @@ export function registerPlaceDrafts(app: FastifyInstance, catalog: GeographicCat
   app.post('/staff/places/drafts', {
     onRequest: async (_request, reply) => { reply.header('Cache-Control', 'no-store'); },
     schema: { hide: true },
-    bodyLimit: 16384,
+    bodyLimit: photoSubmissionLimit,
     preHandler: [guards.authenticate, guards.reviewer, guards.protect],
   }, async (request, reply) => {
     const body = request.body;
     const fields = typeof body === 'object' && body !== null && !Array.isArray(body)
       ? body as Record<string, unknown> : {};
-    const { requestId, parentId, title, description, source, placeKind } = fields;
+    const { requestId, parentId, title, description, source, placeKind, placeId, photos, photoPermission } = fields;
     const key = idempotencyKey(requestId);
-    const proposal = contributionInput({ type: 'new-place', permission: true, parentId, title, description, source }, catalog);
-    if (Object.keys(fields).some(field => !['requestId','parentId','title','description','source','placeKind'].includes(field)) ||
-      !key || !proposal || (placeKind !== undefined && !editorialKinds.some(kind => kind !== 'country' && kind === placeKind))) {
+    const proposal = contributionInput({ type: placeId === undefined ? 'new-place' : 'correction', permission: true, parentId, placeId, title, description, source }, catalog);
+    if (Object.keys(fields).some(field => !['requestId','parentId','title','description','source','placeKind','placeId','photos','photoPermission'].includes(field)) ||
+      !key || !proposal || (photos !== undefined ? photoPermission !== true : photoPermission !== undefined) ||
+      (placeId !== undefined && placeKind !== undefined) || (placeKind !== undefined && !editorialKinds.some(kind => kind !== 'country' && kind === placeKind))) {
       return reply.code(400).send(errorBody(request, 'INVALID_PLACE_DRAFT', 'A valid parent, title, description, source and request identifier are required'));
     }
     try {
-      const result = await store.save(request.staff!.session.memberId, key, { ...proposal, ...(typeof placeKind === "string" ? { placeKind } : {}) });
+      const images = await processContributionPhotos(photoInputs(photos));
+      const result = await store.save(request.staff!.session.memberId, key, { ...proposal, ...(typeof placeKind === "string" ? { placeKind } : {}) }, images);
       switch (result.status) {
         case 'saved': return reply.code(201).send({ id: result.id });
         case 'conflict': return reply.code(409).send(errorBody(request, 'PLACE_DRAFT_CONFLICT', 'Use a new request identifier for a different place draft'));
         case 'forbidden': return reply.code(403).send(errorBody(request, 'STAFF_FORBIDDEN', 'Reviewer access required'));
         case 'invalid': return reply.code(400).send(errorBody(request, 'INVALID_PLACE_DRAFT', 'Invalid place draft'));
       }
-    } catch {
+    } catch (error) {
+      if (error instanceof InvalidContributionPhoto)
+        return reply.code(400).send(errorBody(request, 'INVALID_CONTRIBUTION_PHOTO', 'Invalid photo files'));
+      if (error instanceof PhotoProcessorBusy)
+        return reply.code(503).send(errorBody(request, 'PHOTO_PROCESSOR_BUSY', 'Please retry later'));
       request.log.warn('Place draft database unavailable');
       return reply.code(503).send(errorBody(request, 'PLACE_DRAFTS_UNAVAILABLE', 'Please retry later'));
     }
