@@ -229,6 +229,10 @@ figcaption {
   scrollbar-width: thin;
   scrollbar-color: var(--muted) transparent;
 }
+.staff-sign-in-title {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
 .staff-scroll::-webkit-scrollbar {
   width: 6px;
 }

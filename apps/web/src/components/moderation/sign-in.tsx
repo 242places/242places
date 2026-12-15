@@ -1,4 +1,4 @@
-import { ArrowUpRight, LockKeyhole } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Brand } from "@/components/brand";
 import { text, type Locale } from "@/lib/i18n";
@@ -14,15 +14,11 @@ export function ModerationSignIn({ locale, unavailable = false, denied = false }
         <a href={`/${locale}`} aria-label="242Places" className="inline-flex"><Brand /></a>
         <section className="space-y-5 rounded-xl border border-border bg-background px-6 py-7 sm:px-8">
           <div className="space-y-2">
-            <div className="mb-4 grid size-10 place-items-center rounded-lg border border-border bg-muted">
-              <LockKeyhole aria-hidden="true" className="size-4" />
-            </div>
-            <h1 className="text-balance text-2xl font-semibold tracking-tight">
-              {text(locale, "Connexion au back-office", "Sign in to the back office")}
+            <h1 className="staff-sign-in-title font-semibold tracking-tight">
+              {text(locale, "Connexion", "Sign in")}
             </h1>
             <p className="text-pretty text-sm text-muted-foreground">
-              {text(locale, "Utilisez le compte Google autorisé par l’équipe 242Places.",
-                "Use the Google account authorized by the 242Places team.")}
+              {text(locale, "Utilisez votre compte Google.", "Use your Google account.")}
             </p>
           </div>
           {(unavailable || denied) && <p role="alert" className="rounded-md border border-border bg-muted p-3 text-sm">
