@@ -20,4 +20,18 @@ Le test crée des bases jetables, vérifie la concurrence et les permissions, sa
 
 La cible hébergée est Render Managed PostgreSQL. Lors du provisionnement, vérifiez la version d’extension proposée pour la version majeure choisie et les privilèges d’initialisation du compte Render. L’API utilise encore son catalogue embarqué. [Extensions Render](https://render.com/docs/postgresql-extensions)
 
+## Importer le référentiel éditorial
+
+Après l’initialisation et les migrations, renseignez `EDITORIAL_MIGRATION_DATABASE_URL` dans le shell ou le gestionnaire de secrets avec une connexion dont le compte a reçu le rôle `places_migrator`. Depuis la racine du dépôt, lancez `node database/seed-reference.mjs`. L’import utilise ce rôle, le référentiel Congo et le registre d’identités du dépôt. Il écrit dans le schéma `editorial` la hiérarchie administrative, les sources, les preuves, les observations non résolues et les identités réservées, en une seule transaction. Le schéma `published` et la source de lecture de l’API publique restent inchangés.
+
+Relancez la commande pour vérifier l’édition. Elle renvoie `unchanged` et conserve les corrections éditoriales ultérieures. Tout changement de contenu d’une édition déjà importée est rejeté. Les UUID publics peuvent être partagés. Les opérations privées exigent une autorisation côté serveur et le suivi privé d’une contribution utilise un code distinct.
+
+Lancez `node --test database/reference.test.mjs` pour tester le moteur PostgreSQL embarqué. En CI, le même test utilise `DATABASE_URL` et une base jetable sur le serveur Compose.
+
+## Points d’intérêt et observations géographiques
+
+Réservez un UUID dans `editorial.place_identity` avant de créer un point d’intérêt. Le lieu doit être rattaché à une unité administrative. L’adresse et la localisation peuvent rester inconnues. Un lieu approuvé doit avoir une catégorie principale et peut avoir des catégories secondaires. Utilisez la valeur courante de `primary_category_key` du lieu pour renseigner les catégories secondaires. PostgreSQL répercute les changements de catégorie principale et refuse un doublon entre cette catégorie et les catégories secondaires.
+
+Conservez les preuves de localisation et de limite dans `editorial.geographic_observation`. Chaque observation concerne une unité administrative ou un point d’intérêt. Les points et polygones utilisent le SRID 4326. Pour remplacer une observation approuvée, marquez-la comme historique et insérez sa nouvelle révision active dans la même transaction. Le test d’intégration vérifie les contraintes, la conservation de l’historique et l’index spatial des points actifs.
+
 Le service de contribution utilise un compte PostgreSQL dédié, membre uniquement de `places_intake`. Définissez son URL via `CONTRIBUTIONS_DATABASE_URL` et renseignez `CONTRIBUTIONS_RECEIPT_SECRET` avec 32 octets aléatoires encodés sur 64 caractères hexadécimaux. Conservez ces valeurs dans les variables d’environnement. La fonction reste désactivée sans ces deux valeurs. Les preuves restent dans le schéma éditorial et les reçus expirent au bout de 90 jours.

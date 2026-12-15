@@ -20,4 +20,18 @@ The integration test creates disposable databases, migrates concurrently, exerci
 
 The hosted target is Render Managed PostgreSQL. When provisioning is approved, verify the available extension version on the selected PostgreSQL major and run the administrator bootstrap with the provider's supported privileges. The current API still reads its bundled dataset. [Supported Render extensions](https://render.com/docs/postgresql-extensions)
 
+## Seed the editorial reference
+
+After bootstrap and migrations, set `EDITORIAL_MIGRATION_DATABASE_URL` in the shell or secret store to a connection for a login granted `places_migrator`. From the repository root, run `node database/seed-reference.mjs`. The importer switches to that role and uses the checked-in Congo reference and identity registry. It writes the administrative hierarchy, sources, evidence, unresolved coverage and reserved identities to the `editorial` schema in one transaction. This operation does not populate the `published` schema or change what the public API reads.
+
+Run the same command again to verify the edition. It reports `unchanged` and leaves later editorial corrections intact. Modified contents for an already imported edition are rejected. Public UUIDs are shareable references. Private operations require server-side authorization, and private contribution tracking uses a separate credential.
+
+Run `node --test database/reference.test.mjs` for the embedded PostgreSQL check. CI also runs it with `DATABASE_URL` and a disposable database on the Compose server.
+
+## Draft places and geographic observations
+
+Allocate a UUID in `editorial.place_identity` before creating a point of interest. A POI needs an administrative anchor and may omit its address and location. Approved POIs require one primary category and may have additional categories. Set secondary categories using the current `primary_category_key` from the POI row. PostgreSQL carries later primary category changes to those rows and rejects a duplicate primary and secondary category.
+
+Store location and boundary evidence in `editorial.geographic_observation`. Each observation targets one administrative unit or one POI. Point and polygon geometries use SRID 4326. Replace an approved observation by marking it historical and inserting a new current revision in the same transaction. The database integration test exercises the constraints, historical retention and the current-point spatial index.
+
 The public submission process uses a dedicated PostgreSQL login with membership in `places_intake` only. Configure its URL with `CONTRIBUTIONS_DATABASE_URL` and set `CONTRIBUTIONS_RECEIPT_SECRET` to 32 random bytes encoded as 64 hexadecimal characters. Keep both values in the environment. The feature stays disabled unless both are set. Contributor evidence stays in the editorial schema, and receipts expire after 90 days.

@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS migration.applied (
     applied_at timestamptz NOT NULL DEFAULT now()
 );
 
+
 SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '001') AS pending
 \gset
 \if :pending
@@ -29,16 +30,33 @@ SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '003') AS pendi
     \ir migrations/003_staff_actions.sql
     INSERT INTO migration.applied (version) VALUES ('003');
 \endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '004') AS pending
+\gset
+\if :pending
+    \ir migrations/004_editorial_reference.sql
+    INSERT INTO migration.applied (version) VALUES ('004');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '005') AS pending
+\gset
+\if :pending
+    \ir migrations/005_editorial_places.sql
+    INSERT INTO migration.applied (version) VALUES ('005');
+\endif
+
 SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '006') AS pending
 \gset
 \if :pending
     \ir migrations/006_contributions.sql
     INSERT INTO migration.applied (version) VALUES ('006');
 \endif
+
 SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '007') AS pending
 \gset
 \if :pending
     \ir migrations/007_contribution_review.sql
     INSERT INTO migration.applied (version) VALUES ('007');
 \endif
+
 COMMIT;
