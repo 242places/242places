@@ -95,6 +95,7 @@ export function Footer({ locale }: { locale: Locale }) {
       links: [
         ["project", text(locale, "À propos", "About")],
         ["contribute", text(locale, "Contribuer", "Contribute")],
+        ["contribute?type=new-place", text(locale, "Ajouter un lieu", "Add a place")],
         ["project#images", text(locale, "Crédits des images", "Image credits")],
         [
           "project#sources",

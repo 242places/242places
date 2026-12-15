@@ -12,7 +12,7 @@ const typeLabels: Record<ContributionType, [string, string]> = {
   duplicate: ["Signaler un doublon", "Report a duplicate"],
 };
 
-export const contributionTypes = Object.keys(typeLabels) as ContributionType[];
+export const contributionTypes = ["correction", "new-place"] as const;
 
 export function contributionTypeLabel(locale: Locale, type: ContributionType) {
   return text(locale, ...typeLabels[type]);

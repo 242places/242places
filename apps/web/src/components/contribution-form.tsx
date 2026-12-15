@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { ArrowUpRight } from "lucide-react";
 import { useRef, useState, type FormEvent } from "react";
 import { label, text, type Locale } from "@/lib/i18n";
 import {
@@ -89,11 +89,12 @@ function ProposalReceipt({ locale, receipt }: {
   );
 }
 
-export function ContributionForm({ locale, initialPlace }: {
+export function ContributionForm({ locale, initialPlace, initialType = "correction" }: {
   locale: Locale;
   initialPlace?: ContributionPlace;
+  initialType?: "correction" | "new-place";
 }) {
-  const [draft, setDraft] = useState(initialDraft);
+  const [draft, setDraft] = useState(() => ({ ...initialDraft, type: initialType } as Draft));
   const [place, setPlace] = useState(initialPlace);
   const [query, setQuery] = useState(initialPlace?.name ?? "");
   const [review, setReview] = useState(false);
@@ -203,8 +204,7 @@ export function ContributionForm({ locale, initialPlace }: {
               ? submitted
                 ? text(locale, "Envoi…", "Sending…")
                 : text(locale, "Envoyer la proposition", "Submit proposal")
-              : text(locale, "Vérifier la proposition", "Review proposal")}
-            <ArrowRight />
+              : text(locale, "Continuer", "Continue")}
           </Button>
           {!review && <p>{text(locale, "Suivi privé après l’envoi.", "Private tracking after submission.")}</p>}
         </div>

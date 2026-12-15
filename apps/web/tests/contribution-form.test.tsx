@@ -6,6 +6,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ContributionForm } from "../src/components/contribution-form.tsx";
 import { ContributionTracking } from "../src/components/contribution-tracking.tsx";
 
+globalThis.ResizeObserver ??= class {
+  observe() {}
+  unobserve() {}
+  disconnect() {}
+};
+
 const originalFetch = globalThis.fetch;
 afterEach(() => {
   cleanup();
@@ -58,8 +64,9 @@ test("review precedes submission and a failed request retries with the same key"
   await user.type(screen.getByLabelText("Correction proposée"), "Nom proposé");
   await user.type(screen.getByLabelText("Source"), "Document de démonstration");
   await user.type(screen.getByLabelText("Précisions"), "Voir la page 12.");
+  assert.ok(screen.getByRole("link", { name: /conditions de contribution|contribution terms/i }));
   await user.click(screen.getByRole("checkbox"));
-  await user.click(screen.getByRole("button", { name: "Vérifier la proposition" }));
+  await user.click(screen.getByRole("button", { name: "Continuer" }));
   assert.equal(posted.length, 0);
   assert.equal(document.activeElement?.textContent, "Vérifier la proposition");
   const submit = screen.getByRole("button", { name: "Envoyer la proposition" });
@@ -87,8 +94,9 @@ test("an unselected autocomplete value cannot submit the previous place", async 
   await user.type(screen.getByLabelText("Proposed correction"), "A better name");
   await user.type(screen.getByLabelText("Source"), "Demonstration document");
   await user.type(screen.getByLabelText("Details"), "See page 12.");
+  assert.ok(screen.getByRole("link", { name: /conditions de contribution|contribution terms/i }));
   await user.click(screen.getByRole("checkbox"));
-  await user.click(screen.getByRole("button", { name: "Review proposal" }));
+  await user.click(screen.getByRole("button", { name: "Continue" }));
   assert.match((await screen.findByRole("alert")).textContent!, /select a place/i);
   assert.equal(screen.queryByRole("button", { name: "Submit proposal" }), null);
 });
@@ -112,4 +120,16 @@ test("tracking sends the code in a no-store POST body and displays only the stat
   await act(async () => returnStatus!(Response.json({ status: "pending", secret: "not meant for display" })));
   assert.match(screen.getByRole("status").textContent!, /Awaiting review/);
   assert.equal(screen.queryByText("not meant for display"), null);
+});
+
+test("the add-place entry starts with a parent territory and links to the terms", () => {
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } });
+  render(
+    <QueryClientProvider client={client}>
+      <ContributionForm locale="fr" initialType="new-place" />
+    </QueryClientProvider>,
+  );
+  assert.equal(screen.getByRole("combobox", { name: "Type de proposition" }).textContent, "Ajouter un lieu");
+  assert.ok(screen.getByLabelText("Territoire de rattachement"));
+  assert.equal(screen.getByRole("link", { name: "conditions de contribution" }).getAttribute("href"), "/fr/contribute/terms");
 });

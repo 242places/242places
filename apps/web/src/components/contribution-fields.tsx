@@ -1,6 +1,10 @@
 import { contributionLimits, type ContributionDraft, type ContributionPlace, type ContributionType } from "@/lib/contribution-request";
 import { contributionTypeLabel, contributionTypes } from "@/lib/contribution-copy";
 import { text, type Locale } from "@/lib/i18n";
+import Link from "next/link";
+import { Checkbox } from "./ui/checkbox";
+import { ContributionDate } from "./contribution-date";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { PlaceAutocomplete } from "./place-autocomplete";
 import { Input } from "./ui/input";
 
@@ -23,6 +27,17 @@ export function ContributionFields({
   return (
     <>
       <div className="contribution-field">
+        <label htmlFor={`${proposalId}-type`}>{text(locale, "Type de proposition", "Proposal type")}</label>
+        <Select value={draft.type} onValueChange={(type) => update("type", type as ContributionType)}>
+          <SelectTrigger id={`${proposalId}-type`} className="w-full min-h-11"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            {contributionTypes.map((type) => (
+              <SelectItem key={type} value={type}>{contributionTypeLabel(locale, type)}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="contribution-field">
         <label htmlFor={`${proposalId}-place`}>{placeLabel}</label>
         <PlaceAutocomplete
           locale={locale}
@@ -33,18 +48,6 @@ export function ContributionFields({
           onChange={onPlaceQuery}
           onSelect={(_id, selected) => onPlaceSelect(selected)}
         />
-      </div>
-      <div className="contribution-field">
-        <label htmlFor={`${proposalId}-type`}>{text(locale, "Type de proposition", "Proposal type")}</label>
-        <select
-          id={`${proposalId}-type`}
-          value={draft.type}
-          onChange={(event) => update("type", event.target.value as ContributionType)}
-        >
-          {contributionTypes.map((type) => (
-            <option key={type} value={type}>{contributionTypeLabel(locale, type)}</option>
-          ))}
-        </select>
       </div>
       <div className="contribution-field">
         <label htmlFor={`${proposalId}-title`}>{titleLabel}</label>
@@ -69,6 +72,11 @@ export function ContributionFields({
       </div>
       <div className="contribution-field">
         <label htmlFor={`${proposalId}-details`}>{text(locale, "Précisions", "Details")}</label>
+        {draft.type === "correction" && (
+          <p className="text-sm text-muted-foreground">
+            {text(locale, "Pour un doublon, indiquez le lien de l’autre fiche.", "For a duplicate, include a link to the other record.")}
+          </p>
+        )}
         <textarea
           id={`${proposalId}-details`}
           required
@@ -82,26 +90,19 @@ export function ContributionFields({
         <label htmlFor={`${proposalId}-date`}>
           {text(locale, "Date d’observation (facultatif)", "Observation date (optional)")}
         </label>
-        <Input
-          id={`${proposalId}-date`}
-          type="date"
-          value={draft.observationDate}
-          onChange={(event) => update("observationDate", event.target.value)}
-        />
+        <ContributionDate locale={locale} id={`${proposalId}-date`} value={draft.observationDate}
+          onChange={(value) => update("observationDate", value)} />
       </div>
-      <label className="contribution-permission">
-        <input
-          type="checkbox"
-          aria-describedby="contribution-permission-note"
-          required
-          checked={draft.permission}
-          onChange={(event) => update("permission", event.target.checked)}
-        />
-        {text(locale, "J’ai le droit de partager ces faits et j’accepte que mes apports originaux retenus soient publiés sous CC0 1.0.", "I have the right to share these facts and agree that my accepted original contributions are published under CC0 1.0.")}
-      </label>
-      <p id="contribution-permission-note" className="contribution-note">
-        {text(locale, "Les documents de tiers conservent leurs conditions de réutilisation.", "Third-party documents retain their original reuse terms.")}
-      </p>
+      <div className="contribution-permission">
+        <Checkbox id="contribution-terms" checked={draft.permission} required
+          onCheckedChange={(checked) => update("permission", checked === true)} />
+        <label htmlFor="contribution-terms">
+          {text(locale, "J’accepte les ", "I accept the ")}
+          <Link className="contribution-link" href={`/${locale}/contribute/terms`} target="_blank" rel="noopener">
+            {text(locale, "conditions de contribution", "contribution terms")}
+          </Link>.
+        </label>
+      </div>
     </>
   );
 }

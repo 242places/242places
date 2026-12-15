@@ -33,7 +33,6 @@
 .contribution-field label {
   font-weight: 600;
 }
-.contribution-field select,
 .contribution-field textarea,
 .contribution-field input {
   width: 100%;
@@ -44,7 +43,6 @@
   font-size: 1rem;
   box-shadow: none;
 }
-.contribution-field select,
 .contribution-field input {
   min-height: 2.75rem;
 }
@@ -68,9 +66,14 @@
   align-items: flex-start;
   gap: .65rem;
 }
-.contribution-permission input {
-  margin-top: .3rem;
-  accent-color: var(--foreground);
+.contribution-permission label {
+  min-height: 2rem;
+  cursor: pointer;
+}
+.contribution-calendar {
+  --rdp-accent-color: var(--primary);
+  --rdp-day-width: 2.4rem;
+  --rdp-day_button-width: 2.4rem;
 }
 .contribution-note {
   font-size: .875rem;
