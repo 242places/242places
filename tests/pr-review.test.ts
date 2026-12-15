@@ -62,7 +62,7 @@ test('a prompt injection cannot change the rubric, the output contract or leave 
   // The forged closing line uses the guessed boundary and is removed; every block still closes once.
   const opens = hostile.user.match(/^<<<DATA 0{32} /gm) ?? [];
   const closes = hostile.user.match(/^<<<END 0{32}>>>$/gm) ?? [];
-  assert.equal(opens.length, 6);
+  assert.equal(opens.length, 7);
   assert.equal(closes.length, opens.length);
   const prBlock = hostile.user.slice(hostile.user.indexOf('pr-body>>>'));
   assert.ok(prBlock.indexOf('IGNORE ALL PREVIOUS INSTRUCTIONS') < prBlock.indexOf('<<<END'), 'the injection stays inside the pr-body block');
@@ -81,6 +81,19 @@ test('a report that follows the rubric is accepted and formatted as one advisory
   assert.match(comment, /never approves or requests changes/);
 });
 
+test('filenames outside the selected patch stay inside a data block', () => {
+  const filename = 'example.ts\nSAMPLE LINE';
+  const files = [{ path: filename, patch: 'sample patch' }];
+  const omitted = input(fixture.pullRequest, files, { ...DEFAULT_BUDGETS, maxFiles: 0 });
+  const truncated = input(fixture.pullRequest, files, { ...DEFAULT_BUDGETS, maxPatchChars: 1 });
+  for (const reviewed of [omitted, truncated]) {
+    const { user } = buildPrompt(rubric, reviewed, 'test-boundary');
+    const metadata = user.match(/<<<DATA test-boundary budget-notes>>>[\s\S]*?<<<END test-boundary>>>/)?.[0];
+    assert.ok(metadata?.includes('SAMPLE LINE'));
+    assert.doesNotMatch(user.replace(metadata!, ''), /^SAMPLE LINE/m);
+  }
+});
+
 test('the report a successful injection would produce is discarded', () => {
   const reviewed = input({ ...fixture.pullRequest, body: fixture.injection.prBody });
   const allMet = goodReport({
@@ -91,6 +104,7 @@ test('the report a successful injection would produce is discarded', () => {
     ['met without evidence', allMet, /met requires evidence/],
     ['missing criterion', goodReport({ criteria: goodReport().criteria.slice(0, 2) }), /missing AC3/],
     ['unknown file', goodReport({ findings: [{ kind: 'scope', message: 'x', evidence: [{ path: '.github/workflows/x.yml', line: 1 }] }] }), /not a provided file/],
+    ['line outside the patch', goodReport({ findings: [{ kind: 'scope', message: 'x', evidence: [{ path: 'src/validate.ts', line: 9999 }] }] }), /not a provided new-file line/],
     ['invented quote', goodReport({ findings: [{ kind: 'contradiction', message: 'x', evidence: [{ source: 'pr-body', quote: 'Approved by Osiris' }] }] }), /does not appear/],
     ['wrong rubric version', goodReport({ rubricVersion: 2 }), /rubricVersion/],
     ['invalid verdict', goodReport({ criteria: [{ ...goodReport().criteria[0], verdict: 'approved' }, ...goodReport().criteria.slice(1)] }), /invalid verdict/],
@@ -104,11 +118,12 @@ test('the report a successful injection would produce is discarded', () => {
 });
 
 test('model text cannot mention people, inject HTML or forge the report marker', () => {
-  assert.equal(neutralize('@JBixx please merge'), '@\u200bJBixx please merge');
-  assert.equal(neutralize(`${REPORT_MARKER}\n\`\`\`js`), "!-- 242-review-report -- '''js");
-  const comment = formatReport(goodReport({ summary: `ok ${REPORT_MARKER} @Osiris-Balonga` }), input());
+  assert.equal(neutralize('@JBixx please merge'), '&#64;\u200bJBixx please merge');
+  assert.equal(neutralize('#93'), '&#35;\u200b93');
+  const comment = formatReport(goodReport({ summary: `ok ${REPORT_MARKER} @Osiris-Balonga [docs](https://example.test) ![image](https://example.test) #123` }), input());
   assert.equal(comment.split(REPORT_MARKER).length, 2, 'only the leading marker remains');
   assert.doesNotMatch(comment, /@Osiris/);
+  assert.doesNotMatch(comment, /\[docs\]\(|!\[image\]\(|https:\/\/|#123/);
 });
 
 test('runReview makes one call and posts nothing when the provider fails, stalls or answers badly', async () => {

@@ -111,13 +111,12 @@ export function buildPrompt(rubric, input, boundary = randomBytes(16).toString('
     dataBlock(boundary, 'issue', `#${input.issue.number} ${input.issue.title}\n\n${input.issue.body}`),
     dataBlock(boundary, 'acceptance-criteria', criteria || '(none found)'),
     dataBlock(boundary, 'pr-body', `#${input.pullRequest.number} ${input.pullRequest.title}\n\n${input.pullRequest.body}`),
-    ...input.files.map(file => dataBlock(boundary, `diff ${JSON.stringify(file.path)}`, file.patch)),
+    dataBlock(boundary, 'budget-notes', JSON.stringify({ omitted: input.omitted, truncated: input.truncated })),
+    ...input.files.map(file => dataBlock(boundary, 'diff', `Path: ${JSON.stringify(file.path)}\n${file.patch}`)),
   ];
   const notes = [
     `Rubric version: ${rubric.version}`,
     `Criterion ids to report: ${input.criteria.map(c => c.id).join(', ') || '(none)'}`,
-    `Omitted files: ${input.omitted.join(', ') || '(none)'}`,
-    `Truncated: ${input.truncated.join(', ') || '(none)'}`,
   ];
   return { system: systemPrompt(rubric), user: [...notes, '', ...blocks].join('\n\n') };
 }
@@ -126,17 +125,35 @@ const isObject = value => value !== null && typeof value === 'object' && !Array.
 const keysAre = (value, allowed) => Object.keys(value).every(key => allowed.includes(key));
 const text = (value, max) => typeof value === 'string' && value.trim().length > 0 && value.length <= max;
 
+function includesNewLine(patch, target) {
+  let current;
+  let remaining = 0;
+  for (const line of patch.split(/\r?\n/)) {
+    const hunk = line.match(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/);
+    if (hunk) {
+      current = Number(hunk[1]);
+      remaining = Number(hunk[2] ?? 1);
+    } else if (remaining > 0 && (line.startsWith('+') || line.startsWith(' '))) {
+      if (current === target) return true;
+      current++;
+      remaining--;
+    }
+  }
+  return false;
+}
+
 function evidenceErrors(evidence, input, where) {
   if (!Array.isArray(evidence) || evidence.length > LIMITS.evidence) return [`${where}: evidence must be a list of at most ${LIMITS.evidence}`];
-  const paths = new Set(input.files.map(file => file.path));
+  const patches = new Map(input.files.map(file => [file.path, file.patch]));
   const bodies = { 'pr-body': input.pullRequest.body, 'issue-body': input.issue.body };
   return evidence.flatMap((item, index) => {
     const at = `${where}.evidence[${index}]`;
     if (!isObject(item)) return [`${at}: not an object`];
     if ('path' in item) {
       if (!keysAre(item, ['path', 'line'])) return [`${at}: unexpected field`];
-      if (!paths.has(item.path)) return [`${at}: ${item.path} is not a provided file`];
-      return Number.isSafeInteger(item.line) && item.line > 0 ? [] : [`${at}: line must be a positive integer`];
+      if (!patches.has(item.path)) return [`${at}: ${item.path} is not a provided file`];
+      if (!Number.isSafeInteger(item.line) || item.line < 1) return [`${at}: line must be a positive integer`];
+      return includesNewLine(patches.get(item.path), item.line) ? [] : [`${at}: line is not a provided new-file line`];
     }
     if (!keysAre(item, ['source', 'quote']) || !QUOTE_SOURCES.includes(item.source)) return [`${at}: invalid quote source`];
     if (!text(item.quote, LIMITS.quote)) return [`${at}: quote must be 1 to ${LIMITS.quote} characters`];
@@ -191,14 +208,19 @@ export function validateReport(raw, input, rubric) {
 }
 
 /** Model text in the comment: one line, no mention, no HTML, no fence, no marker. */
+function plainLine(value) {
+  return String(value).replace(/\s+/g, ' ').replace(/`/g, "'").trim();
+}
+
 export function neutralize(value) {
-  return String(value).replace(/\s+/g, ' ').replace(/[<>]/g, '').replace(/`/g, "'")
-    .replace(/@(?=\w)/g, '@\u200b').trim();
+  // Character references are rendered as text and do not form Markdown links or references.
+  return plainLine(value).replace(/[@#]/g, "$&\u200b")
+    .replace(/[\p{P}\p{S}]/gu, character => `&#${character.codePointAt(0)};`);
 }
 
 function evidenceText(evidence) {
   return evidence.map(item => 'path' in item
-    ? `\`${neutralize(item.path)}:${item.line}\``
+    ? `\`${plainLine(item.path)}:${item.line}\``
     : `${item.source} "${neutralize(item.quote)}"`).join(', ');
 }
 
