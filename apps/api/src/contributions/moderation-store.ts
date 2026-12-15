@@ -29,9 +29,9 @@ interface DecisionRow {
 export function postgresModeration(pool: Pick<Pool, 'query'>) {
   const projection = 'id, proposal, status, created_at AS "createdAt", revision';
   return {
-    async list(status: ContributionStatus | null) {
+    async list(status: ContributionStatus | "resolved" | null) {
       const result = await pool.query<ProposalRow>(`SELECT ${projection} FROM editorial.contribution
-        WHERE ($1::text IS NULL OR status = $1) ORDER BY created_at DESC, id LIMIT 100`, [status]);
+        WHERE ($1::text IS NULL OR status = $1 OR ($1 = 'resolved' AND status IN ('approved', 'rejected', 'published'))) ORDER BY created_at DESC, id LIMIT 100`, [status]);
       return result.rows;
     },
     async detail(id: string) {

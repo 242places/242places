@@ -43,9 +43,9 @@ export function registerModeration(
   app.get('/staff/contributions', read, async (request, reply) => {
     const { status = 'pending' } = request.query as { status?: unknown };
     const selected = reviewStatuses.find(value => value === status);
-    if (!selected && status !== 'all') return fail(request, reply, 400, 'INVALID_STATUS', 'Invalid contribution status');
+    if (!selected && status !== 'all' && status !== 'resolved') return fail(request, reply, 400, 'INVALID_STATUS', 'Invalid contribution status');
     try {
-      return { items: (await store.list(selected ?? null)).map(summary) };
+      return { items: (await store.list(status === 'resolved' ? 'resolved' : selected ?? null)).map(summary) };
     } catch {
       return unavailable(request, reply);
     }

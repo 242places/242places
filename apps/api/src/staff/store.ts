@@ -3,8 +3,8 @@ export interface Queryable {
   query<Row extends object = Record<string, unknown>>(text: string, values?: unknown[]): Promise<{ rows: Row[] }>;
 }
 
-export type StaffRole = 'reviewer' | 'publisher';
-const ROLES: readonly string[] = ['reviewer', 'publisher'] satisfies StaffRole[];
+export type StaffRole = 'reviewer' | 'publisher' | 'access-admin';
+const ROLES: readonly string[] = ['reviewer', 'publisher', 'access-admin'] satisfies StaffRole[];
 
 export interface StaffMember {
   memberId: string;
