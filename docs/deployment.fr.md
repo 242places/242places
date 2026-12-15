@@ -16,11 +16,21 @@ Utilisez la racine du dépôt comme dossier de compilation, un service web Node 
 | `NODE_VERSION` | `24.18.0` |
 | `NODE_ENV` | `production` |
 | `PORT` | Fourni par Render |
+| `API_RATE_LIMIT_MAX` | `600` (voir [Limite de débit](#limite-de-débit)) |
 
 Le référentiel est inclus dans Git : aucune base, disque, récupération à l’exécution ou variable secrète privée n’est nécessaire. Les dépendances de développement servent à compiler le cœur, l’API et le web. Le superviseur expose Next.js sur `0.0.0.0`, garde Fastify en boucle locale et transmet les signaux d’arrêt aux deux processus.
 
 Le service de production suit `main` et se déploie automatiquement uniquement après le succès des contrôles CI. Les PR de tâche ciblent `dev` ; les livraisons revues vont de `dev` à `main`. Appliquer les commandes du site combiné est un changement distinct de configuration de livraison. Conservez les protections du dépôt. Un service web gratuit peut se mettre en veille ; la première requête peut prendre plus de temps.
 
-Vérifiez un déploiement terminé à l’état `live`, les redirections de racine/langue, une vraie réponse `/v1/congo`, `/v1/dataset`, les deux langues de documentation et `/health/ready`. La création du service ou l’acceptation du déclenchement ne prouve pas sa disponibilité.
+Vérifiez un déploiement terminé à l’état `live`, les redirections de racine/langue, une vraie réponse `/v1/congo`, `/v1/dataset`, les deux langues de documentation, `/health/ready` et `npm run deployment:check -- https://two42places.onrender.com`. La création du service ou l’acceptation du déclenchement ne prouve pas sa disponibilité.
 
 Ces réglages sont ceux de la production combinée. Voir [le guide du site](website.fr.md) pour le port interne, l’arrêt coordonné, l’origine du proxy à la compilation, le SEO et la limite de débit agrégée. La racine ouvre le frontend public ; `/docs` et `/v1` restent accessibles. Vérifiez également `/robots.txt`, `/sitemap.xml` et `/fr/opengraph-image` après déploiement.
+
+## Limite de débit
+
+Réglez `API_RATE_LIMIT_MAX=600` sur le service de production : 600 requêtes par minute, pour qu’un client à 10 requêtes par seconde ne soit pas limité. Sans cette variable, Fastify revient à la valeur de développement, 60, que la production renvoie encore tant que la variable n’est pas appliquée.
+
+- **Portée : agrégée.** Fastify ne voit que la passerelle en boucle locale : tous les visiteurs et clients de l’API partagent les mêmes 600 requêtes par minute. Un client qui en envoie davantage bloque encore les autres jusqu’à la fin de la fenêtre. Une limite par client demande une adresse transmise et vérifiée par la passerelle ; elle n’est pas encore activée ([#85](https://github.com/242places/242places/issues/85)).
+- **Justification : un test de charge local.** `npm run build:site && npm run test:load` démarre le site compilé en boucle locale avec `API_RATE_LIMIT_MAX=600` et envoie 10 requêtes par seconde pendant 60 secondes sur des routes `/v1`. Il échoue à la moindre réponse `429`, à la moindre requête en échec, ou si la latence p95 atteint 300 ms. Ne lancez jamais de test de charge contre le service de production partagé.
+- **Procédure de changement.** Un mainteneur ayant accès au service Render modifie `API_RATE_LIMIT_MAX` dans Environment, redéploie, puis lance `npm run deployment:check -- https://two42places.onrender.com`. Le contrôle envoie une requête à `/v1/communes` et échoue si `X-RateLimit-Limit` est absent, vaut 60 ou est inférieur à 600. Pour monter la valeur, refaites un test de charge au nouveau budget et mettez cette section à jour.
+- **Limites.** Le compteur est en mémoire et par processus : chaque instance Render ou redémarrage a son propre budget.
