@@ -30,11 +30,12 @@ function mount(count: number, locale: "fr" | "en" = "fr") {
       photos={photos.slice(0, count)}
       locale={locale}
       placeName="Lieu exemple"
+      contributionHref="/fr/contribute?place=synthetic-place#contribution-photos"
     />,
   );
   return userEvent.setup();
 }
-test("an unphotographed place has an honest noninteractive placeholder", () => {
+test("an unphotographed place links to its contribution form", () => {
   mount(0);
   assert.ok(
     screen.getByRole("heading", {
@@ -42,6 +43,8 @@ test("an unphotographed place has an honest noninteractive placeholder", () => {
     }),
   );
   assert.equal(screen.queryByRole("button"), null);
+  assert.equal(screen.getByRole("link", { name: "Ajouter des photos" }).getAttribute("href"),
+    "/fr/contribute?place=synthetic-place#contribution-photos");
 });
 for (const count of [1, 2, 3])
   test(`${count} photos are all individually accessible without a misleading overflow count`, () => {
@@ -53,6 +56,7 @@ for (const count of [1, 2, 3])
           name: `Ouvrir la photo ${i} sur ${count}`,
         }),
       );
+    assert.equal(Boolean(screen.queryByRole("link", { name: "Ajouter des photos" })), count < 3);
     assert.equal(screen.queryByText(/^\+\d+$/), null);
   });
 test("overflow counts only photos beyond the three full previews and opens the first extra photo", async () => {
@@ -73,6 +77,7 @@ test("a fourth photo uses a precise +1 tile, and a single-photo viewer has no na
   mount(4);
   assert.ok(screen.getByRole("button", { name: "Voir l’autre photo" }));
   assert.ok(screen.getByText("+1"));
+  assert.equal(screen.queryByRole("link", { name: "Ajouter des photos" }), null);
   cleanup();
   const user = mount(1);
   await user.click(

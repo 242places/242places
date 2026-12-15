@@ -112,6 +112,7 @@ export default async function PlacePage({
       </div>
       <PlaceGallery
         photos={placePhotos(id)}
+        contributionHref={`/${locale}/contribute?place=${encodeURIComponent(id)}#contribution-photos`}
         placeName={place.name}
         locale={locale}
       />

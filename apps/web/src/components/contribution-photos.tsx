@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Input } from "./ui/input";
+import { useEffect, useRef, useState } from "react";
+import { ImageIcon, UploadIcon, XIcon } from "lucide-react";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { text, type Locale } from "@/lib/i18n";
@@ -15,7 +15,7 @@ function PhotoPreview({ file }: { file: File }) {
     setUrl(preview);
     return () => URL.revokeObjectURL(preview);
   }, [file]);
-  return url && <img src={url} alt="" className="aspect-[4/3] w-full rounded-md object-cover" />;
+  return url && <img src={url} alt="" className="aspect-square w-full rounded-md object-cover" />;
 }
 
 export function ContributionPhotos({ locale, files, onChange, accepted, onAccept, readOnly }: {
@@ -29,48 +29,103 @@ export function ContributionPhotos({ locale, files, onChange, accepted, onAccept
   const [error, setError] = useState(false);
   const heading = text(locale, "Photos du lieu", "Place photos");
 
+  const fileInput = useRef<HTMLInputElement>(null);
+  const dragDepth = useRef(0);
+  const [dragging, setDragging] = useState(false);
+
+  function addFiles(selected: File[]) {
+    if (!selected.length) return;
+    const next = [...files, ...selected];
+    if (next.length > 3 || selected.some(file => !file.size || (file.type && !formats.has(file.type))) ||
+      next.reduce((total, file) => total + file.size, 0) > 6 * 1024 * 1024) {
+      setError(true);
+      return;
+    }
+    setError(false);
+    onChange(next);
+    onAccept(false);
+  }
+
+  const grid = !!files.length && (
+    <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      {files.map((file, index) => (
+        <li key={index} className="relative min-w-0">
+          <PhotoPreview file={file} />
+          <p className="mt-1 truncate text-xs text-muted-foreground" title={file.name}>{file.name}</p>
+          {!readOnly && <Button type="button" size="icon" variant="outline"
+            className="absolute -top-2 -right-2 size-8 rounded-full border-2 border-background"
+            aria-label={text(locale, "Retirer ", "Remove ") + file.name}
+            onClick={() => {
+              onChange(files.filter((_, slot) => slot !== index));
+              setError(false);
+            }}><XIcon aria-hidden="true" /></Button>}
+        </li>
+      ))}
+    </ul>
+  );
+  const browse = (label: string) => (
+    <Button type="button" variant="outline" disabled={files.length >= 3} onClick={() => fileInput.current?.click()}>
+      <UploadIcon aria-hidden="true" />
+      {label}
+    </Button>
+  );
+
   if (readOnly && files.length === 0) return null;
   return (
-    <fieldset className="min-w-0 space-y-3">
+    <fieldset id="contribution-photos" className="min-w-0 scroll-mt-24 space-y-3">
       <legend className="font-semibold">{heading}</legend>
-      {!readOnly && <>
-        <p id="contribution-photo-help" className="text-sm text-muted-foreground">
-          {text(locale, "Facultatif · jusqu’à 3 photos JPEG, PNG ou WebP, 6 Mio au total. Elles seront envoyées avec la proposition.",
-            "Optional · up to 3 JPEG, PNG or WebP photos, 6 MiB total. They will be sent with your proposal.")}
-        </p>
-        <Input type="file" multiple accept="image/jpeg,image/png,image/webp" aria-label={heading}
-          aria-describedby="contribution-photo-help" className="h-auto min-h-11" onChange={(event) => {
-            const selected = Array.from(event.currentTarget.files ?? []);
-            event.currentTarget.value = "";
-            if (!selected.length) return;
-            const next = [...files, ...selected];
-            if (next.length > 3 || selected.some(file => !file.size || (file.type && !formats.has(file.type))) ||
-              next.reduce((total, file) => total + file.size, 0) > 6 * 1024 * 1024) {
-              setError(true);
-              return;
-            }
-            setError(false);
-            onChange(next);
-            onAccept(false);
-          }} />
+      {readOnly ? grid : <>
+        {/* Drop zone and preview grid adapted from coss Origin comp-546. */}
+        <div
+          className="relative flex min-h-52 flex-col justify-center gap-4 rounded-xl border border-input border-dashed p-4 transition-colors has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ring data-[dragging=true]:bg-accent/50"
+          data-dragging={dragging || undefined}
+          onDragEnter={(event) => {
+            event.preventDefault();
+            dragDepth.current++;
+            setDragging(true);
+          }}
+          onDragLeave={() => {
+            dragDepth.current = Math.max(0, dragDepth.current - 1);
+            if (!dragDepth.current) setDragging(false);
+          }}
+          onDragOver={event => event.preventDefault()}
+          onDrop={(event) => {
+            event.preventDefault();
+            dragDepth.current = 0;
+            setDragging(false);
+            addFiles(Array.from(event.dataTransfer.files));
+          }}
+        >
+          <input ref={fileInput} type="file" multiple accept="image/jpeg,image/png,image/webp" aria-label={heading}
+            aria-describedby="contribution-photo-help" className="sr-only" onChange={(event) => {
+              addFiles(Array.from(event.currentTarget.files ?? []));
+              event.currentTarget.value = "";
+            }} />
+          {files.length ? (
+            <>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium">{text(locale, "Photos sélectionnées", "Selected photos")} ({files.length}/3)</p>
+                {browse(text(locale, "Ajouter des photos", "Add photos"))}
+              </div>
+              {grid}
+            </>
+          ) : (
+            <div className="flex flex-col items-center gap-2 text-center">
+              <span className="grid size-11 place-items-center rounded-full border border-input bg-background">
+                <ImageIcon aria-hidden="true" size={18} />
+              </span>
+              <p className="text-sm font-medium">{text(locale, "Glissez vos photos ici", "Drop your photos here")}</p>
+              {browse(text(locale, "Sélectionner des photos", "Select photos"))}
+            </div>
+          )}
+          <p id="contribution-photo-help" className="text-center text-xs text-muted-foreground">
+            {text(locale, "JPEG, PNG ou WebP · 3 photos et 6 Mio au total.", "JPEG, PNG or WebP · 3 photos and 6 MiB total.")}
+          </p>
+        </div>
         {error && <p role="alert" className="contribution-error">
           {text(locale, "Vérifiez le format, le nombre et le poids total de vos photos.", "Check the format, count and total size of your photos.")}
         </p>}
       </>}
-      {!!files.length && <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {files.map((file, index) => (
-          <li key={index} className="min-w-0 space-y-1 rounded-md border border-border p-2">
-            <PhotoPreview file={file} />
-            <p className="truncate text-sm" title={file.name}>{file.name}</p>
-            {!readOnly && <Button type="button" size="sm" variant="outline"
-              aria-label={text(locale, "Retirer ", "Remove ") + file.name}
-              onClick={() => {
-                onChange(files.filter((_, slot) => slot !== index));
-                setError(false);
-              }}>{text(locale, "Retirer", "Remove")}</Button>}
-          </li>
-        ))}
-      </ul>}
       {!readOnly && !!files.length && <div className="contribution-permission">
         <Checkbox id="own-contribution-photos" required checked={accepted}
           onCheckedChange={value => onAccept(value === true)} />
