@@ -3,6 +3,7 @@ import { cache } from "react";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { createCatalogCache } from "./catalog-cache";
+import { featuredCities } from "./discovery-cities";
 // Load the local Node SDK natively: its file-relative catalog paths must not be rewritten by the web bundler.
 const { loadCatalog, placeSummary, placeAncestors, discoverPlaces, editionCatalog, editionDigest } =
   createRequire(join(process.cwd(), "package.json"))(
@@ -33,23 +34,7 @@ export async function overview() {
     departments: c.resources.departments,
     coverage: c.coverage,
     version: c.metadata.datasetVersion,
-    featured: (["brazzaville", "pointe-noire", "dolisie"] as const).map(
-      (key, index) => {
-        const name = ["Brazzaville", "Pointe-Noire", "Dolisie"][index];
-        const city = c.resources.communes.find((row) => row.name === name)!;
-        const coverage = c.coverage.communes.find((row) => row.id === city.id)!;
-        return {
-          key,
-          id: city.id,
-          name: city.name,
-          department: c.resources.departments.find(
-            (row) => row.id === city.departmentId,
-          )!.name,
-          arrondissements: coverage.arrondissements,
-          neighborhoods: coverage.namedNeighborhoods,
-        };
-      },
-    ),
+    featured: featuredCities(c),
   };
 }
 export async function details(id: string) {
