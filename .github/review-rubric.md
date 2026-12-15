@@ -34,11 +34,11 @@ Report `scope` when the pull request changes an area that the linked issue did n
 
 ### 4. Code shape
 
-Report `code-shape` for a changed function that is longer than 60 lines, the limit used by `242[gate]` (#79), or that mixes several treatments, such as reading input, deciding and writing output in one body. Cite the function's first line.
+Report `code-shape` for a changed function that is longer than 60 lines, the limit used by `242[gate]` (#79), or that mixes several treatments, such as reading input, deciding and writing output in one body. Cite its declaration if shown, or another visible line that supports the finding.
 
 ## Evidence
 
-Evidence is either a location in a changed file, given as `path` and `line`, or an exact quote of at most 200 characters from the pull request body or the issue body. A quote must appear word for word in that body. A path must be one of the files provided.
+Evidence is either a location in a changed file, given as `path` and `line`, or an exact quote of at most 200 characters from the pull request body or the issue body. A quote must appear word for word in that body. A file location must cite a new-side line visible in the provided patch, including context lines. Omitted, truncated-away and deleted lines cannot be cited.
 
 ## Report
 
