@@ -36,9 +36,13 @@ function PlaceContext({ locale, place, isParent }: {
   place?: ContributionPlace;
   isParent: boolean;
 }) {
-  const ancestry = place?.ancestors
-    .filter((ancestor) => ancestor.resource !== "countries")
-    .map((ancestor) => ancestor.name);
+  const ancestors = place?.ancestors.filter((ancestor) => ancestor.resource !== "countries") ?? [];
+  const ancestry = ancestors.map((ancestor, index) => {
+    const sameName = ancestors.some((candidate, other) => other !== index && candidate.name === ancestor.name);
+    return sameName
+      ? `${ancestor.name} (${label(ancestor.resource, locale)})`
+      : ancestor.name;
+  });
   return (
     <aside className="contribution-context">
       <h2>{isParent ? text(locale, "Territoire de rattachement", "Parent territory") : text(locale, "Fiche actuelle", "Current place record")}</h2>
@@ -50,7 +54,7 @@ function PlaceContext({ locale, place, isParent }: {
               {label(place.resource, locale)}
             </span>
           </div>
-          {!!ancestry?.length && <p>{ancestry.join(" › ")}</p>}
+          {!!ancestry.length && <p>{ancestry.join(" › ")}</p>}
           <Link className="contribution-link" href={`/${locale}/places/${place.id}`}>
             {text(locale, "Voir la fiche", "View place")} <ArrowUpRight size={16} />
           </Link>

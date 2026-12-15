@@ -1,8 +1,9 @@
 .contribution-page {
   padding-block: clamp(2.25rem, 6vw, 5rem);
 }
-.contribution-intro {
-  margin-bottom: 2.5rem;
+.page-head.contribution-intro {
+  margin-bottom: 2rem;
+  padding-block: 0;
 }
 .contribution-link {
   display: inline-flex;
