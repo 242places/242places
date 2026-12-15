@@ -19,7 +19,7 @@ test('public reads, downloads and conditional caching follow the active revision
   };
   const a = make('edition-a',true), b = make('edition-b',false);
   let active: PublishedSnapshot | undefined = a;
-  const app = await buildApp({ editionSource: {
+  const app = await buildApp({ rateLimitMax: 5, editionSource: {
     async current() { if (!active) throw new Error(); return active; },
     async get(id) { return [a,b].find(snapshot => snapshot.id === id); },
   } });
@@ -29,6 +29,11 @@ test('public reads, downloads and conditional caching follow the active revision
   assert.equal(first.json().meta.datasetVersion, a.id);
   assert.equal(first.json().data[0].id, eligible.id);
   assert.match(first.headers['cache-control']!, /max-age=0/);
+  for (let index = 0; index < 6; index++) {
+    const edition = await app.inject('/v1/edition');
+    assert.equal(edition.statusCode, 200);
+    assert.equal(edition.body, a.payload);
+  }
   const unchanged = await app.inject({ url: departmentList, headers: { 'if-none-match': first.headers.etag! } });
   assert.equal(unchanged.statusCode,304);
   active=b;
@@ -47,6 +52,7 @@ test('public reads, downloads and conditional caching follow the active revision
   const head = await app.inject({method:'HEAD',url:departmentList});
   assert.equal(head.headers['x-242places-edition'], a.id);
   assert.equal(head.headers.etag,first.headers.etag);
+  assert.equal((await app.inject(departmentList)).statusCode,429);
   active=undefined;
-  assert.equal((await app.inject('/v1/dataset')).statusCode,503);
+  assert.equal((await app.inject({ url: '/v1/dataset', remoteAddress: '192.0.2.1' })).statusCode,503);
 });

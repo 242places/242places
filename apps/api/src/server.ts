@@ -19,6 +19,7 @@ let pool: pg.Pool | undefined;
 let staff: StaffRouteOptions | undefined;
 if (access.config) {
   pool = new pg.Pool({ connectionString: access.config.databaseUrl, max: 5 });
+  pool.on('error', () => console.warn('Staff database connection closed'));
   staff = { config: access.config, store: new PgStaffStore(pool), oidc: new OidcClient(access.config), moderation: postgresModeration(pool), placeDrafts: postgresPlaceDrafts(pool), staffCatalog: postgresStaffCatalog(pool), accessManagement: postgresStaffAccess(pool) };
 }
 const intake = contributionAccess(process.env);

@@ -66,7 +66,8 @@ export function registerPublishedReads(app: FastifyInstance, source: EditionSour
         .send(errorBody(request, 'EDITION_UNAVAILABLE', 'The public edition is temporarily unavailable'));
     }
   });
-  app.get('/v1/edition', { schema: { hide: true } }, async (request, reply) => {
+  // Server-rendered pages share an API origin and must not consume the public API quota.
+  app.get('/v1/edition', { schema: { hide: true }, config: { rateLimit: false } }, async (request, reply) => {
     const current = request.published!;
     return reply.header('Cache-Control', 'no-store').header('X-Content-SHA256', current.sha256)
       .type('application/json; charset=utf-8').send(current.payload);

@@ -19,5 +19,6 @@ export function contributionAccess(env: NodeJS.ProcessEnv): {
     return { invalid: true };
   }
   const pool = new Pool({ connectionString, max: 3, connectionTimeoutMillis: 3000 });
+  pool.on('error', () => console.warn('Contribution database connection closed'));
   return { options: { store: postgresContributions(pool), receiptSecret }, close: () => pool.end() };
 }
