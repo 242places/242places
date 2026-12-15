@@ -27,3 +27,9 @@ Après l’initialisation et les migrations, renseignez `EDITORIAL_MIGRATION_DAT
 Relancez la commande pour vérifier l’édition. Elle renvoie `unchanged` et conserve les corrections éditoriales ultérieures. Tout changement de contenu d’une édition déjà importée est rejeté. Les UUID publics peuvent être partagés. Les opérations privées exigent une autorisation côté serveur et le suivi privé d’une contribution utilise un code distinct.
 
 Lancez `node --test database/reference.test.mjs` pour tester le moteur PostgreSQL embarqué. En CI, le même test utilise `DATABASE_URL` et une base jetable sur le serveur Compose.
+
+## Points d’intérêt et observations géographiques
+
+Réservez un UUID dans `editorial.place_identity` avant de créer un point d’intérêt. Le lieu doit être rattaché à une unité administrative. L’adresse et la localisation peuvent rester inconnues. Un lieu approuvé doit avoir une catégorie principale et peut avoir des catégories secondaires. Utilisez la valeur courante de `primary_category_key` du lieu pour renseigner les catégories secondaires. PostgreSQL répercute les changements de catégorie principale et refuse un doublon entre cette catégorie et les catégories secondaires.
+
+Conservez les preuves de localisation et de limite dans `editorial.geographic_observation`. Chaque observation concerne une unité administrative ou un point d’intérêt. Les points et polygones utilisent le SRID 4326. Pour remplacer une observation approuvée, marquez-la comme historique et insérez sa nouvelle révision active dans la même transaction. Le test d’intégration vérifie les contraintes, la conservation de l’historique et l’index spatial des points actifs.

@@ -36,6 +36,7 @@ wait "$first"
 wait "$second"
 sql -f migrate.sql
 [[ "$(value "SELECT count(*) FROM migration.applied WHERE version='001'")" == 1 ]]
+sql -f poi-test.sql
 sql <<'SQL'
 SET ROLE places_migrator;
 CREATE TABLE editorial.probe (id integer PRIMARY KEY);

@@ -27,3 +27,9 @@ After bootstrap and migrations, set `EDITORIAL_MIGRATION_DATABASE_URL` in the sh
 Run the same command again to verify the edition. It reports `unchanged` and leaves later editorial corrections intact. Modified contents for an already imported edition are rejected. Public UUIDs are shareable references. Private operations require server-side authorization, and private contribution tracking uses a separate credential.
 
 Run `node --test database/reference.test.mjs` for the embedded PostgreSQL check. CI also runs it with `DATABASE_URL` and a disposable database on the Compose server.
+
+## Draft places and geographic observations
+
+Allocate a UUID in `editorial.place_identity` before creating a point of interest. A POI needs an administrative anchor and may omit its address and location. Approved POIs require one primary category and may have additional categories. Set secondary categories using the current `primary_category_key` from the POI row. PostgreSQL carries later primary category changes to those rows and rejects a duplicate primary and secondary category.
+
+Store location and boundary evidence in `editorial.geographic_observation`. Each observation targets one administrative unit or one POI. Point and polygon geometries use SRID 4326. Replace an approved observation by marking it historical and inserting a new current revision in the same transaction. The database integration test exercises the constraints, historical retention and the current-point spatial index.
