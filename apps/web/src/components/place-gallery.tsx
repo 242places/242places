@@ -116,12 +116,14 @@ export function PlaceGallery({
             {tile(2)}
             <button
               className="gallery-more"
+              // The accessible name starts with the visible "+N" (WCAG 2.5.3).
               aria-label={
-                fr
+                `+${photos.length - 3}, ` +
+                (fr
                   ? photos.length === 4
-                    ? "Voir l’autre photo"
-                    : `Voir les ${photos.length - 3} autres photos`
-                  : `View ${photos.length - 3} more ${photos.length === 4 ? "photo" : "photos"}`
+                    ? "voir l’autre photo"
+                    : `voir les ${photos.length - 3} autres photos`
+                  : `view ${photos.length - 3} more ${photos.length === 4 ? "photo" : "photos"}`)
               }
               onClick={(event) => open(3, event.currentTarget)}
             >

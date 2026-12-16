@@ -60,7 +60,7 @@ test("overflow counts only photos beyond the three full previews and opens the f
   assert.ok(screen.getByText("+3"));
   assert.equal(screen.getAllByRole("button").length, 4);
   await user.click(
-    screen.getByRole("button", { name: "Voir les 3 autres photos" }),
+    screen.getByRole("button", { name: "+3, voir les 3 autres photos" }),
   );
   assert.ok(screen.getByRole("dialog", { name: "Photos de Lieu exemple" }));
   assert.ok(screen.getByText("4 / 6"));
@@ -71,7 +71,7 @@ test("overflow counts only photos beyond the three full previews and opens the f
 });
 test("a fourth photo uses a precise +1 tile, and a single-photo viewer has no navigation controls", async () => {
   mount(4);
-  assert.ok(screen.getByRole("button", { name: "Voir l’autre photo" }));
+  assert.ok(screen.getByRole("button", { name: "+1, voir l’autre photo" }));
   assert.ok(screen.getByText("+1"));
   cleanup();
   const user = mount(1);
