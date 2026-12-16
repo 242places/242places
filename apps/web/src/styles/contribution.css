@@ -1,0 +1,142 @@
+.contribution-page {
+  padding-block: clamp(2.25rem, 6vw, 5rem);
+}
+.page-head.contribution-intro {
+  margin-bottom: 2rem;
+  padding-block: 0;
+}
+.contribution-link {
+  display: inline-flex;
+  gap: .35rem;
+  align-items: center;
+  text-decoration: underline;
+  text-underline-offset: .2em;
+}
+.contribution-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: clamp(1.5rem, 4vw, 4rem);
+  align-items: start;
+}
+.contribution-form {
+  display: grid;
+  gap: 1.15rem;
+  min-width: 0;
+}
+.contribution-tracking {
+  max-width: 38rem;
+}
+.contribution-field {
+  display: grid;
+  gap: .35rem;
+}
+.contribution-field label {
+  font-weight: 600;
+}
+.contribution-field select,
+.contribution-field textarea,
+.contribution-field input {
+  width: 100%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--background);
+  padding: .55rem .75rem;
+  font-size: 1rem;
+  box-shadow: none;
+}
+.contribution-field select,
+.contribution-field input {
+  min-height: 2.75rem;
+}
+.contribution-field input:focus-visible {
+  outline: 2px solid var(--pin);
+  outline-offset: 2px;
+}
+.contribution-field textarea {
+  resize: vertical;
+}
+.contribution-field .place-autocomplete {
+  position: relative;
+}
+.contribution-field .suggestion-panel {
+  left: 0;
+  right: 0;
+  width: 100%;
+}
+.contribution-permission {
+  display: flex;
+  align-items: flex-start;
+  gap: .65rem;
+}
+.contribution-permission input {
+  margin-top: .3rem;
+  accent-color: var(--foreground);
+}
+.contribution-note {
+  font-size: .875rem;
+  margin-top: -.75rem;
+}
+.contribution-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: .75rem 1rem;
+}
+.contribution-actions p {
+  margin: 0;
+}
+.contribution-actions > button,
+.contribution-receipt > a {
+  min-height: 2.75rem;
+}
+.contribution-context {
+  background: var(--surface);
+  border-radius: var(--radius-lg);
+  padding: clamp(1.25rem, 3vw, 2.15rem);
+}
+.contribution-context h2 {
+  font-size: clamp(1.3rem, 2.25vw, 1.75rem);
+  margin: 0 0 1rem;
+}
+.contribution-place-name {
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  flex-wrap: wrap;
+}
+.contribution-place-name h3 {
+  font-size: clamp(1.45rem, 2.5vw, 2rem);
+  margin: 0;
+}
+.contribution-context .contribution-link {
+  margin-top: 1rem;
+}
+.contribution-receipt {
+  max-width: 45rem;
+}
+.contribution-summary dt,
+.contribution-receipt dt {
+  font-weight: 600;
+}
+.contribution-summary dd,
+.contribution-receipt dd {
+  margin: 0 0 .75rem;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.contribution-error {
+  color: var(--pin-text);
+  font-weight: 600;
+  margin: 0;
+}
+.contribution-status {
+  background: var(--surface);
+  color: var(--foreground);
+  border-radius: var(--radius-md);
+  padding: .75rem 1rem;
+}
+@media (max-width: 760px) {
+  .contribution-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

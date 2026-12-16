@@ -47,3 +47,19 @@ export async function details(id: string) {
     ),
   };
 }
+
+export async function contributionPlace(id: string) {
+  const c = await catalog();
+  try {
+    const place = placeSummary(c, id);
+    if (place.resource === "countries") return;
+    return { ...place, ancestors: placeAncestors(c, id) };
+  } catch (error) {
+    if (
+      error instanceof Error &&
+      "code" in error &&
+      ["NOT_FOUND", "INVALID_QUERY"].includes(String(error.code))
+    ) return;
+    throw error;
+  }
+}

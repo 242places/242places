@@ -1,4 +1,5 @@
 import Fastify from 'fastify';
+import { registerContributions, type ContributionOptions } from './contributions/routes.ts';
 import { registerDiscoveryRoutes } from './routes/discovery.ts';
 import { loadCatalog, type GeographicCatalog } from '242places';
 import { registerErrors } from './plugins/errors.ts';
@@ -17,6 +18,7 @@ export interface AppOptions {
   trustedProxies?: false | string[];
   rateLimitMax?: number;
   repositoryFetch?: RepositoryFetch;
+  contributions?: ContributionOptions;
 }
 
 export async function buildApp(options: AppOptions = {}) {
@@ -43,5 +45,6 @@ export async function buildApp(options: AppOptions = {}) {
   registerReferenceRoutes(app, catalog);
   registerDiscoveryRoutes(app, catalog);
   registerRepository(app, options.repositoryFetch);
+  if (options.contributions) registerContributions(app, catalog, options.contributions);
   return app;
 }
