@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  DEFAULT_BUDGETS, REPORT_MARKER, buildPrompt, buildReviewInput, extractAcceptanceCriteria,
+  DEFAULT_BUDGETS, LIMITS, REPORT_MARKER, buildPrompt, buildReviewInput, extractAcceptanceCriteria,
   formatReport, loadRubric, neutralize, parseRubric, runReview, validateReport,
 } from '../.github/scripts/pr-review.mjs';
 
@@ -51,6 +51,38 @@ test('budgets cap files, patches and bodies, and list what was left out', () => 
   assert.deepEqual(reviewed.truncated, ['src/cli.ts', 'issue-body', 'pr-body']);
   const capped = input(fixture.pullRequest, fixture.files, { ...DEFAULT_BUDGETS, maxCriteria: 2 });
   assert.equal(capped.criteria.length, 2);
+  assert.deepEqual(capped.truncated, ['acceptance criteria after AC2']);
+  assert.match(formatReport(goodReport({ criteria: goodReport().criteria.slice(0, 2) }), capped),
+    /Not reviewed: acceptance criteria after AC2 &#40;truncated&#41;\./);
+  assert.deepEqual(input().truncated, [], 'criteria within the budget are not reported');
+});
+
+test('the total budget counts the bodies and the criteria before the patches', () => {
+  const reviewed = input();
+  const fixed = reviewed.issue.body.length + reviewed.pullRequest.body.length +
+    reviewed.criteria.reduce((sum, criterion) => sum + criterion.text.length, 0);
+  const firstPatch = reviewed.files[0]!.patch.length;
+  const tight = input(fixture.pullRequest, fixture.files, { ...DEFAULT_BUDGETS, maxTotalChars: fixed + firstPatch });
+  assert.deepEqual(tight.files.map(file => file.path), [reviewed.files[0]!.path]);
+  assert.deepEqual(tight.omitted, reviewed.files.slice(1).map(file => file.path));
+  const none = input(fixture.pullRequest, fixture.files, { ...DEFAULT_BUDGETS, maxTotalChars: fixed });
+  assert.deepEqual(none.files, []);
+});
+
+test('a cut never keeps half of an emoji', () => {
+  const issue = { ...fixture.issue, body: 'ab\u{1F600}cd' };
+  const reviewed = buildReviewInput({ issue, pullRequest: fixture.pullRequest, files: [] }, { ...DEFAULT_BUDGETS, maxBodyChars: 3 });
+  assert.equal(reviewed.issue.body, 'ab');
+  assert.ok(reviewed.truncated.includes('issue-body'));
+  const whole = buildReviewInput({ issue, pullRequest: fixture.pullRequest, files: [] }, { ...DEFAULT_BUDGETS, maxBodyChars: 4 });
+  assert.equal(whole.issue.body, 'ab\u{1F600}');
+});
+
+test('the rubric states the evidence limit that the validator enforces', () => {
+  assert.match(rubric.text, new RegExp(`at most ${LIMITS.evidence} evidence items`));
+  const tooMany = Array.from({ length: LIMITS.evidence + 1 }, () => ({ path: 'src/validate.ts', line: 2 }));
+  const report = goodReport({ criteria: [{ ...goodReport().criteria[0], evidence: tooMany }, ...goodReport().criteria.slice(1)] });
+  assert.equal(validateReport(JSON.stringify(report), input(), rubric).ok, false);
 });
 
 test('a prompt injection cannot change the rubric, the output contract or leave its data block', () => {

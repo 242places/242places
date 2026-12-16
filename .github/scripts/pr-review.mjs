@@ -48,13 +48,16 @@ export function extractAcceptanceCriteria(issueBody) {
 
 function clip(text, max) {
   const value = String(text ?? '');
-  return value.length <= max ? { text: value, truncated: false } : { text: value.slice(0, max), truncated: true };
+  if (value.length <= max) return { text: value, truncated: false };
+  // Never keep half of a surrogate pair, such as an emoji split at the budget.
+  const end = max > 0 && /[\uD800-\uDBFF]/.test(value[max - 1]) ? max - 1 : max;
+  return { text: value.slice(0, end), truncated: true };
 }
 
 /** Keep the changed files within budget, in a stable order, and record what was left out. */
-function budgetFiles(files, budgets) {
+function budgetFiles(files, budgets, used) {
   const kept = [], omitted = [], truncated = [];
-  let total = 0;
+  let total = used;
   for (const file of [...files].sort((a, b) => a.path.localeCompare(b.path))) {
     const patch = clip(file.patch, budgets.maxPatchChars);
     if (kept.length >= budgets.maxFiles || total + patch.text.length > budgets.maxTotalChars) {
@@ -68,14 +71,20 @@ function budgetFiles(files, budgets) {
   return { kept, omitted, truncated };
 }
 
-/** Everything the model may see, already cut to the budgets. */
+/**
+ * Everything the model may see, already cut to the budgets. `maxTotalChars` covers the bodies and
+ * the criteria first, then the patches that still fit.
+ */
 export function buildReviewInput({ issue, pullRequest, files }, budgets = DEFAULT_BUDGETS) {
-  const criteria = extractAcceptanceCriteria(issue.body).slice(0, budgets.maxCriteria);
+  const allCriteria = extractAcceptanceCriteria(issue.body);
+  const criteria = allCriteria.slice(0, budgets.maxCriteria);
   const issueBody = clip(issue.body, budgets.maxBodyChars);
   const prBody = clip(pullRequest.body, budgets.maxBodyChars);
-  const { kept, omitted, truncated } = budgetFiles(files, budgets);
+  const used = issueBody.text.length + prBody.text.length + criteria.reduce((sum, c) => sum + c.text.length, 0);
+  const { kept, omitted, truncated } = budgetFiles(files, budgets, used);
   if (issueBody.truncated) truncated.push('issue-body');
   if (prBody.truncated) truncated.push('pr-body');
+  if (allCriteria.length > criteria.length) truncated.push(`acceptance criteria after ${criteria.at(-1)?.id ?? 'AC0'}`);
   return {
     criteria,
     issue: { number: issue.number, title: String(issue.title ?? ''), body: issueBody.text },
