@@ -59,6 +59,12 @@ Cette revue classe chaque couche de l'édition `cg-reference-2026-11-14.1` selon
 - **Resteront publics (376 enregistrements) :** tous les enregistrements appuyés par un texte officiel, distribués avec le crédit indiqué. Ils forment une arborescence fermée : le parent de chacun est aussi public, donc le sous-ensemble n'a pas d'orphelin.
 - **Seront retirés (3 977 enregistrements) :** tous les villages, toutes les communautés rurales, 43 des 47 communautés urbaines et 554 des 782 quartiers. Les 22 quartiers de la colonne du rapport de drainage citent aussi la cascade ; aucun enregistrement ne repose sur le rapport seul. Les trois districts connus seulement par la cascade (Mouyondzi, Okoyo, Tchiamba-Nzassi) seront retirés avec leurs descendants.
 
+### Projection publique du référentiel `cg-reference-2026-11-14.2`
+
+La [décision par source dans la #49](https://github.com/242places/242places/issues/49) applique la politique de preuve de la #83 à quatre sources officielles supplémentaires. La [loi de 2011](https://www.sgg.cg/JO/2011/congo-jo-2011-21.pdf), le [décret 2025-183](https://www.sgg.cg/textes-officiels/decrets/2025/congo-decret-2025-183.pdf) et l’[arrêté 1415/2025](https://www.sgg.cg/textes-officiels/arretes/2025/congo-arrete-2025-1415.pdf) documentent les districts de Mouyondzi, d’Okoyo et de Tchiamba-Nzassi. Le [Journal officiel n° 22 de 2025](https://www.sgg.cg/JO/2025/congo-jo-2025-22.pdf) documente les 47 communautés urbaines par le décret 2025-184.
+
+La projection du site et de l’API compte 422 fiches admissibles contre 376 dans la première revue, avec 3 districts et 43 communautés urbaines supplémentaires. Elle publie les faits géographiques avec le crédit de leur source. Les nominations officielles établissent le nom et le type d’une localité, ainsi que son rattachement lorsque le texte l’indique. Les fiches uniquement appuyées par des sources `NOASSERTION` restent dans le référentiel éditorial. Le paquet et la CLI hors ligne livrent toujours le référentiel embarqué.
+
 ## Contributions des habitants
 
 Les propositions publiques (corrections, nouveaux lieux, observations) sont prévues. Ces règles s'appliqueront à leur ouverture.

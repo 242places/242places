@@ -49,17 +49,22 @@ test('the approved projection withholds undocumented records and private evidenc
   }, rows, [...sources, { id: unreviewedSource.id, detail: unreviewedSource }]),
   /explicit rights decision.*synthetic-official-source/i);
   const edition = approvedProjection('staging-test',reference,rows,sources);
-  assert.equal(edition.entities.length,376);
-  const withheldDistricts = ['Mouyondzi', 'Okoyo', 'Tchiamba-Nzassi'];
-  assert.deepEqual(reference.entities.filter(entity => entity.kind === 'district' &&
-    withheldDistricts.includes(entity.name)).map(entity => entity.name).sort(), withheldDistricts);
-  assert.ok(!edition.entities.some(entity => entity.kind === 'district' && withheldDistricts.includes(entity.name)));
+  assert.equal(edition.entities.length, 422);
+  const newlyDocumentedDistricts = ['Mouyondzi', 'Okoyo', 'Tchiamba-Nzassi'];
+  assert.deepEqual(edition.entities.filter(entity => entity.kind === 'district' &&
+    newlyDocumentedDistricts.includes(entity.name)).map(entity => entity.name).sort(), newlyDocumentedDistricts);
+  assert.equal(edition.coverage.referenceCounts['urban-community'], 47);
+  for (const id of ['arrete-1415-2025', 'decret-2025-183', 'jo-2011-21', 'jo-2025-22']) {
+    const source = input.sources.find(source => source.id === id);
+    assert.ok(edition.metadata.sources.some(published => published.url === source.url &&
+      published.attribution === source.attribution), id);
+  }
   const parentIds = new Set(edition.entities.map(entity => entity.parentId));
   const leaf = edition.entities.find(entity => !parentIds.has(entity.id));
   assert.ok(leaf);
   const archived = approvedProjection('archived',reference,rows.map(row =>
     row.id === leaf.id ? {...row, archived_at: '2026-12-15'} : row),sources);
-  assert.equal(archived.entities.length,375);
+  assert.equal(archived.entities.length, 421);
   assert.ok(!archived.entities.some(entity => entity.id === leaf.id));
   assert.equal(edition.coverage.referenceCounts.country,1);
   assert.doesNotMatch(JSON.stringify(edition), /private marker|submitterEmail|synthetic@example|NOASSERTION|rawLabel|locator/);
