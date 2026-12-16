@@ -183,11 +183,28 @@
   gap: 1rem;
   font-size: 0.95rem;
 }
+/* Connect each child to the level immediately above it. */
+.hierarchy-preview span:nth-child(2),
+.hierarchy-preview span:nth-child(3) {
+  position: relative;
+  padding-inline-start: var(--hierarchy-indent);
+}
 .hierarchy-preview span:nth-child(2) {
-  padding-left: 1rem;
+  --hierarchy-indent: 1.25rem;
 }
 .hierarchy-preview span:nth-child(3) {
-  padding-left: 2rem;
+  --hierarchy-indent: 2.5rem;
+}
+.hierarchy-preview span:nth-child(2)::before,
+.hierarchy-preview span:nth-child(3)::before {
+  content: "";
+  position: absolute;
+  inset-block-start: -0.85rem;
+  inset-inline-start: calc(var(--hierarchy-indent) - 1.1rem);
+  width: 0.85rem;
+  height: calc(0.85rem + 0.7em);
+  border-inline-start: 1px solid var(--muted);
+  border-block-end: 1px solid var(--muted);
 }
 .hierarchy-preview a {
   font-size: 0.75rem;

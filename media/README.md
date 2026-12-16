@@ -19,3 +19,11 @@ The private Cloudflare R2 bucket `242places-media` stages optimized candidates u
 This review branch serves the checked-in optimized WebP variants from `/media/`, so reviewers and CI can run without private R2 credentials. The original research downloads remain outside the repository. Original source URLs and SHA-256 hashes are recorded for reproducibility. Candidate derivatives use up to 384/768/1280px widths without upscaling; metadata is removed, no scene elements are changed, and the viewer preserves the entire frame. Thumbnails may crop through CSS. The existing city derivatives remain under `/images/`.
 
 The viewer provides the individual author, original source and license. CC BY/CC BY-SA terms continue to apply to photographs and their derivatives; the repository's MIT code license does not replace them. CC0 works retain source credits as provenance.
+
+## Contributor photos
+
+The form keeps files in the browser until final submission. PostgreSQL stores the proposal and its private WebP variants atomically. Apply migration 009 before enabling photo intake and review. Neither originals nor review variants are sent to R2 during review.
+
+A reviewer can undo removal while a proposal is pending or awaiting clarification. Schedule `database/purge-contribution-photos.sql` separately under the migration role to purge private variants removed or rejected for at least 30 days. This script does not delete R2 objects.
+
+The public gallery still reads the reviewed photo manifest. R2 promotion and automatic linkage to a published place depend on the editorial revision application workflow.

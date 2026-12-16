@@ -17,8 +17,10 @@ export function registerCache(app: FastifyInstance): void {
     }
     if (reply.statusCode !== 200 || !['GET', 'HEAD'].includes(request.method) ||
       !request.url.startsWith('/v1/') || (typeof payload !== 'string' && !Buffer.isBuffer(payload))) return payload;
+    if (String(reply.getHeader('Cache-Control') ?? '').includes('no-store')) return payload;
     const etag = `"${createHash('sha256').update(payload).digest('hex')}"`;
-    reply.header('ETag', etag).header('Cache-Control', 'public, max-age=300, must-revalidate');
+    reply.header('ETag', etag);
+    if (!reply.hasHeader('Cache-Control')) reply.header('Cache-Control', 'public, max-age=300, must-revalidate');
     if (matches(request.headers['if-none-match'], etag)) {
       reply.code(304);
       return '';

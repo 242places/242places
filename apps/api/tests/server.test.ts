@@ -4,6 +4,23 @@ import { setImmediate as nextTurn } from 'node:timers/promises';
 import { test } from 'node:test';
 import { installShutdown } from '../src/shutdown.ts';
 import { buildApp } from '../src/app.ts';
+import { Pool } from 'pg';
+import { contributionAccess } from '../src/contributions/config.ts';
+
+test('a lost idle contribution connection is handled without logging connection details', async t => {
+  const warning = t.mock.method(console, 'warn', () => {});
+  const on = t.mock.method(Pool.prototype, 'on');
+  const access = contributionAccess({
+    CONTRIBUTIONS_DATABASE_URL: 'postgres://test@127.0.0.1/places',
+    CONTRIBUTIONS_RECEIPT_SECRET: 'a'.repeat(64),
+  });
+  assert.ok(access.close);
+  t.after(access.close);
+  const pool = on.mock.calls.find(call => call.arguments[0] === 'error')?.this;
+  assert.ok(pool instanceof Pool);
+  assert.doesNotThrow(() => pool.emit('error', new Error('synthetic connection details')));
+  assert.deepEqual(warning.mock.calls.map(call => call.arguments), [['Contribution database connection closed']]);
+});
 
 test('SIGTERM drains once and removes shutdown listeners', async () => {
   const app = await buildApp();

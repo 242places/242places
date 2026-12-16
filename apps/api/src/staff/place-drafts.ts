@@ -1,0 +1,93 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
+import type { GeographicCatalog } from '242places';
+import { contributionInput, idempotencyKey, type ContributionInput } from '../contributions/input.ts';
+import { errorBody } from '../plugins/errors.ts';
+import { InvalidContributionPhoto, PhotoProcessorBusy, photoInputs, photoSubmissionLimit, processContributionPhotos, type ContributionPhoto } from '../contributions/photos.ts';
+import { editorialKinds } from './catalog.ts';
+import { publishedPhotosById } from './catalogue-photos.ts';
+import type { Queryable } from './store.ts';
+
+type DraftResult =
+  | { status: 'saved'; id: string }
+  | { status: 'conflict' | 'forbidden' | 'invalid'; id: null };
+
+export interface PlaceDraftStore {
+  save(actor: string, requestId: string, proposal: ContributionInput, photos?: ContributionPhoto[]): Promise<DraftResult>;
+}
+
+export function postgresPlaceDrafts(db: Queryable): PlaceDraftStore {
+  const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+  return {
+    async save(actor, requestId, proposal, photos = []) {
+      const input = JSON.stringify(proposal);
+      const variants = photos.flatMap((photo, index) => photo.variants.map(variant => ({
+        slot: index + 1, size: variant.size, width: variant.width, height: variant.height,
+        digest: photo.digest, image: variant.data.toString('base64'),
+      })));
+      const payload = photos.length ? JSON.stringify({ ...proposal, photos: photos.map(photo => photo.digest) }) : input;
+      const { rows: [row] } = await db.query<DraftResult>(
+        'SELECT outcome AS status, draft_id AS id FROM editorial.save_staff_proposal($1, $2, $3, $4, $5, $6, $7)',
+        [actor, randomUUID(), digest('staff-place-draft:' + actor + ':' + requestId),
+          digest(payload), randomBytes(32).toString('hex'), input, JSON.stringify(variants)],
+      );
+      if (!row) throw new Error('Place draft result unavailable');
+      return row;
+    },
+  };
+}
+
+interface Guards {
+  authenticate: preHandlerAsyncHookHandler;
+  reviewer: preHandlerAsyncHookHandler;
+  protect: preHandlerAsyncHookHandler;
+}
+
+export function registerPlaceDrafts(app: FastifyInstance, catalog: GeographicCatalog, store: PlaceDraftStore, guards: Guards): void {
+  app.post('/staff/places/drafts', {
+    onRequest: async (_request, reply) => { reply.header('Cache-Control', 'no-store'); },
+    schema: { hide: true },
+    bodyLimit: photoSubmissionLimit,
+    preHandler: [guards.authenticate, guards.reviewer, guards.protect],
+  }, async (request, reply) => {
+    const body = request.body;
+    const fields = typeof body === 'object' && body !== null && !Array.isArray(body)
+      ? body as Record<string, unknown> : {};
+    const { requestId, parentId, title, description, source, placeKind, placeId, photos, photoPermission, removedPhotoIds } = fields;
+    const key = idempotencyKey(requestId);
+    const proposal = contributionInput({ type: placeId === undefined ? 'new-place' : 'correction', permission: true, parentId, placeId, title, description, source }, catalog);
+    if (Object.keys(fields).some(field => !['requestId','parentId','title','description','source','placeKind','placeId','photos','photoPermission','removedPhotoIds'].includes(field)) ||
+      !key || !proposal || (photos !== undefined ? photoPermission !== true : photoPermission !== undefined) ||
+      (placeId !== undefined && placeKind !== undefined) || (placeKind !== undefined && !editorialKinds.some(kind => kind !== 'country' && kind === placeKind))) {
+      return reply.code(400).send(errorBody(request, 'INVALID_PLACE_DRAFT', 'A valid parent, title, description, source and request identifier are required'));
+    }
+    const removals = removedPhotoIds === undefined ? [] : removedPhotoIds;
+    if (!Array.isArray(removals) || removals.length > 32 ||
+      removals.some(id => typeof id !== 'string' || !/^[a-z0-9-]{1,96}$/.test(id)) ||
+      new Set(removals).size !== removals.length || (removals.length > 0 && !proposal.placeId)) {
+      return reply.code(400).send(errorBody(request, 'INVALID_PHOTO_REMOVAL', 'Invalid published photo selection'));
+    }
+    try {
+      if (removals.length && (await publishedPhotosById(proposal.placeId!, removals)).length !== removals.length)
+        return reply.code(400).send(errorBody(request, 'INVALID_PHOTO_REMOVAL', 'Invalid published photo selection'));
+      const images = await processContributionPhotos(photoInputs(photos));
+      const result = await store.save(request.staff!.session.memberId, key, { ...proposal,
+        ...(typeof placeKind === "string" ? { placeKind } : {}),
+        ...(removals.length ? { removedPhotoIds: removals.sort() } : {}),
+      }, images);
+      switch (result.status) {
+        case 'saved': return reply.code(201).send({ id: result.id });
+        case 'conflict': return reply.code(409).send(errorBody(request, 'PLACE_DRAFT_CONFLICT', 'Use a new request identifier for a different place draft'));
+        case 'forbidden': return reply.code(403).send(errorBody(request, 'STAFF_FORBIDDEN', 'Reviewer access required'));
+        case 'invalid': return reply.code(400).send(errorBody(request, 'INVALID_PLACE_DRAFT', 'Invalid place draft'));
+      }
+    } catch (error) {
+      if (error instanceof InvalidContributionPhoto)
+        return reply.code(400).send(errorBody(request, 'INVALID_CONTRIBUTION_PHOTO', 'Invalid photo files'));
+      if (error instanceof PhotoProcessorBusy)
+        return reply.code(503).send(errorBody(request, 'PHOTO_PROCESSOR_BUSY', 'Please retry later'));
+      request.log.warn('Place draft database unavailable');
+      return reply.code(503).send(errorBody(request, 'PLACE_DRAFTS_UNAVAILABLE', 'Please retry later'));
+    }
+  });
+}

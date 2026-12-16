@@ -1,3 +1,5 @@
+export type PhotoThumbnail = Pick<PlacePhoto, "id" | "src">;
+
 export type PlacePhoto = {
   id: string;
   placeId: string;
