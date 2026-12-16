@@ -12,7 +12,7 @@ npm run build:site
 npm run start:site
 ```
 
-Open http://localhost:3000 . The supervisor starts Next.js on `PORT` (3000 by default) and Fastify on loopback port 3001. Public `/v1/*`, `/docs/*`, `/openapi.json` and `/health/*` are forwarded to Fastify. Both processes stop together if either fails or the supervisor receives SIGTERM. The npm CLI remains independent.
+Open http://localhost:3000 . The supervisor starts Next.js on `PORT` (3000 by default) and Fastify on loopback port 3001. Public `/v1/*`, `/docs/*`, `/openapi.json` and `/health/*` are forwarded to Fastify. `/staff/*` is forwarded only when `STAFF_GATEWAY=1` is set for the Next.js process; it is off by default, so staff routes are not reachable through the public site unless enabled. Both processes stop together if either fails or the supervisor receives SIGTERM. The npm CLI remains independent.
 
 For frontend development, run the API on port 3001 in one terminal (`PORT=3001 npm run dev:api` with the shell's environment syntax), then `npm run dev:web`. If port 3001 is occupied, set `API_INTERNAL_ORIGIN=http://127.0.0.1:4101` before building Next.js, and `API_INTERNAL_PORT=4101` when starting the supervisor. Next rewrites are resolved at build time; keep these settings consistent. Never point the internal origin at an untrusted service.
 
