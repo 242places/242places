@@ -19,3 +19,11 @@ Ajoutez chaque migration SQL numérotée dans l’ordre dans `database/migrate.s
 Le test crée des bases jetables, vérifie la concurrence et les permissions, sauvegarde des données fictives avec `pg_dump -Fc` et les restaure avec `pg_restore --exit-on-error` dans une base créée depuis `template0`. Il vérifie les données et les droits restaurés avant nettoyage. Pour restaurer sur un nouveau cluster, créez d’abord les rôles collectifs et vérifiez la disponibilité de la même extension PostGIS. Après restauration, relancez le script bootstrap pour accorder les droits sur la base cible, puis relancez les migrations. Conservez sauvegardes et identifiants réels hors de Git.
 
 La cible hébergée est Render Managed PostgreSQL. Lors du provisionnement, vérifiez la version d’extension proposée pour la version majeure choisie et les privilèges d’initialisation du compte Render. L’API utilise encore son catalogue embarqué. [Extensions Render](https://render.com/docs/postgresql-extensions)
+
+## Importer le référentiel éditorial
+
+Après l’initialisation et les migrations, renseignez `EDITORIAL_MIGRATION_DATABASE_URL` dans le shell ou le gestionnaire de secrets avec une connexion dont le compte a reçu le rôle `places_migrator`. Depuis la racine du dépôt, lancez `node database/seed-reference.mjs`. L’import utilise ce rôle, le référentiel Congo et le registre d’identités du dépôt. Il écrit dans le schéma `editorial` la hiérarchie administrative, les sources, les preuves, les observations non résolues et les identités réservées, en une seule transaction. Le schéma `published` et la source de lecture de l’API publique restent inchangés.
+
+Relancez la commande pour vérifier l’édition. Elle renvoie `unchanged` et conserve les corrections éditoriales ultérieures. Tout changement de contenu d’une édition déjà importée est rejeté. Les UUID publics peuvent être partagés. Les opérations privées exigent une autorisation côté serveur et le suivi privé d’une contribution utilise un code distinct.
+
+Lancez `node --test database/reference.test.mjs` pour tester le moteur PostgreSQL embarqué. En CI, le même test utilise `DATABASE_URL` et une base jetable sur le serveur Compose.
