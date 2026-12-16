@@ -5,7 +5,7 @@ CREATE EXTENSION IF NOT EXISTS postgis;
 
 -- Group roles are cluster-wide. Run as the administrator of the dedicated cluster.
 SELECT format('CREATE ROLE %I NOLOGIN', name)
-FROM (VALUES ('places_migrator'), ('places_editor'), ('places_reader')) AS roles(name)
+FROM (VALUES ('places_migrator'), ('places_editor'), ('places_reader'), ('places_intake')) AS roles(name)
 WHERE NOT EXISTS (SELECT FROM pg_roles WHERE rolname = name)
 \gexec
 

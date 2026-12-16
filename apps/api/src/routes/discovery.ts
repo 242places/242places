@@ -46,7 +46,7 @@ export function registerDiscoveryRoutes(
         },
       },
     },
-    () => ({ data: catalog.resources.countries[0], meta: meta(catalog) }),
+    (request) => ({ data: (request.published?.catalog ?? catalog).resources.countries[0], meta: meta(request.published?.catalog ?? catalog) }),
   );
   app.get<{ Querystring: DiscoveryQuery }>(
     "/v1/search",
@@ -76,11 +76,11 @@ export function registerDiscoveryRoutes(
       },
     },
     (request) => {
-      const found = discoverPlaces(catalog, request.query);
+      const found = discoverPlaces(request.published?.catalog ?? catalog, request.query);
       return {
         data: found.data,
         meta: {
-          ...meta(catalog),
+          ...meta(request.published?.catalog ?? catalog),
           total: found.total,
           limit: found.limit,
           offset: found.offset,
@@ -104,10 +104,10 @@ export function registerDiscoveryRoutes(
     },
     (request) => ({
       data: {
-        ...placeSummary(catalog, request.params.id),
-        ancestors: placeAncestors(catalog, request.params.id),
+        ...placeSummary(request.published?.catalog ?? catalog, request.params.id),
+        ancestors: placeAncestors(request.published?.catalog ?? catalog, request.params.id),
       },
-      meta: meta(catalog),
+      meta: meta(request.published?.catalog ?? catalog),
     }),
   );
 }

@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { createRequire } from "node:module";
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -45,7 +46,8 @@ function launch(args, env) {
     if (!stopping) stop(code || 1);
   });
 }
-launch(["apps/api/dist/server.js"], { API_HOST: "127.0.0.1", PORT: apiPort });
+const editionToken = process.env.PUBLISHED_DATABASE_URL ? randomBytes(32).toString("hex") : undefined;
+launch(["apps/api/dist/server.js"], { API_HOST: "127.0.0.1", PORT: apiPort, PUBLISHED_EDITION_INTERNAL_TOKEN: editionToken });
 launch(
   [
     require.resolve("next/dist/bin/next"),
@@ -56,7 +58,12 @@ launch(
     "--port",
     port,
   ],
-  { API_INTERNAL_ORIGIN: "http://127.0.0.1:" + apiPort },
+    {
+    API_INTERNAL_ORIGIN: "http://127.0.0.1:" + apiPort,
+    PUBLISHED_EDITION_READS: process.env.PUBLISHED_DATABASE_URL ? "1" : "0",
+    PUBLISHED_EDITION_INTERNAL_TOKEN: editionToken,
+    PUBLISHED_DATABASE_URL: undefined,
+  },
 );
 process.on("SIGTERM", () => stop());
 process.on("SIGINT", () => stop());

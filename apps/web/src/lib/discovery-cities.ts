@@ -1,3 +1,5 @@
+import type { GeographicCatalog } from "242places";
+
 export type CityKey = "brazzaville" | "pointe-noire" | "dolisie";
 export type FeaturedPlace = {
   key: CityKey;
@@ -7,6 +9,19 @@ export type FeaturedPlace = {
   arrondissements: number;
   neighborhoods: number;
 };
+
+export function featuredCities(catalog: Pick<GeographicCatalog, "resources" | "coverage">): FeaturedPlace[] {
+  const names = { brazzaville: "Brazzaville", "pointe-noire": "Pointe-Noire", dolisie: "Dolisie" };
+  return cityAnchors.flatMap(({ key }) => {
+    const city = catalog.resources.communes.find(row => row.name === names[key]);
+    if (!city) return [];
+    const coverage = catalog.coverage.communes.find(row => row.id === city.id);
+    const department = catalog.resources.departments.find(row => row.id === city.departmentId);
+    if (!coverage || !department) return [];
+    return [{ key, id: city.id, name: city.name, department: department.name,
+      arrondissements: coverage.arrondissements, neighborhoods: coverage.namedNeighborhoods }];
+  });
+}
 // Coarse discovery anchors from Wikidata P625, not catalog geometry or a city-boundary test.
 export const cityAnchors = [
   {

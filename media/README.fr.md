@@ -19,3 +19,11 @@ Le bucket Cloudflare R2 privé `242places-media` conserve les variantes optimis�
 Pour la revue et la CI sans identifiants R2, cette branche sert les WebP versionnés depuis `/media/`. Les téléchargements originaux de recherche restent hors du dépôt. Le manifeste conserve URL source et SHA-256 pour la reproductibilité. Les variantes utilisent au maximum 384/768/1280px sans agrandissement ; les métadonnées sont retirées et aucun élément de la scène n’est modifié. La galerie plein écran conserve le cadrage intégral ; les vignettes peuvent être recadrées en CSS. Les photographies de villes existantes restent dans `/images/`.
 
 La galerie affiche auteur, source et licence de chaque image. Les licences CC BY/CC BY-SA des photographies et de leurs variantes restent applicables, indépendamment de la licence MIT du code. Les images CC0 conservent également leur provenance.
+
+## Photos proposées par les contributeurs
+
+Le formulaire conserve les fichiers dans le navigateur jusqu’à l’envoi final. Le compte d’admission inscrit la proposition et les variantes WebP privées dans une seule opération PostgreSQL. La migration 009 doit être appliquée avant d’activer l’envoi d’images et la revue. Les pièces jointes et les originaux ne sont pas envoyés à R2 pendant la revue.
+
+Pour la revue, ouvrez le dossier avec un compte habilité. Un retrait est réversible tant que le dossier est en attente ou que des précisions sont demandées. Le script `database/purge-contribution-photos.sql` est destiné à un job de maintenance avec le rôle de migration. Il supprime les copies privées retirées ou rejetées depuis au moins 30 jours. Planifier le job séparément sur l’environnement voulu. Il ne supprime aucun objet R2.
+
+Pour retirer une photo déjà publique, marquez-la dans « Modifier la fiche », puis soumettez la proposition à la revue. Une nouvelle édition publiée exclut les photos dont le retrait a été approuvé, uniquement pour les localités concernées. Le retour à une édition antérieure restaure leurs associations. Les fichiers WebP restent disponibles pour ces éditions et les autres fiches qui les utilisent. Le transfert automatique des nouvelles photos validées vers R2 reste à intégrer.

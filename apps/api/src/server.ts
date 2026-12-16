@@ -1,5 +1,11 @@
+import { postgresStaffCatalog } from './staff/catalog.ts';
+import { postgresPlaceDrafts } from './staff/place-drafts.ts';
+import { postgresStaffAccess } from './staff/access-management.ts';
 import pg from 'pg';
+import { postgresEditions } from './published.ts';
 import { buildApp } from './app.ts';
+import { contributionAccess } from './contributions/config.ts';
+import { postgresModeration } from './contributions/moderation-store.ts';
 import { readServerConfig } from './config.ts';
 import { installShutdown } from './shutdown.ts';
 import { resolveStaffAccess } from './staff/access.ts';
@@ -13,9 +19,18 @@ let pool: pg.Pool | undefined;
 let staff: StaffRouteOptions | undefined;
 if (access.config) {
   pool = new pg.Pool({ connectionString: access.config.databaseUrl, max: 5 });
-  staff = { config: access.config, store: new PgStaffStore(pool), oidc: new OidcClient(access.config) };
+  pool.on('error', () => console.warn('Staff database connection closed'));
+  staff = { config: access.config, store: new PgStaffStore(pool), oidc: new OidcClient(access.config), moderation: postgresModeration(pool), placeDrafts: postgresPlaceDrafts(pool), staffCatalog: postgresStaffCatalog(pool), accessManagement: postgresStaffAccess(pool) };
 }
+const intake = contributionAccess(process.env);
+const editionPool = process.env.PUBLISHED_DATABASE_URL ? new pg.Pool({
+  connectionString: process.env.PUBLISHED_DATABASE_URL, max: 3, connectionTimeoutMillis: 3000,
+}) : undefined;
+const editionInternalToken = process.env.PUBLISHED_EDITION_INTERNAL_TOKEN;
 const app = await buildApp({
+  ...(editionPool ? { editionSource: postgresEditions(editionPool) } : {}),
+  ...(editionInternalToken ? { editionInternalToken } : {}),
+  ...(intake.options ? { contributions: intake.options } : {}),
   logger: true, trustedProxies: config.trustedProxies, rateLimitMax: config.rateLimitMax,
   ...(staff ? { staff } : access.unavailable ? { staffUnavailable: true } : {}),
 });
@@ -23,10 +38,16 @@ if (access.unavailable) {
   // Names the variables to fix; the message never contains a value, a secret or the database URL.
   app.log.error({ reason: access.unavailable }, 'Staff access disabled: invalid configuration');
 }
+if (editionPool) {
+  editionPool.on('error', () => app.log.warn('Published edition database connection closed'));
+  app.addHook('onClose', async () => { await editionPool.end(); });
+}
 if (pool) {
   const connections = pool;
   app.addHook('onClose', async () => { await connections.end(); });
 }
+if (intake.invalid) app.log.warn('Invalid contribution database or receipt secret configuration');
+if (intake.close) app.addHook('onClose', intake.close);
 const dispose = installShutdown(app);
 app.addHook('onClose', async () => { dispose(); });
 try {

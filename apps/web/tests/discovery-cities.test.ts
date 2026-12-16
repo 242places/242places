@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { nearbyCity } from "../src/lib/discovery-cities.ts";
+import { loadCatalog } from "242places";
+import { featuredCities, nearbyCity } from "../src/lib/discovery-cities.ts";
+
+test("featured cities omit archived communes missing from the public edition", async () => {
+  const baseline = await loadCatalog();
+  const partial = { ...baseline, resources: { ...baseline.resources,
+    communes: baseline.resources.communes.filter(city => city.name !== "Brazzaville"),
+  } };
+  assert.deepEqual(featuredCities(partial).map(city => city.name), ["Pointe-Noire", "Dolisie"]);
+});
 test("coarse curated discovery anchors choose a nearby city, never a distant default", () => {
   assert.equal(
     nearbyCity({ latitude: -4.27, longitude: 15.28, accuracy: 100 }),

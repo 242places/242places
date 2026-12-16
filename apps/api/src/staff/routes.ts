@@ -1,3 +1,4 @@
+import { registerStaffCatalog, type postgresStaffCatalog } from './catalog.ts';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { RESOURCE_NAMES, type GeographicCatalog, type ResourceName } from '242places';
 import type { StaffAccessConfig } from './config.ts';
@@ -6,6 +7,10 @@ import { OidcError, type OidcClient } from './oidc.ts';
 import { challenge, csrfToken, digest, isToken, newToken, sameSecret } from './tokens.ts';
 import type { StaffAction, StaffSession, StaffStore } from './store.ts';
 import { errorBody } from '../plugins/errors.ts';
+import { registerModeration } from '../contributions/moderation-routes.ts';
+import { registerPlaceDrafts, type PlaceDraftStore } from './place-drafts.ts';
+import { registerAccessManagement, type StaffAccessManagementStore } from './access-management.ts';
+import type { ModerationStore } from '../contributions/moderation-store.ts';
 
 const SESSION_COOKIE = '242staff_session';
 const BINDING_COOKIE = '242staff_binding';
@@ -28,6 +33,10 @@ export interface StaffRouteOptions {
   config: StaffAccessConfig;
   store: StaffStore;
   oidc: OidcClient;
+  moderation?: ModerationStore;
+  placeDrafts?: PlaceDraftStore;
+  staffCatalog?: ReturnType<typeof postgresStaffCatalog>;
+  accessManagement?: StaffAccessManagementStore;
   /**
    * The reference staff actions are checked against. Defaults to the public catalog of this
    * server; the editorial edition can be injected so a record withheld from public outputs
@@ -114,6 +123,12 @@ function makeProtect(config: StaffAccessConfig): PreHandler {
   };
 }
 
+async function reviewer(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+  if (!allowed('review', request.staff!.session.roles)) {
+    await fail(request, reply, 403, 'STAFF_FORBIDDEN', 'Reviewer access required');
+  }
+}
+
 function registerStartRoute(app: FastifyInstance, config: StaffAccessConfig, store: StaffStore, oidc: OidcClient): void {
   app.get('/staff/auth/start', { schema: { hide: true } }, async (request, reply) => {
     const state = newToken();
@@ -136,7 +151,9 @@ function registerStartRoute(app: FastifyInstance, config: StaffAccessConfig, sto
   });
 }
 
-function registerCallbackRoute(app: FastifyInstance, config: StaffAccessConfig, store: StaffStore, oidc: OidcClient): void {
+function registerCallbackRoute(
+  app: FastifyInstance, config: StaffAccessConfig, store: StaffStore, oidc: OidcClient, returnPath: string,
+): void {
   app.get('/staff/auth/callback', { schema: { hide: true } }, async (request, reply) => {
     const query = request.query as { code?: unknown; state?: unknown; error?: unknown };
     const clearBinding = bindingCookie(config, '', 0);
@@ -156,7 +173,11 @@ function registerCallbackRoute(app: FastifyInstance, config: StaffAccessConfig, 
       return fail(request, reply, 401, 'STAFF_SIGN_IN', 'Sign-in could not be verified');
     }
     const member = await store.findMemberByEmail(claims.email);
-    if (!member) return fail(request, reply, 403, 'STAFF_FORBIDDEN', 'This account is not allowed');
+    if (!member) {
+      if (request.headers.accept?.includes('text/html'))
+        return reply.code(303).header('location', config.origin + '/fr/admin/login?reason=denied').send();
+      return fail(request, reply, 403, 'STAFF_FORBIDDEN', 'This account is not allowed');
+    }
     if (!await store.bindSubject(member.memberId, claims.subject)) {
       return fail(request, reply, 403, 'STAFF_FORBIDDEN', 'This account is not allowed');
     }
@@ -164,7 +185,7 @@ function registerCallbackRoute(app: FastifyInstance, config: StaffAccessConfig, 
     await store.openSession(member.memberId, digest(token), config.sessionTtlSeconds);
     return privateReply(reply).code(303)
       .header('set-cookie', [clearBinding, sessionCookie(config, token, config.sessionTtlSeconds)])
-      .header('location', `${config.origin}/`).send();
+      .header('location', config.origin + returnPath).send();
   });
 }
 
@@ -219,7 +240,11 @@ export function registerStaffRoutes(app: FastifyInstance, catalog: GeographicCat
   const authenticate = makeAuthenticate(config, store);
   const protect = makeProtect(config);
   registerStartRoute(app, config, store, oidc);
-  registerCallbackRoute(app, config, store, oidc);
+  registerCallbackRoute(app, config, store, oidc, options.moderation ? '/fr/admin' : '/');
+  if (options.staffCatalog) registerStaffCatalog(app, options.staffCatalog, authenticate, reviewer, protect);
+  if (options.placeDrafts) registerPlaceDrafts(app, records, options.placeDrafts, { authenticate, reviewer, protect });
+  if (options.accessManagement) registerAccessManagement(app, options.accessManagement, { authenticate, protect });
+  if (options.moderation) registerModeration(app, records, options.moderation, { authenticate, reviewer, protect });
   registerSessionRoutes(app, config, store, authenticate, protect);
   registerActionRoute(app, records, store, authenticate, protect);
 }

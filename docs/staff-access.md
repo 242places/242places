@@ -90,3 +90,20 @@ VALUES ('reviewer@example.test', ARRAY['reviewer']);
 ```
 
 The web app proxies `/staff/*` to the API so the browser stays on one origin. The automated tests use synthetic identities and a local fake identity provider: `apps/api/tests/staff-*.test.ts`; the PostgreSQL integration test runs with `DATABASE_URL` set.
+
+## Manage access from the back office
+
+Apply migration 010 and use the migration role to provision the first access administrator. Include the separate reviewer role when that administrator should also review contributions.
+
+```sql
+INSERT INTO editorial.staff_member (email, roles)
+VALUES ('admin@example.test', ARRAY['access-admin', 'reviewer']);
+```
+
+The **Access** page grants, updates, and revokes reviewer or publisher accounts. Administrator accounts are managed through migrations. A revocation ends live sessions. Restoring access requires a fresh sign-in and retains the previously pinned provider subject. Changes are recorded in `editorial.staff_access_audit`.
+
+The configured OpenID Connect provider verifies the email during sign-in. For Google, use the exact verified address that the staff member uses with that provider.
+
+## Catalogue archiving
+
+Migration 012 lets publishing staff archive or restore an administrative record from Catalogue. It preserves the record and its UUID. A record with active children cannot be archived, and a child cannot be restored while its parent is archived. Changes are audited. They affect the next published edition and previous editions remain available for rollback.

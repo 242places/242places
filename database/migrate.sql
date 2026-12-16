@@ -9,6 +9,7 @@ CREATE TABLE IF NOT EXISTS migration.applied (
     applied_at timestamptz NOT NULL DEFAULT now()
 );
 
+
 SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '001') AS pending
 \gset
 \if :pending
@@ -36,4 +37,68 @@ SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '004') AS pendi
     \ir migrations/004_editorial_reference.sql
     INSERT INTO migration.applied (version) VALUES ('004');
 \endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '005') AS pending
+\gset
+\if :pending
+    \ir migrations/005_editorial_places.sql
+    INSERT INTO migration.applied (version) VALUES ('005');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '006') AS pending
+\gset
+\if :pending
+    \ir migrations/006_contributions.sql
+    INSERT INTO migration.applied (version) VALUES ('006');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '007') AS pending
+\gset
+\if :pending
+    \ir migrations/007_contribution_review.sql
+    INSERT INTO migration.applied (version) VALUES ('007');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '008') AS pending
+\gset
+\if :pending
+    \ir migrations/008_published_editions.sql
+    INSERT INTO migration.applied (version) VALUES ('008');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '009') AS pending
+\gset
+\if :pending
+    \ir migrations/009_contribution_photos.sql
+    INSERT INTO migration.applied (version) VALUES ('009');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '010') AS pending
+\gset
+\if :pending
+    \ir migrations/010_staff_access_management.sql
+    INSERT INTO migration.applied (version) VALUES ('010');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '011') AS pending
+\gset
+\if :pending
+    \ir migrations/011_staff_place_drafts.sql
+    INSERT INTO migration.applied (version) VALUES ('011');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '012') AS pending
+\gset
+\if :pending
+    \ir migrations/012_catalogue_archiving.sql
+    INSERT INTO migration.applied (version) VALUES ('012');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '013') AS pending
+\gset
+\if :pending
+    \ir migrations/013_staff_proposal_photos.sql
+    INSERT INTO migration.applied (version) VALUES ('013');
+\endif
+
 COMMIT;

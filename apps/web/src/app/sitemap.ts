@@ -1,6 +1,6 @@
 import { catalog } from "@/lib/catalog";
 import { placeSitemap } from "@/lib/seo";
-export const revalidate = 86400;
+export const dynamic = "force-dynamic";
 export default async function sitemap() {
   const c = await catalog();
   return placeSitemap(
