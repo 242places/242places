@@ -67,6 +67,33 @@
       "revision": "publication:2024-06-19;municipal-observations:2024-01"
     },
     {
+      "id": "arrete-1415-2025",
+      "name": "Congo arrêté 1415/2025 (secrétaires généraux de district)",
+      "url": "https://www.sgg.cg/textes-officiels/arretes/2025/congo-arrete-2025-1415.pdf",
+      "date": "2025-06-06",
+      "license": "Official legal/administrative text — Congo Law 24-82 article 14; factual transcription only",
+      "attribution": "Secrétariat général du Gouvernement de la République du Congo",
+      "revision": "sha256:151b8ad54c5eefb5bed7d66566808626f023e720a19bfb5591a4fb2e4e1827e1"
+    },
+    {
+      "id": "decret-2025-183",
+      "name": "Congo décret 2025-183 (sous-préfets)",
+      "url": "https://www.sgg.cg/textes-officiels/decrets/2025/congo-decret-2025-183.pdf",
+      "date": "2025-05-20",
+      "license": "Official legal/administrative text — Congo Law 24-82 article 14; factual transcription only",
+      "attribution": "Secrétariat général du Gouvernement de la République du Congo",
+      "revision": "sha256:3518a930fb021db39a4e0d943ccbf74c5b2716a324f6b54ebab06f9110d8387a"
+    },
+    {
+      "id": "jo-2011-21",
+      "name": "jo-2011-21",
+      "url": "https://www.sgg.cg/JO/2011/congo-jo-2011-21.pdf",
+      "date": "2011-05-17",
+      "license": "Official legal/administrative text — Congo Law 24-82 article 14; factual transcription only",
+      "attribution": "Secrétariat général du Gouvernement de la République du Congo",
+      "revision": "sha256:78911a56a0514bb232467573cb00dde3acbc7668030d8a5d0abef71de08f155f"
+    },
+    {
       "id": "cg-administrative-cascade-2026-11-14",
       "name": "Republic of Congo administrative cascade supplied by the maintainer",
       "url": "https://github.com/Osiris-Balonga/georeference/blob/feature/administrative-cascade/reference/sources/administrative-cascade.json",
@@ -13602,6 +13629,30 @@
       },
       "evidence": [
         {
+          "sourceId": "arrete-1856-2025",
+          "observedAt": "2025-07-10",
+          "pdfPage": 2,
+          "printedPage": 929,
+          "locator": "PDF page 2; geographic table/header",
+          "rawLabel": "MOUYONDZI"
+        },
+        {
+          "sourceId": "arrete-1415-2025",
+          "observedAt": "2025-06-06",
+          "pdfPage": 1,
+          "printedPage": 743,
+          "locator": "PDF page 1; Bouenza department list",
+          "rawLabel": "Mouyondzi"
+        },
+        {
+          "sourceId": "decret-2025-183",
+          "observedAt": "2025-05-20",
+          "pdfPage": 1,
+          "printedPage": 717,
+          "locator": "PDF page 1; Bouenza department list",
+          "rawLabel": "Mouyondzi"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -13623,6 +13674,30 @@
       },
       "evidence": [
         {
+          "sourceId": "arrete-1856-2025",
+          "observedAt": "2025-07-10",
+          "pdfPage": 2,
+          "printedPage": 929,
+          "locator": "PDF page 2; geographic table/header",
+          "rawLabel": "OKOYO"
+        },
+        {
+          "sourceId": "arrete-1415-2025",
+          "observedAt": "2025-06-06",
+          "pdfPage": 1,
+          "printedPage": 743,
+          "locator": "PDF page 1; Cuvette-Ouest department list",
+          "rawLabel": "Okoyo"
+        },
+        {
+          "sourceId": "decret-2025-183",
+          "observedAt": "2025-05-20",
+          "pdfPage": 2,
+          "printedPage": 718,
+          "locator": "PDF page 2; Cuvette-Ouest department list",
+          "rawLabel": "Okoyo"
+        },
+        {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
           "receivedAt": "2026-11-14",
@@ -13643,6 +13718,38 @@
         "parentId": "5ec43207-2b59-4091-9797-6d49c478bf36"
       },
       "evidence": [
+        {
+          "sourceId": "arrete-1856-2025",
+          "observedAt": "2025-07-10",
+          "pdfPage": 4,
+          "printedPage": 931,
+          "locator": "PDF page 4; geographic table/header",
+          "rawLabel": "TCHAMBA-NZASSI"
+        },
+        {
+          "sourceId": "arrete-1415-2025",
+          "observedAt": "2025-06-06",
+          "pdfPage": 1,
+          "printedPage": 743,
+          "locator": "PDF page 1; Pointe-Noire department list",
+          "rawLabel": "Tchiamba-Nzassi"
+        },
+        {
+          "sourceId": "decret-2025-183",
+          "observedAt": "2025-05-20",
+          "pdfPage": 1,
+          "printedPage": 717,
+          "locator": "PDF page 1; Pointe-Noire department list",
+          "rawLabel": "Tchiamba-Nzassi"
+        },
+        {
+          "sourceId": "jo-2011-21",
+          "observedAt": "2011-05-17",
+          "pdfPage": 9,
+          "printedPage": 589,
+          "locator": "PDF page 9; law 18-2011 article 1",
+          "rawLabel": "Tchiamba-Nzassi"
+        },
         {
           "sourceId": "cg-administrative-cascade-2026-11-14",
           "observedAt": null,
@@ -97085,10 +97192,13 @@
     "sourceDates": [
       "1982-07-07",
       "2003-01-17",
+      "2011-05-17",
       "2022-07-14",
       "2024-01",
       "2024-10-08",
       "2024-12-02",
+      "2025-05-20",
+      "2025-06-06",
       "2025-07-10"
     ],
     "completeGeographicInventory": false,
@@ -97260,32 +97370,6 @@
     ],
     "unresolvedJurisdictions": [
       {
-        "rawLabel": "OKOYO",
-        "department": "CUVETTE - OUEST",
-        "reason": "Precise kind or identity not established by the checked sources",
-        "evidence": {
-          "sourceId": "arrete-1856-2025",
-          "observedAt": "2025-07-10",
-          "pdfPage": 2,
-          "printedPage": 929,
-          "locator": "PDF page 2; geographic table/header",
-          "rawLabel": "OKOYO"
-        }
-      },
-      {
-        "rawLabel": "MOUYONDZI",
-        "department": "BOUENZA",
-        "reason": "Precise kind or identity not established by the checked sources",
-        "evidence": {
-          "sourceId": "arrete-1856-2025",
-          "observedAt": "2025-07-10",
-          "pdfPage": 2,
-          "printedPage": 929,
-          "locator": "PDF page 2; geographic table/header",
-          "rawLabel": "MOUYONDZI"
-        }
-      },
-      {
         "rawLabel": "BOUANELA",
         "department": "LIKOUALA",
         "reason": "Not automatically equated; spelling differs beyond diacritics.",
@@ -97335,19 +97419,6 @@
           "printedPage": 931,
           "locator": "PDF page 4; geographic table/header",
           "rawLabel": "MONGO-POUKUU"
-        }
-      },
-      {
-        "rawLabel": "TCHAMBA-NZASSI",
-        "department": "POINTE-NOIRE",
-        "reason": "Exact annex spelling preserved; juridical type/other spellings need another legal crossreference.",
-        "evidence": {
-          "sourceId": "arrete-1856-2025",
-          "observedAt": "2025-07-10",
-          "pdfPage": 4,
-          "printedPage": 931,
-          "locator": "PDF page 4; geographic table/header",
-          "rawLabel": "TCHAMBA-NZASSI"
         }
       },
       {
