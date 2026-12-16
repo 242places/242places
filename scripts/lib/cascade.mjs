@@ -87,7 +87,9 @@ export function mergeCascade(input,identities,source){
  // Report renames from the first application on replay as well, using retained aliases.
  audit.renames=audit.rows.filter(r=>r.status==='imported').flatMap(r=>{const e=byId.get(r.entityId).entity;return e.names?.previous&&e.names.previous!==e.name?[{id:e.id,before:e.names.previous,after:e.name,row:r.row}]:[];});
  const counts={};for(const {entity} of entries)counts[entity.kind]=(counts[entity.kind]??0)+1;
- catalog.datasetVersion='cg-reference-'+source.receivedAt+'.1';
+ // Keep a later revision of the same cascade, so source- or evidence-only revisions can be numbered .2, .3...
+ const base='cg-reference-'+source.receivedAt+'.',revision=input.datasetVersion?.startsWith(base)?input.datasetVersion.slice(base.length):'';
+ catalog.datasetVersion=base+(/^[1-9]\d*$/.test(revision)?revision:'1');
  catalog.coverage={...catalog.coverage,reviewedAt:source.receivedAt,referenceCounts:counts,
   cascade:{sourceId:source.id,receivedAt:source.receivedAt,inputRows:source.rows.length,importedRows:audit.rows.filter(r=>r.status==='imported').length,duplicateRows:audit.rows.filter(r=>r.status==='duplicate').length,collectionTiers:audit.rows.filter(r=>r.status==='collection-tier').length,unresolvedRows:audit.rows.filter(r=>r.status==='unresolved'),codeConflicts:audit.codeConflicts}};
  return {catalog,registry,audit};
