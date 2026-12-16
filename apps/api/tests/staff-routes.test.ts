@@ -215,6 +215,59 @@ test('a callback does not open a session if the provider requires an issuer and 
   }
 });
 
+test('a browser returns to sign-in after cancellation, an invalid callback or a failed exchange', async t => {
+  const { app, db, store } = await setup(t);
+  await addMember(db, 'reviewer@example.test', ['reviewer']);
+  identity = { email: 'reviewer@example.test', subject: 'subject-one', verified: true };
+  const headers = { accept: 'text/html' };
+  const cancelled = await app.inject({
+    url: '/staff/auth/callback?error=access_denied&error_description=private-description', headers,
+  });
+  assert.equal(cancelled.statusCode, 303);
+  assert.equal(cancelled.headers.location, 'http://localhost:3000/fr/admin/login?reason=cancelled');
+  assert.equal(cancelled.headers['cache-control'], 'no-store');
+  assert.equal(cookie(cancelled.headers, '242staff_binding'), '');
+  assert.equal(cookie(cancelled.headers, '242staff_session'), undefined);
+
+  const attempt = await prepareCallback(store);
+  const callback = `/staff/auth/callback?code=code&state=${attempt.state}`;
+  const boundHeaders = { ...headers, cookie: `242staff_binding=${attempt.binding}` };
+  const duplicate = await app.inject({
+    url: `${callback}&${issuerParameter}&iss=https%3A%2F%2Fother.example`, headers: boundHeaders,
+  });
+  assert.equal(duplicate.statusCode, 303);
+  assert.equal(duplicate.headers.location, 'http://localhost:3000/fr/admin/login?reason=retry');
+  assert.equal(cookie(duplicate.headers, '242staff_session'), undefined);
+  const valid = await app.inject({ url: `${callback}&${issuerParameter}`, headers: boundHeaders });
+  assert.ok(cookie(valid.headers, '242staff_session'));
+
+  const failedAttempt = await prepareCallback(store);
+  const failed = await app.inject({
+    url: `/staff/auth/callback?code=code&state=${failedAttempt.state}`,
+    headers: { ...headers, cookie: `242staff_binding=${failedAttempt.binding}` },
+  });
+  assert.equal(failed.statusCode, 303);
+  assert.equal(failed.headers.location, 'http://localhost:3000/fr/admin/login?reason=retry');
+  assert.equal(failed.headers['cache-control'], 'no-store');
+  assert.equal(cookie(failed.headers, '242staff_session'), undefined);
+});
+
+test('provider unavailability offers a browser retry and preserves the API error', async t => {
+  const settings = { issuer: new URL(issuer), clientId, clientSecret, redirectUri: 'http://localhost:3000/staff/auth/callback' };
+  const { app } = await setup(t, 'http://localhost:3000', {
+    oidc: new OidcClient(settings, async () => new Response(null, { status: 503 })),
+  });
+  const browser = await app.inject({ url: '/staff/auth/start', headers: { accept: 'text/html' } });
+  assert.equal(browser.statusCode, 303);
+  assert.equal(browser.headers.location, 'http://localhost:3000/fr/admin/login?reason=unavailable');
+  assert.equal(browser.headers['cache-control'], 'no-store');
+  assert.equal(cookie(browser.headers, '242staff_binding'), undefined);
+
+  const api = await app.inject('/staff/auth/start');
+  assert.equal(api.statusCode, 503);
+  assert.equal(api.json().error.code, 'STAFF_PROVIDER_UNAVAILABLE');
+});
+
 test('the session route is private, uncached and returns the current roles and CSRF token', async t => {
   const { app, db, store } = await setup(t);
   const anonymous = await app.inject('/staff/session');
