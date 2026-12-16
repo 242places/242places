@@ -65,6 +65,7 @@ Explorez l’[annuaire public du Congo](https://two42places.onrender.com/) ou ou
 | [Formats et tables](docs/formats.fr.md) | [Formats and tables](docs/formats.md) |
 | [Import en base](docs/seeding.fr.md) | [Database import](docs/seeding.md) |
 | [Référentiel et sources](docs/congo-reference.fr.md) | [Reference and sources](docs/congo-reference.md) |
+| [Réutilisation et attribution](docs/data-reuse.fr.md) | [Data reuse and attribution](docs/data-reuse.md) |
 | [Migration](docs/migration.fr.md) | [Migration](docs/migration.md) |
 | [API HTTP](docs/api.fr.md) | [HTTP API](docs/api.md) |
 | [Déploiement](docs/deployment.fr.md) | [Deployment](docs/deployment.md) |
