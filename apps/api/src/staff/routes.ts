@@ -80,11 +80,10 @@ function allowed(action: StaffAction, roles: readonly string[]): boolean {
   return action === 'publish' ? roles.includes('publisher') : roles.includes('reviewer') || roles.includes('publisher');
 }
 
-export function registerStaffRoutes(app: FastifyInstance, catalog: GeographicCatalog, options: StaffRouteOptions): void {
-  const { config, store, oidc } = options;
-  const records = options.records ?? catalog;
+type PreHandler = (request: FastifyRequest, reply: FastifyReply) => Promise<void>;
 
-  async function authenticate(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+function makeAuthenticate(config: StaffAccessConfig, store: StaffStore): PreHandler {
+  return async (request, reply) => {
     const token = readCookie(request.headers.cookie, sessionName(config.secureCookies));
     if (!token || !isToken(token)) {
       await fail(request, reply, 401, 'STAFF_AUTH_REQUIRED', 'Staff sign-in required');
@@ -97,10 +96,12 @@ export function registerStaffRoutes(app: FastifyInstance, catalog: GeographicCat
       return;
     }
     request.staff = { session, token };
-  }
+  };
+}
 
-  /** Same-origin and CSRF checks for every staff mutation, in addition to the session cookie's SameSite. */
-  async function protect(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+/** Same-origin and CSRF checks for every staff mutation, in addition to the session cookie's SameSite. */
+function makeProtect(config: StaffAccessConfig): PreHandler {
+  return async (request, reply) => {
     const context = request.staff;
     if (!context) return;
     if (request.headers.origin !== config.origin) {
@@ -110,8 +111,10 @@ export function registerStaffRoutes(app: FastifyInstance, catalog: GeographicCat
     if (!sameSecret(csrfToken(context.token), request.headers[CSRF_HEADER])) {
       await fail(request, reply, 403, 'STAFF_CSRF', 'Missing or invalid CSRF token');
     }
-  }
+  };
+}
 
+function registerStartRoute(app: FastifyInstance, config: StaffAccessConfig, store: StaffStore, oidc: OidcClient): void {
   app.get('/staff/auth/start', { schema: { hide: true } }, async (request, reply) => {
     const state = newToken();
     const binding = newToken();
@@ -131,7 +134,9 @@ export function registerStaffRoutes(app: FastifyInstance, catalog: GeographicCat
       .header('set-cookie', bindingCookie(config, binding, ATTEMPT_TTL_SECONDS))
       .header('location', location).send();
   });
+}
 
+function registerCallbackRoute(app: FastifyInstance, config: StaffAccessConfig, store: StaffStore, oidc: OidcClient): void {
   app.get('/staff/auth/callback', { schema: { hide: true } }, async (request, reply) => {
     const query = request.query as { code?: unknown; state?: unknown; error?: unknown };
     const clearBinding = bindingCookie(config, '', 0);
@@ -161,7 +166,11 @@ export function registerStaffRoutes(app: FastifyInstance, catalog: GeographicCat
       .header('set-cookie', [clearBinding, sessionCookie(config, token, config.sessionTtlSeconds)])
       .header('location', `${config.origin}/`).send();
   });
+}
 
+function registerSessionRoutes(
+  app: FastifyInstance, config: StaffAccessConfig, store: StaffStore, authenticate: PreHandler, protect: PreHandler,
+): void {
   app.get('/staff/session', { schema: { hide: true }, preHandler: authenticate }, async (request, reply) => {
     const { session, token } = request.staff!;
     return privateReply(reply).send({
@@ -176,7 +185,11 @@ export function registerStaffRoutes(app: FastifyInstance, catalog: GeographicCat
     return privateReply(reply).code(204)
       .header('set-cookie', sessionCookie(config, '', 0)).send();
   });
+}
 
+function registerActionRoute(
+  app: FastifyInstance, records: GeographicCatalog, store: StaffStore, authenticate: PreHandler, protect: PreHandler,
+): void {
   app.post('/staff/records/:resource/:id/:action', { schema: { hide: true }, preHandler: [authenticate, protect] },
     async (request, reply) => {
       const params = request.params as { resource?: string; id?: string; action?: string };
@@ -198,6 +211,17 @@ export function registerStaffRoutes(app: FastifyInstance, catalog: GeographicCat
         targetId: record.targetId, createdAt: record.createdAt.toISOString(),
       });
     });
+}
+
+export function registerStaffRoutes(app: FastifyInstance, catalog: GeographicCatalog, options: StaffRouteOptions): void {
+  const { config, store, oidc } = options;
+  const records = options.records ?? catalog;
+  const authenticate = makeAuthenticate(config, store);
+  const protect = makeProtect(config);
+  registerStartRoute(app, config, store, oidc);
+  registerCallbackRoute(app, config, store, oidc);
+  registerSessionRoutes(app, config, store, authenticate, protect);
+  registerActionRoute(app, records, store, authenticate, protect);
 }
 
 /**
