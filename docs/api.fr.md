@@ -2,7 +2,7 @@
 
 [English](api.md) · [Accueil](../README.fr.md) · [Architecture](architecture.fr.md)
 
-Le dépôt contient une API Fastify publique en lecture seule pour les ressources de la République du Congo (CG/COG). Utilisez la [documentation et l’API hébergées](https://two42places.onrender.com/) ou lancez-les depuis les sources. Le paquet npm `242places@1.2.1` reste le générateur de fichiers autonomes et le SDK local optionnel ; `npx 242places` ne démarre pas ce serveur. Voir [le déploiement](deployment.fr.md) pour la configuration d’hébergement.
+Le dépôt contient une API Fastify publique en lecture seule pour les ressources de la République du Congo (CG/COG). Utilisez la [documentation et l’API hébergées](https://242places.com/) ou lancez-les depuis les sources. Le paquet npm `242places@1.2.1` reste le générateur de fichiers autonomes et le SDK local optionnel ; `npx 242places` ne démarre pas ce serveur. Voir [le déploiement](deployment.fr.md) pour la configuration d’hébergement.
 
 ## Lancer en local
 
@@ -133,7 +133,7 @@ Par exemple, le détail `/v1/communes/be83c679-2667-4935-9dad-0f63456298ad` iden
     "departmentId": "bf82f843-df29-444b-ba2d-fc9df50f220f"
   },
   "meta": {
-    "datasetVersion": "cg-reference-2026-11-14.1",
+    "datasetVersion": "cg-reference-2026-11-14.2",
     "coverageStatus": "partial"
   }
 }
@@ -168,7 +168,7 @@ Les réponses de données réussies fournissent un `ETag` et une durée de cache
 |---|---|---|
 | `API_HOST` | `127.0.0.1` | Adresse d’écoute ; choisir explicitement une écoute externe pour l’hébergement |
 | `PORT` | `3000` | Port TCP |
-| `API_RATE_LIMIT_MAX` | `60` | Nombre maximal de requêtes par client et par minute |
+| `API_RATE_LIMIT_MAX` | `60` | Nombre maximal de requêtes par minute pour chaque adresse vue par Fastify. Derrière la passerelle du site, tous les visiteurs partagent un seul budget ; réglez 600 en production ([guide de déploiement](deployment.fr.md#limite-de-débit)) |
 | `TRUSTED_PROXIES` | Non définie | Adresses IP/CIDR restrictifs des proxys de confiance, séparés par des virgules ; les plages `/0` sont refusées |
 
 L’API permet l’accès depuis le navigateur aux ressources publiques en lecture seule sans identifiants. La limitation de débit est en mémoire et s’applique par processus ; elle ne constitue pas un quota global entre plusieurs instances. Les adresses transmises par un proxy sont acceptées uniquement selon la configuration de confiance ; adaptez-la à l’hébergement réel avant de vous appuyer sur les limites par IP. Terminez HTTPS sur l’hébergement ou le reverse proxy choisi.

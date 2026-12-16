@@ -2,7 +2,37 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
+import { loadCatalog } from "242places";
 const base = process.env.SITE_URL;
+const siteOrigin = (
+  process.env.PUBLIC_SITE_URL ?? "https://242places.com"
+).replace(/\/$/, "");
+const bacongoId = "05d80510-ca0a-4fee-ae4f-44f17e3a8173";
+const staticPaths = ["", "/congo", "/project"];
+function expectedSitemapPaths(catalog) {
+  const ids = new Set(
+    Object.values(catalog.resources).flatMap((rows) =>
+      rows.map((row) => row.id),
+    ),
+  );
+  const paths = [
+    ...staticPaths,
+    ...[...ids].map((id) => "/places/" + encodeURIComponent(id)),
+  ];
+  return paths.flatMap((path) =>
+    ["fr", "en"].map((locale) => "/" + locale + path),
+  );
+}
+function sitemapPaths(xml) {
+  return [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(
+    ([, url]) => new URL(url).pathname,
+  );
+}
+function descendantCount(catalog, id, resource) {
+  return catalog.resources[resource].filter((row) =>
+    catalog.hasAncestor(row.id, id),
+  ).length;
+}
 test("production gateway serves the public site, native docs and actual Congo data", async (t) => {
   let child;
   let origin = base;
@@ -37,6 +67,7 @@ test("production gateway serves the public site, native docs and actual Congo da
     await new Promise((resolve) => setTimeout(resolve, 150));
   }
   assert.ok(ready, "combined server is ready");
+  const catalog = await loadCatalog();
   const french = await fetch(origin + "/", {
     redirect: "manual",
     headers: { "accept-language": "fr-CG, en;q=0.8" },
@@ -56,16 +87,45 @@ test("production gateway serves the public site, native docs and actual Congo da
       "/congo",
       "/project",
       "/explore?q=Bacongo&resource=arrondissements",
-      "/places/05d80510-ca0a-4fee-ae4f-44f17e3a8173",
+      "/places/" + bacongoId,
     ]) {
       const response = await fetch(origin + "/" + locale + path);
       assert.equal(response.status, 200, path);
       const html = await response.text();
+      const policy = response.headers.get("content-security-policy");
+      const scriptSrc = policy
+        ?.split("; ")
+        .find((directive) => directive.startsWith("script-src"));
+      assert.ok(scriptSrc?.includes("'nonce-"), "nonce script-src: " + path);
+      assert.ok(
+        !scriptSrc?.includes("'unsafe-inline'"),
+        "no inline scripts: " + path,
+      );
+      const nonce = policy?.match(/'nonce-([^']+)'/)?.[1];
+      const inlineScripts = [...html.matchAll(/<script\b[^>]*>/gi)]
+        .map(([tag]) => tag)
+        .filter((tag) => !/\bsrc\s*=/i.test(tag));
+      assert.ok(inlineScripts.length > 0, "inline scripts present: " + path);
+      for (const tag of inlineScripts)
+        assert.ok(
+          nonce && tag.includes('nonce="' + nonce + '"'),
+          "nonce on every inline script: " + path,
+        );
+      assert.equal(
+        response.headers.get("strict-transport-security"),
+        "max-age=300",
+        "HSTS: " + path,
+      );
+      assert.equal(
+        response.headers.get("permissions-policy"),
+        "camera=(), microphone=(), geolocation=(self), payment=(), usb=()",
+        "Permissions-Policy: " + path,
+      );
       assert.match(html, new RegExp('<html[^>]+lang="' + locale + '"'));
       assert.match(html, /242Places/);
       assert.match(html, /skyline.webp/);
       const canonical =
-        "https://two42places.onrender.com/" + locale + path.split("?")[0];
+        siteOrigin + "/" + locale + path.split("?")[0];
       assert.ok(
         html.includes('rel="canonical" href="' + canonical + '"'),
         "self canonical: " + path,
@@ -75,13 +135,27 @@ test("production gateway serves the public site, native docs and actual Congo da
       assert.match(html, /hrefLang="fr"|hreflang="fr"/);
       if (path.startsWith("/explore"))
         assert.match(html, /name="robots" content="noindex, follow"/);
+      if (path === "" || path.startsWith("/places"))
+        assert.match(
+          html,
+          /<script type="application\/ld\+json" nonce="[^"]+"/,
+          "nonce on structured data: " + path,
+        );
       if (path.startsWith("/places")) {
         assert.match(html, /Bacongo/);
+        const neighborhoods = descendantCount(
+          catalog,
+          bacongoId,
+          "neighborhoods",
+        );
+        assert.ok(neighborhoods > 0, "Bacongo has neighborhoods");
         assert.match(
           html,
           locale === "fr"
-            ? /Le référentiel y recense 9 quartiers/
-            : /9 recorded neighborhoods/,
+            ? new RegExp(
+                "Le référentiel y recense " + neighborhoods + " quartiers?",
+              )
+            : new RegExp(neighborhoods + " recorded neighborhoods?"),
         );
       }
       if (path === "") {
@@ -96,10 +170,15 @@ test("production gateway serves the public site, native docs and actual Congo da
   const json = await (
     await fetch(
       origin +
-        "/v1/search?parent=05d80510-ca0a-4fee-ae4f-44f17e3a8173&resource=neighborhoods",
+        "/v1/search?parent=" +
+        bacongoId +
+        "&resource=neighborhoods",
     )
   ).json();
-  assert.equal(json.meta.total, 9);
+  assert.equal(
+    json.meta.total,
+    descendantCount(catalog, bacongoId, "neighborhoods"),
+  );
   assert.equal(
     (await (await fetch(origin + "/v1/congo")).json()).data.iso2,
     "CG",
@@ -114,11 +193,29 @@ test("production gateway serves the public site, native docs and actual Congo da
   const robots = await (await fetch(origin + "/robots.txt")).text();
   assert.match(
     robots,
-    /Sitemap: https:\/\/two42places\.onrender\.com\/sitemap.xml/,
+    new RegExp(
+      "Sitemap: " +
+        siteOrigin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") +
+        "/sitemap\\.xml",
+    ),
   );
   const sitemap = await (await fetch(origin + "/sitemap.xml")).text();
-  assert.equal((sitemap.match(/<loc>/g) ?? []).length, 8712);
-  assert.match(sitemap, /\/fr\/places\/05d80510-ca0a-4fee-ae4f-44f17e3a8173/);
+  const paths = sitemapPaths(sitemap);
+  assert.equal(
+    new Set(paths).size,
+    paths.length,
+    "each sitemap URL appears once",
+  );
+  assert.deepEqual(
+    [...new Set(paths)].sort(),
+    expectedSitemapPaths(catalog).sort(),
+    "sitemap lists exactly the static paths and catalog places in both locales",
+  );
+  for (const locale of ["fr", "en"])
+    assert.ok(
+      paths.includes("/" + locale + "/places/" + bacongoId),
+      "stable place URL in " + locale,
+    );
   assert.doesNotMatch(sitemap, /\?q=|\/explore/);
   for (const locale of ["fr", "en"]) {
     const image = await fetch(origin + "/" + locale + "/opengraph-image");

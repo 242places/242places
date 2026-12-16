@@ -29,11 +29,11 @@ export function registerReferenceRoutes(app: FastifyInstance, catalog: Geographi
   typedApp.get('/v1/dataset', { schema: {
     tags: ['reference'], summary: 'Describe the deployed Congo reference and its sources', querystring: noQuery,
     response: { 200: Type.Object({ data: dataset, meta: metadata }), ...errorResponses },
-  } }, () => datasetResponse(catalog));
+  } }, request => datasetResponse(request.published?.catalog ?? catalog));
   typedApp.get('/v1/coverage', { schema: {
     tags: ['reference'], summary: 'Describe known counts and dated partial geographic coverage', querystring: noQuery,
     response: { 200: Type.Object({ data: coverage, meta: metadata }), ...errorResponses },
-  } }, () => coverageResponse(catalog));
+  } }, request => coverageResponse(request.published?.catalog ?? catalog));
 }
 
 export function datasetResponse(catalog: GeographicCatalog) {

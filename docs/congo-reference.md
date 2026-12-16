@@ -8,7 +8,9 @@ The bundled reference covers **Republic of the Congo, CG/COG**, exclusively. It 
 
 The catalog combines observations made at different dates. Government electoral tables and municipal tables supply dated neighborhood names; later laws establish changed administrative parents; a 2025 national table corroborates departmental membership. Read the generated `README.txt` for a coverage summary. Add `--audit` for detailed `coverage.json` and per-resource `provenance.json`. Do not infer a new observation date from the software release date.
 
-## Current administrative revision `cg-reference-2026-11-14.1`
+## Current administrative revision `cg-reference-2026-11-14.2`
+
+Revision `.2` changes only sources and evidence: it adds official sources for 3 districts and the 47 urban communities, listed under source layers. Entities, names, parents, UUIDs and counts are those of `cg-reference-2026-11-14.1`, described below. `npm run data:update` keeps this revision number; raise it by hand for each later source- or evidence-only revision.
 
 The maintainer confirms that the cascade received on November 14, 2026 comes from a public-administration contact. It enriches the reference to 4,353 entities, including 782 neighborhoods and 3,285 villages. All 398 earlier UUIDs are retained. Existing canonical names retain their accents; supplied variants and corrections remain traceable in evidence.
 
@@ -35,6 +37,9 @@ This revision has **398 entities**: 1 country, 15 departments, 16 communes, 23 a
 | Territorial reorganization | Laws 24–34, October 8, 2024, published October 17 in [Journal officiel 42-2024](https://www.sgg.cg/JO/2024/congo-jo-2024-42.pdf), printed pp.1304–1308/PDF pp.4–8 | New departments/district and changed memberships, including Djoué-Léfini, Nkéni-Alima, Congo-Oubangui and Kintélé's attachment to Brazzaville department. |
 | District and urban-community changes | Laws 39–42, December 2, 2024, published December 19 in [Journal officiel 51-2024](https://sgg.cg/JO/2024/congo-jo-2024-51.pdf), printed pp.1554–1557/PDF pp.16–19 | Bouemba district belongs to Plateaux; urban-community status for Mpouya, Ngouha II, and Ngombé. This does not enumerate every interior neighborhood. |
 | National registry | Arrêté 1856, July 10, 2025, published July 17 in [official SGG extract](https://www.sgg.cg/textes-officiels/arretes/2025/congo-arrete-2025-1856.pdf), annex printed pp.929–931/PDF pp.2–4 | Department groupings and named jurisdictions. Mixed headings and source spelling differences require legal/municipal cross-reference; they are not silently corrected. |
+| District attachment | Law 18-2011, May 17, 2011, published May 26 in [Journal officiel 21-2011](https://www.sgg.cg/JO/2011/congo-jo-2011-21.pdf), printed p.589/PDF p.9 | Article 1 attaches Tchiamba-Nzassi district to Pointe-Noire department. |
+| District appointments | Décret 2025-183, May 20, 2025 (sub-prefects), published May 22 in [official SGG extract](https://www.sgg.cg/textes-officiels/decrets/2025/congo-decret-2025-183.pdf), printed pp.717–718/PDF pp.1–2; arrêté 1415, June 6, 2025 (district secretaries-general), published June 19 in [official SGG extract](https://www.sgg.cg/textes-officiels/arretes/2025/congo-arrete-2025-1415.pdf), printed p.743/PDF p.1 | Appointments listed by district under department headings. They confirm the existence and the district kind of Mouyondzi, Okoyo and Tchiamba-Nzassi, which resolves their arrêté 1856 labels. An appointment alone does not establish a parent that the text does not state. |
+| Urban community appointments | Décret 2025-184, May 21, 2025 (urban community administrator-mayors), published May 29 in [Journal officiel 22-2025](https://www.sgg.cg/JO/2025/congo-jo-2025-22.pdf), printed pp.669–670/PDF pp.5–6 | Names all 47 urban communities as "Communauté urbaine de …", which confirms their existence and kind. The list does not state their parent district. |
 
 Signature/law dates and publication dates are distinct. They do not automatically establish a separately verified legal commencement date. Source locators and available byte revisions remain attached to the evidence.
 
@@ -70,3 +75,5 @@ Coverage/provenance files are manifest metadata, not geographic payloads for dat
 No invented coordinates, polygons, neighborhood names, or parent links fill gaps. The default source set is documentary; geometry options only include supplied, validated geometry. No automatic network refresh changes the bundled data between runs.
 
 Updates need reviewed source evidence, stable-ID preservation, and a new data revision. A new application release does not make old source observations current. See [source licensing](data-sources.md), [seeding](seeding.md), and the [contribution guide](../CONTRIBUTING.md).
+
+When adding a source labeled `Official`, record its approved or withheld decision in [the edition publisher](../database/publish-edition.mjs) after reviewing its reuse terms. Publication and its CI test stop with the source ID if the decision is missing. Approved sources must also qualify for factual transcription.

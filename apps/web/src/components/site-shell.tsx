@@ -14,7 +14,7 @@ import {
 } from "./ui/sheet";
 import { Button } from "./ui/button";
 import { text, type Locale } from "@/lib/i18n";
-const github = "https://github.com/Osiris-Balonga/242places";
+const github = "https://github.com/242places/242places";
 export function Header({ locale }: { locale: Locale }) {
   const path = usePathname();
   const links = [
@@ -94,6 +94,8 @@ export function Footer({ locale }: { locale: Locale }) {
       title: text(locale, "Le projet", "The project"),
       links: [
         ["project", text(locale, "À propos", "About")],
+        ["contribute", text(locale, "Contribuer", "Contribute")],
+        ["contribute?type=new-place", text(locale, "Ajouter une localité", "Add a locality")],
         ["project#images", text(locale, "Crédits des images", "Image credits")],
         [
           "project#sources",
@@ -162,7 +164,7 @@ export function Footer({ locale }: { locale: Locale }) {
                 ".md"
               }
             >
-              {text(locale, "Contribuer", "Contribute")}
+              {text(locale, "Contribuer sur GitHub", "Contribute on GitHub")}
             </a>
           </div>
           <div>

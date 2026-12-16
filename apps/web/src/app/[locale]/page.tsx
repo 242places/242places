@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { FeaturedPlaces } from "@/components/featured-places";
 import { CityImage } from "@/components/city-image";
 import { notFound } from "next/navigation";
 import { ArrowUpRight, ArrowRight } from "lucide-react";
 import { SearchForm } from "@/components/search-form";
 import { overview } from "@/lib/catalog";
-import { cityId, text, type Locale } from "@/lib/i18n";
+import { text, type Locale } from "@/lib/i18n";
 import { pageMetadata, siteOrigin, jsonLd } from "@/lib/seo";
 export async function generateMetadata({
   params,
@@ -35,11 +36,14 @@ export default async function Home({
 }) {
   const { locale } = await params,
     { coverage, featured } = await overview();
+  const brazzaville = featured.find(city => city.key === "brazzaville");
+  const nonce = (await headers()).get("x-242places-csp-nonce") ?? undefined;
   if (locale !== "fr" && locale !== "en") notFound();
   return (
     <>
       <script
         type="application/ld+json"
+        nonce={nonce}
         dangerouslySetInnerHTML={{
           __html: jsonLd({
             "@context": "https://schema.org",
@@ -147,8 +151,8 @@ export default async function Home({
             )}{" "}
           </Link>
         </div>
-        <Link
-          href={"/" + locale + "/places/" + cityId}
+        {brazzaville && <Link
+          href={"/" + locale + "/places/" + brazzaville.id}
           className="destination-preview"
         >
           <CityImage
@@ -163,7 +167,7 @@ export default async function Home({
             )}{" "}
             <ArrowRight size={18} />
           </span>
-        </Link>
+        </Link>}
       </section>
     </>
   );

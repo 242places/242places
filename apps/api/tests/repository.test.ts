@@ -11,7 +11,7 @@ test('every documentation header links to GitHub after the theme control in both
     for (const path of ['introduction', 'communes/list']) {
       const page = (await app.inject(`/docs/${locale}/${path}`)).body;
       const header = page.match(/<header class="docs-header">[\s\S]*?<\/header>/)![0];
-      assert.match(header, /class="docs-github" href="https:\/\/github.com\/Osiris-Balonga\/242places"/);
+      assert.match(header, /class="docs-github" href="https:\/\/github.com\/242places\/242places"/);
       assert.ok(header.indexOf('docs-github') > header.indexOf('docs-theme'));
       assert.match(header, /aria-label="[^"]*GitHub[^"]*"/);
       assert.doesNotMatch(header, /docs-header-label/);
@@ -34,6 +34,17 @@ test('repository badge hides counts below ten and shares a cached lookup across 
     }
     assert.equal(requests, 1);
   }
+});
+
+test('repository badge calls the organization repository directly', async t => {
+  const urls: string[] = [];
+  const app = await buildApp({ repositoryFetch: async url => {
+    urls.push(url);
+    return Response.json({ stargazers_count: 12 });
+  } });
+  t.after(() => app.close());
+  await app.inject('/docs/repository.json');
+  assert.deepEqual(urls, ['https://api.github.com/repos/242places/242places']);
 });
 
 test('GitHub outage or malformed count never breaks docs or renders a misleading count', async t => {

@@ -25,6 +25,51 @@ npm run test:api
 
 Pour le serveur compilé, lancez `npm run build:api`, puis `npm run start:api`. Cette compilation inclut le cœur partagé. `npm run build` et la génération du paquet public restent des opérations CLI/SDK. Lancez `npm run test:acceptance` pour la parité API/sources/exports et l’isolation de la CLI empaquetée. Voir [l’utilisation de l’API](docs/api.fr.md) et [l’architecture](docs/architecture.fr.md).
 
+## D'un fork à une pull request
+
+Le dépôt public s'ouvre sur `main`, mais les contributions partent de `dev`. `main` ne reçoit que les livraisons.
+
+1. Forkez `242places/242places` sur GitHub, clonez votre fork et enregistrez le dépôt original sous le nom `upstream` :
+
+   ```sh
+   git clone https://github.com/<votre-compte>/242places.git
+   cd 242places
+   git remote add upstream https://github.com/242places/242places.git
+   ```
+
+2. Créez une branche de tâche depuis le `dev` original, et non depuis le `main` de votre fork :
+
+   ```sh
+   git fetch upstream
+   git checkout -b docs/import-guide upstream/dev
+   ```
+
+   Le nom de branche doit commencer par un préfixe accepté : `feature/`, `feat/`, `fix/`, `chore/`, `docs/`, `refactor/`, `test/` ou `ci/`. Une pull request depuis un autre nom de branche est refusée par la vérification `Branch policy`.
+
+3. Faites votre modification, puis lancez les vérifications adaptées (voir [Installation locale](#installation-locale)). `npm run check` est le minimum et lance déjà les tests de l'API ; ajoutez `npm run test:acceptance` si votre changement touche l'API ou les exports. `npm run test:postgres` demande une base locale (voir [le guide de la base](docs/local-database.fr.md)).
+
+4. Poussez la branche vers votre fork :
+
+   ```sh
+   git push -u origin docs/import-guide
+   ```
+
+5. Ouvrez la pull request vers le dépôt original, avec pour base `242places/242places:dev` et pour tête `<votre-compte>:docs/import-guide`. GitHub propose `main` par défaut : remplacez la base par `dev`. Vous pouvez aussi ouvrir directement la comparaison :
+
+   `https://github.com/242places/242places/compare/dev...<votre-compte>:242places:docs/import-guide`
+
+   Remplissez le modèle de pull request et liez l'issue (par exemple `Refs #46`). Les mots-clés comme `Closes #46` ne ferment l'issue qu'à la fusion dans `main` : une issue corrigée dans `dev` se ferme à la main après la fusion. Demandez les relecteurs dans le bloc **Reviewers** de la pull request ; mentionnez le mainteneur dans un commentaire si vous ne pouvez pas en désigner. Une pull request vers `dev` demande deux approbations avant de pouvoir être fusionnée.
+
+6. Si `dev` avance avant la fusion de votre pull request, mettez votre branche à jour par une fusion plutôt que par un push forcé :
+
+   ```sh
+   git fetch upstream
+   git merge upstream/dev
+   git push
+   ```
+
+Les livraisons sont distinctes : le mainteneur ouvre une pull request du `dev` du dépôt original vers `main`. Une pull request vers `main` depuis un fork ou depuis une autre branche que `dev` est refusée.
+
 ## Branches et pull requests
 
 - Créez une branche de tâche ciblée depuis `dev`, par exemple `feature/country-aliases`, `fix/csv-empty-values` ou `docs/import-guide`.
@@ -34,6 +79,19 @@ Pour le serveur compilé, lancez `npm run build:api`, puis `npm run start:api`. 
 - Les vérifications requises doivent passer sur la tête exacte de la pull request. Ne forcez pas les pushes, ne supprimez pas les branches protégées et ne contournez pas les revues/vérifications.
 
 La protection repose sur les réglages du dépôt ; un fichier de workflow seul n'est pas une protection. Sa disponibilité et ses paramètres effectifs doivent être vérifiés lors de la configuration.
+
+### Vérifications automatiques des PR (`242[gate]`)
+
+Chaque pull request exécute `.github/workflows/pr-gate.yml` (`242[gate]`), configuré dans `.github/scripts/pr-gate-config.json`. L'outil publie ou met à jour un rapport unique sur la pull request (ou dans le résumé du job sur les forks en lecture seule).
+
+- **Échecs de contrat (la vérification échoue)** :
+  - **Issue liée** : toute pull request vers `dev` doit référencer une issue GitHub existante avec `Refs #<numéro>`, `Closes #<numéro>` ou `Fixes #<numéro>` (un numéro inexistant ou celui d'une pull request échoue ; les livraisons `dev` → `main` sont exemptées).
+  - **Sections du modèle** : la description doit contenir les sections `Behavior`, `Validation` et `Compatibility` remplies avec un contenu réel (les textes d'exemple du modèle sont ignorés).
+  - **Documentation appariée** : modifier un fichier dans `docs/` ou un guide bilingue (`README`, `CONTRIBUTING`, `SECURITY`, `media/README`) impose de mettre à jour ensemble les versions anglaise `.md` et française `.fr.md` dans la même pull request.
+- **Avertissements non bloquants** :
+  - Modification de code source sans ajout ni mise à jour de tests.
+  - Fonctions recoupant les lignes modifiées du diff qui dépassent le seuil `maxFunctionLines` (`60`), signalées avec `chemin:ligne`.
+- **Comment corriger un échec** : mettez à jour la description de la pull request avec une référence d'issue valide (de préférence `Refs #<numéro>` vers `dev`) et les trois sections complètes, ou ajoutez la contrepartie EN/FR manquante dans un nouveau commit.
 
 ## Tests avant les changements de comportement
 
@@ -54,3 +112,5 @@ Séparez les licences du logiciel et des données. Enregistrez licences, attribu
 ## Avant de demander une revue
 
 Examinez le diff indexé complet, lancez les vérifications adaptées et retirez les modifications sans lien. Signalez honnêtement les limites et vérifications sautées ou impossibles. Pour une vulnérabilité, suivez [SECURITY.fr.md](SECURITY.fr.md) plutôt que publier les détails d'exploitation dans une issue publique.
+
+Pour le développement et les tests PostgreSQL/PostGIS en local, consultez [le guide de la base](docs/local-database.fr.md).
