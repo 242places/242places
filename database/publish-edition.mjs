@@ -12,6 +12,8 @@ const rightsDecisions = new Map([
   ['cg-par-tsieme-2024-01', 'withheld'], ['cg-administrative-cascade-2026-11-14', 'withheld'],
   // Imported district evidence awaits a separate decision to expand the public edition.
   ['arrete-1415-2025', 'withheld'], ['decret-2025-183', 'withheld'], ['jo-2011-21', 'withheld'],
+  // The .2 urban community evidence is editorial pending the same reuse review.
+  ['jo-2025-22', 'withheld'],
 ]);
 // The first edition's #49 review also withholds these districts and their descendants.
 const withheldRecords = new Set([

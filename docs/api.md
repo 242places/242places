@@ -2,7 +2,7 @@
 
 [Français](api.fr.md) · [Home](../README.md) · [Architecture](architecture.md)
 
-The repository includes a public, read-only Fastify API for Republic of the Congo (CG/COG) resources. Use the [hosted documentation and API](https://two42places.onrender.com/) or run it from a source checkout. The `242places@1.2.1` npm package remains the standalone file generator and optional local SDK; running `npx 242places` does not start this server. See [deployment](deployment.md) for hosting configuration.
+The repository includes a public, read-only Fastify API for Republic of the Congo (CG/COG) resources. Use the [hosted documentation and API](https://242places.com/) or run it from a source checkout. The `242places@1.2.1` npm package remains the standalone file generator and optional local SDK; running `npx 242places` does not start this server. See [deployment](deployment.md) for hosting configuration.
 
 ## Run locally
 
@@ -133,7 +133,7 @@ For example, the commune detail `/v1/communes/be83c679-2667-4935-9dad-0f63456298
     "departmentId": "bf82f843-df29-444b-ba2d-fc9df50f220f"
   },
   "meta": {
-    "datasetVersion": "cg-reference-2026-11-14.1",
+    "datasetVersion": "cg-reference-2026-11-14.2",
     "coverageStatus": "partial"
   }
 }

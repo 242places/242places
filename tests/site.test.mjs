@@ -4,6 +4,9 @@ import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { loadCatalog } from "242places";
 const base = process.env.SITE_URL;
+const siteOrigin = (
+  process.env.PUBLIC_SITE_URL ?? "https://242places.com"
+).replace(/\/$/, "");
 const bacongoId = "05d80510-ca0a-4fee-ae4f-44f17e3a8173";
 const staticPaths = ["", "/congo", "/project"];
 function expectedSitemapPaths(catalog) {
@@ -122,7 +125,7 @@ test("production gateway serves the public site, native docs and actual Congo da
       assert.match(html, /242Places/);
       assert.match(html, /skyline.webp/);
       const canonical =
-        "https://two42places.onrender.com/" + locale + path.split("?")[0];
+        siteOrigin + "/" + locale + path.split("?")[0];
       assert.ok(
         html.includes('rel="canonical" href="' + canonical + '"'),
         "self canonical: " + path,
@@ -190,7 +193,11 @@ test("production gateway serves the public site, native docs and actual Congo da
   const robots = await (await fetch(origin + "/robots.txt")).text();
   assert.match(
     robots,
-    /Sitemap: https:\/\/two42places\.onrender\.com\/sitemap.xml/,
+    new RegExp(
+      "Sitemap: " +
+        siteOrigin.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") +
+        "/sitemap\\.xml",
+    ),
   );
   const sitemap = await (await fetch(origin + "/sitemap.xml")).text();
   const paths = sitemapPaths(sitemap);
