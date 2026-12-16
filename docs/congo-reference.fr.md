@@ -8,7 +8,9 @@ Le référentiel intégré concerne exclusivement la **République du Congo, CG/
 
 Le catalogue combine plusieurs dates. Les tableaux électoraux publics et municipaux fournissent des noms de quartiers datés ; des lois ultérieures établissent les changements de rattachement ; un tableau national de 2025 corrobore les départements. Consultez le `README.txt` généré pour le résumé de couverture ; ajoutez `--audit` pour le détail `coverage.json` et `provenance.json`. Une date de publication logicielle ne devient pas la nouvelle date d'observation des lieux.
 
-## Révision administrative actuelle `cg-reference-2026-11-14.1`
+## Révision administrative actuelle `cg-reference-2026-11-14.2`
+
+La révision `.2` ne modifie que les sources et les preuves : elle ajoute des sources officielles pour 3 districts et les 47 communautés urbaines, présentées dans les sources. Les entités, noms, parents, UUID et effectifs sont ceux de `cg-reference-2026-11-14.1`, décrite ci-dessous. `npm run data:update` conserve ce numéro de révision ; augmentez-le à la main pour chaque nouvelle révision limitée aux sources ou aux preuves.
 
 La cascade reçue le 14 novembre 2026 provient d’un contact de l’administration publique, selon la confirmation du mainteneur. Elle enrichit le référentiel avec 4 353 entités, dont 782 quartiers et 3 285 villages. Les 398 UUID antérieurs sont tous conservés. Les noms canoniques existants conservent leurs accents ; les variantes et corrections reçues restent traçables dans les preuves.
 
@@ -37,6 +39,7 @@ Cette révision contient **398 entités** : 1 pays, 15 départements, 16 commune
 | Registre national | Arrêté 1856 du 10 juillet 2025, publication le 17 juillet dans [l'extrait officiel SGG](https://www.sgg.cg/textes-officiels/arretes/2025/congo-arrete-2025-1856.pdf), annexe pp.929–931 imprimées/pp.2–4 PDF | Groupes départementaux et juridictions nommées. Les en-têtes mixtes et graphies différentes exigent un rapprochement juridique/municipal, sans correction silencieuse. |
 | Rattachement de district | Loi 18-2011 du 17 mai 2011, publication le 26 mai au [Journal officiel 21-2011](https://www.sgg.cg/JO/2011/congo-jo-2011-21.pdf), p.589 imprimée/p.9 PDF | L'article premier rattache le district de Tchiamba-Nzassi au département de Pointe-Noire. |
 | Nominations de district | Décret 2025-183 du 20 mai 2025 (sous-préfets), publication le 22 mai dans [l'extrait officiel SGG](https://www.sgg.cg/textes-officiels/decrets/2025/congo-decret-2025-183.pdf), pp.717–718 imprimées/pp.1–2 PDF ; arrêté 1415 du 6 juin 2025 (secrétaires généraux de district), publication le 19 juin dans [l'extrait officiel SGG](https://www.sgg.cg/textes-officiels/arretes/2025/congo-arrete-2025-1415.pdf), p.743 imprimée/p.1 PDF | Nominations listées par district sous des en-têtes de département. Elles confirment l'existence et la nature de district de Mouyondzi, Okoyo et Tchiamba-Nzassi, ce qui résout leurs libellés de l'arrêté 1856. Une nomination seule n'établit pas un parent que le texte n'énonce pas. |
+| Nominations de communauté urbaine | Décret 2025-184 du 21 mai 2025 (administrateurs-maires de communauté urbaine), publication le 29 mai au [Journal officiel 22-2025](https://www.sgg.cg/JO/2025/congo-jo-2025-22.pdf), pp.669–670 imprimées/pp.5–6 PDF | Nomme les 47 communautés urbaines sous la forme « Communauté urbaine de … », ce qui confirme leur existence et leur nature. La liste n'énonce pas leur district parent. |
 
 Dates de signature/loi et de publication sont distinctes. Elles ne prouvent pas automatiquement une date d'entrée en vigueur établie séparément. Les localisateurs et révisions d'octets disponibles restent attachés aux preuves.
 
