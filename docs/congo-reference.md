@@ -8,7 +8,9 @@ The bundled reference covers **Republic of the Congo, CG/COG**, exclusively. It 
 
 The catalog combines observations made at different dates. Government electoral tables and municipal tables supply dated neighborhood names; later laws establish changed administrative parents; a 2025 national table corroborates departmental membership. Read the generated `README.txt` for a coverage summary. Add `--audit` for detailed `coverage.json` and per-resource `provenance.json`. Do not infer a new observation date from the software release date.
 
-## Current administrative revision `cg-reference-2026-11-14.1`
+## Current administrative revision `cg-reference-2026-11-14.2`
+
+Revision `.2` changes only sources and evidence: it adds official sources for 3 districts and the 47 urban communities, listed under source layers. Entities, names, parents, UUIDs and counts are those of `cg-reference-2026-11-14.1`, described below. `npm run data:update` keeps this revision number; raise it by hand for each later source- or evidence-only revision.
 
 The maintainer confirms that the cascade received on November 14, 2026 comes from a public-administration contact. It enriches the reference to 4,353 entities, including 782 neighborhoods and 3,285 villages. All 398 earlier UUIDs are retained. Existing canonical names retain their accents; supplied variants and corrections remain traceable in evidence.
 

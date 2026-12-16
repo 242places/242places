@@ -21,6 +21,13 @@ test('cascade updates a source-coded place without changing its UUID or inventin
  const proof=result.catalog.entries.find(e=>e.entity.id===quarter).evidence[0];
  assert.equal(proof.observedAt,null);assert.equal(proof.receivedAt,'2026-11-14');
 });
+test('cascade keeps a later revision of the same receipt and starts other inputs at .1',()=>{
+ const version=datasetVersion=>{const f=fixture();f.catalog.datasetVersion=datasetVersion;return mergeCascade(f.catalog,f.registry,f.source).catalog.datasetVersion;};
+ assert.equal(version('old'),'cg-reference-2026-11-14.1');
+ assert.equal(version('cg-reference-2026-11-14.2'),'cg-reference-2026-11-14.2');
+ assert.equal(version('cg-reference-2026-11-14.12'),'cg-reference-2026-11-14.12');
+ for(const other of ['cg-reference-2026-11-12.2','cg-reference-2026-11-14.0','cg-reference-2026-11-14.2a','cg-reference-2026-11-14.'])assert.equal(version(other),'cg-reference-2026-11-14.1',other);
+});
 test('conflicting source codes preserve both villages while identical duplicate rows share one UUID',()=>{
  const f=fixture([{row:6,code:'0121',label:'Synthetic district'},{row:7,code:'012121',label:'Synthetic district (CR)'},{row:8,code:'012121001',label:'Village : Alpha'},{row:9,code:'012121001',label:'Village : Beta'},{row:10,code:'012121001',label:'Village : Beta'}]);
  const a=mergeCascade(f.catalog,f.registry,f.source),villages=a.catalog.entries.filter(e=>e.entity.kind==='village');

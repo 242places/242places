@@ -8,7 +8,9 @@ Le référentiel intégré concerne exclusivement la **République du Congo, CG/
 
 Le catalogue combine plusieurs dates. Les tableaux électoraux publics et municipaux fournissent des noms de quartiers datés ; des lois ultérieures établissent les changements de rattachement ; un tableau national de 2025 corrobore les départements. Consultez le `README.txt` généré pour le résumé de couverture ; ajoutez `--audit` pour le détail `coverage.json` et `provenance.json`. Une date de publication logicielle ne devient pas la nouvelle date d'observation des lieux.
 
-## Révision administrative actuelle `cg-reference-2026-11-14.1`
+## Révision administrative actuelle `cg-reference-2026-11-14.2`
+
+La révision `.2` ne modifie que les sources et les preuves : elle ajoute des sources officielles pour 3 districts et les 47 communautés urbaines, présentées dans les sources. Les entités, noms, parents, UUID et effectifs sont ceux de `cg-reference-2026-11-14.1`, décrite ci-dessous. `npm run data:update` conserve ce numéro de révision ; augmentez-le à la main pour chaque nouvelle révision limitée aux sources ou aux preuves.
 
 La cascade reçue le 14 novembre 2026 provient d’un contact de l’administration publique, selon la confirmation du mainteneur. Elle enrichit le référentiel avec 4 353 entités, dont 782 quartiers et 3 285 villages. Les 398 UUID antérieurs sont tous conservés. Les noms canoniques existants conservent leurs accents ; les variantes et corrections reçues restent traçables dans les preuves.
 

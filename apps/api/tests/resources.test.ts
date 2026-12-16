@@ -16,7 +16,7 @@ test('nine business collections expose known counts and explicit partial coverag
     assert.equal(response.statusCode, 200, resource);
     const body = response.json();
     assert.deepEqual(body.meta, { total, limit: 100, offset: 0,
-      datasetVersion: 'cg-reference-2026-11-14.1', coverageStatus: 'partial' });
+      datasetVersion: 'cg-reference-2026-11-14.2', coverageStatus: 'partial' });
     assert.equal(body.data.length, Math.min(total, 100));
     for (const item of body.data) {
       assert.equal(typeof item.name, 'string');
