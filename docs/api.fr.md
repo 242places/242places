@@ -133,7 +133,7 @@ Par exemple, le détail `/v1/communes/be83c679-2667-4935-9dad-0f63456298ad` iden
     "departmentId": "bf82f843-df29-444b-ba2d-fc9df50f220f"
   },
   "meta": {
-    "datasetVersion": "cg-reference-2026-11-14.1",
+    "datasetVersion": "cg-reference-2026-11-14.2",
     "coverageStatus": "partial"
   }
 }
