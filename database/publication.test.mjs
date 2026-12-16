@@ -50,6 +50,10 @@ test('the approved projection withholds undocumented records and private evidenc
   /explicit rights decision.*synthetic-official-source/i);
   const edition = approvedProjection('staging-test',reference,rows,sources);
   assert.equal(edition.entities.length,376);
+  const withheldDistricts = ['Mouyondzi', 'Okoyo', 'Tchiamba-Nzassi'];
+  assert.deepEqual(reference.entities.filter(entity => entity.kind === 'district' &&
+    withheldDistricts.includes(entity.name)).map(entity => entity.name).sort(), withheldDistricts);
+  assert.ok(!edition.entities.some(entity => entity.kind === 'district' && withheldDistricts.includes(entity.name)));
   const parentIds = new Set(edition.entities.map(entity => entity.parentId));
   const leaf = edition.entities.find(entity => !parentIds.has(entity.id));
   assert.ok(leaf);

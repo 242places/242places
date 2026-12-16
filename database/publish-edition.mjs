@@ -10,6 +10,14 @@ const rightsDecisions = new Map([
   ['arrete-1856-2025', 'approved'], ['jo-2024-42', 'approved'], ['jo-2024-51', 'approved'],
   ['law-2003-03', 'approved'], ['copyright-1982-24', 'approved'], ['cg-jo-2022-28', 'approved'],
   ['cg-par-tsieme-2024-01', 'withheld'], ['cg-administrative-cascade-2026-11-14', 'withheld'],
+  // Imported district evidence awaits a separate decision to expand the public edition.
+  ['arrete-1415-2025', 'withheld'], ['decret-2025-183', 'withheld'], ['jo-2011-21', 'withheld'],
+]);
+// The first edition's #49 review also withholds these districts and their descendants.
+const withheldRecords = new Set([
+  '1cee845f-9c10-4857-85d0-33c88bf64241', // Mouyondzi
+  '62e64374-85af-4bb3-968b-3bd0c5ae63fd', // Tchiamba-Nzassi
+  '893cd56f-3c57-4052-a4a2-448fec620deb', // Okoyo
 ]);
 const kinds = new Set(['country','department','commune','district','arrondissement',
   'urban-community','rural-community','neighborhood','village']);
@@ -42,7 +50,9 @@ export function approvedProjection(id, reference, rows, sources) {
     }
     const reviewedSources = new Set(reference.provenance[row.id].map(item => item.sourceId));
     const evidence = row.sources.filter(source => reviewedSources.has(source) && sourceById.has(source));
-    if (evidence.length && !row.archived_at) eligible.set(row.id, { entity: publicRow, evidence });
+    if (evidence.length && !row.archived_at && !withheldRecords.has(row.id)) {
+      eligible.set(row.id, { entity: publicRow, evidence });
+    }
   }
   const hasPublicAncestry = (record) => {
     let parent = record.entity.parentId;
