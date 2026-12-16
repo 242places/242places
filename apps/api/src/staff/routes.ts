@@ -155,19 +155,23 @@ function registerCallbackRoute(
   app: FastifyInstance, config: StaffAccessConfig, store: StaffStore, oidc: OidcClient, returnPath: string,
 ): void {
   app.get('/staff/auth/callback', { schema: { hide: true } }, async (request, reply) => {
-    const query = request.query as { code?: unknown; state?: unknown; error?: unknown };
+    const query = request.query as { code?: unknown; state?: unknown; iss?: unknown; error?: unknown };
     const clearBinding = bindingCookie(config, '', 0);
     privateReply(reply).header('set-cookie', clearBinding);
     if (query.error !== undefined) return fail(request, reply, 400, 'STAFF_SIGN_IN', 'Sign-in was not completed');
     const code = typeof query.code === 'string' && query.code.length > 0 && query.code.length <= 2048 ? query.code : undefined;
-    if (!code || !isToken(query.state)) return fail(request, reply, 400, 'STAFF_SIGN_IN', 'Sign-in request is invalid');
+    if (!code || !isToken(query.state) || (query.iss !== undefined && typeof query.iss !== 'string')) {
+      return fail(request, reply, 400, 'STAFF_SIGN_IN', 'Sign-in request is invalid');
+    }
     const binding = readCookie(request.headers.cookie, bindingName(config.secureCookies));
     if (!binding || !isToken(binding)) return fail(request, reply, 400, 'STAFF_SIGN_IN', 'Sign-in request is invalid');
     const attempt = await store.takeSignIn(digest(query.state), digest(binding));
     if (!attempt) return fail(request, reply, 400, 'STAFF_SIGN_IN', 'Sign-in expired or already used');
     let claims;
     try {
-      claims = await oidc.exchange({ code, codeVerifier: attempt.codeVerifier, nonce: attempt.nonce });
+      claims = await oidc.exchange({
+        code, codeVerifier: attempt.codeVerifier, nonce: attempt.nonce, responseIssuer: query.iss,
+      });
     } catch (error) {
       logProviderFailure(request, error);
       return fail(request, reply, 401, 'STAFF_SIGN_IN', 'Sign-in could not be verified');

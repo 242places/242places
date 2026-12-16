@@ -16,6 +16,7 @@ import { digest, newToken } from '../src/staff/tokens.ts';
 import { asAdministrator, asRole, createEditorialDatabase, createStoreDatabase } from './support/database.ts';
 
 const issuer = 'https://issuer.example';
+const issuerParameter = `iss=${encodeURIComponent(issuer)}`;
 const clientId = 'synthetic-client';
 const clientSecret = 'synthetic-secret-value';
 const kid = 'route-key';
@@ -47,6 +48,7 @@ const oidcFetch: FetchLike = async input => {
     return Response.json({ issuer, authorization_endpoint: `${issuer}/authorize`,
       token_endpoint: `${issuer}/token`, jwks_uri: `${issuer}/jwks`,
       response_types_supported: ['code'], subject_types_supported: ['public'],
+      authorization_response_iss_parameter_supported: true,
       id_token_signing_alg_values_supported: ['RS256'], token_endpoint_auth_methods_supported: ['client_secret_post'] });
   }
   if (url.endsWith('/jwks')) return Response.json({ keys: [{ ...jwk, kid, kty: 'RSA', use: 'sig' }] });
@@ -141,7 +143,8 @@ test('a callback consumes its attempt once, pins the subject and opens a session
   await addMember(db, 'reviewer@example.test', ['reviewer']);
   identity = { email: 'Reviewer@Example.test', subject: 'subject-one', verified: true };
   const { state, binding } = await prepareCallback(store);
-  const response = await app.inject({ url: `/staff/auth/callback?code=code-value&state=${state}`,
+  const callback = `/staff/auth/callback?code=code-value&state=${state}&${issuerParameter}`;
+  const response = await app.inject({ url: callback,
     headers: { cookie: `242staff_binding=${binding}` } });
   assert.equal(response.statusCode, 303);
   assert.equal(response.headers.location, 'http://localhost:3000/');
@@ -154,7 +157,7 @@ test('a callback consumes its attempt once, pins the subject and opens a session
   const session = await store.findSession(digest(token));
   assert.equal(session?.email, 'reviewer@example.test');
   assert.equal((await store.findMemberByEmail('reviewer@example.test'))?.oidcSubject, 'subject-one');
-  const replay = await app.inject({ url: `/staff/auth/callback?code=code-value&state=${state}`,
+  const replay = await app.inject({ url: callback,
     headers: { cookie: `242staff_binding=${binding}` } });
   assert.equal(replay.statusCode, 400);
 });
@@ -171,22 +174,45 @@ test('a callback refuses a wrong binding, an unknown account, a foreign subject 
 
   const unknown = await prepareCallback(store);
   identity = { email: 'stranger@example.test', subject: 'subject-two', verified: true };
-  const forbidden = await app.inject({ url: `/staff/auth/callback?code=code&state=${unknown.state}`,
+  const forbidden = await app.inject({ url: `/staff/auth/callback?code=code&state=${unknown.state}&${issuerParameter}`,
     headers: { cookie: `242staff_binding=${unknown.binding}` } });
   assert.equal(forbidden.statusCode, 403);
+
+  const unknownBrowser = await prepareCallback(store);
+  const deniedPage = await app.inject({
+    url: `/staff/auth/callback?code=code&state=${unknownBrowser.state}&${issuerParameter}`,
+    headers: { cookie: `242staff_binding=${unknownBrowser.binding}`, accept: 'text/html' },
+  });
+  assert.equal(deniedPage.statusCode, 303);
+  assert.equal(deniedPage.headers.location, 'http://localhost:3000/fr/admin/login?reason=denied');
+  assert.equal(cookie(deniedPage.headers, '242staff_session'), undefined);
 
   identity = { email: 'reviewer@example.test', subject: 'subject-two', verified: true };
   await store.bindSubject((await store.findMemberByEmail('reviewer@example.test'))!.memberId, 'subject-one');
   const foreign = await prepareCallback(store);
-  const mismatch = await app.inject({ url: `/staff/auth/callback?code=code&state=${foreign.state}`,
+  const mismatch = await app.inject({ url: `/staff/auth/callback?code=code&state=${foreign.state}&${issuerParameter}`,
     headers: { cookie: `242staff_binding=${foreign.binding}` } });
   assert.equal(mismatch.statusCode, 403);
 
   const unverified = await prepareCallback(store);
   identity = { email: 'reviewer@example.test', subject: 'subject-one', verified: false };
-  const rejected = await app.inject({ url: `/staff/auth/callback?code=code&state=${unverified.state}`,
+  const rejected = await app.inject({ url: `/staff/auth/callback?code=code&state=${unverified.state}&${issuerParameter}`,
     headers: { cookie: `242staff_binding=${unverified.binding}` } });
   assert.equal(rejected.statusCode, 401);
+});
+
+test('a callback does not open a session if the provider requires an issuer and it is missing or wrong', async t => {
+  const { app, db, store } = await setup(t);
+  await addMember(db, 'reviewer@example.test', ['reviewer']);
+  identity = { email: 'reviewer@example.test', subject: 'subject-one', verified: true };
+
+  for (const issuerQuery of ['', '&iss=https%3A%2F%2Fother.example']) {
+    const { state, binding } = await prepareCallback(store);
+    const response = await app.inject({ url: `/staff/auth/callback?code=code&state=${state}${issuerQuery}`,
+      headers: { cookie: `242staff_binding=${binding}` } });
+    assert.equal(response.statusCode, 401);
+    assert.equal(cookie(response.headers, '242staff_session'), undefined);
+  }
 });
 
 test('the session route is private, uncached and returns the current roles and CSRF token', async t => {

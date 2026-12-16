@@ -72,10 +72,16 @@ export class OidcClient {
   }
 
   /** Exchanges an authorization code and verifies the identity token against the attempt nonce. */
-  async exchange(input: { code: string; codeVerifier: string; nonce: string }): Promise<OidcClaims> {
+  async exchange(input: {
+    code: string;
+    codeVerifier: string;
+    nonce: string;
+    responseIssuer?: string | undefined;
+  }): Promise<OidcClaims> {
     const configuration = await this.#configurationOrThrow();
     const currentUrl = new URL(this.#settings.redirectUri);
     currentUrl.searchParams.set('code', input.code);
+    if (input.responseIssuer !== undefined) currentUrl.searchParams.set('iss', input.responseIssuer);
     let tokens;
     try {
       tokens = await client.authorizationCodeGrant(configuration, currentUrl, {
