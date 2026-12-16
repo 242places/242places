@@ -58,7 +58,7 @@ The public repository opens on `main`, but contributions start from `dev`. `main
 
    `https://github.com/242places/242places/compare/dev...<your-account>:242places:docs/import-guide`
 
-   Fill in the pull request template and link the issue. Use `Closes #46`, `Fixes #46` or `Resolves #46` when the pull request completes the issue: `242[close]` (`.github/workflows/issue-close.yml`) closes it when the pull request is merged into `dev`, with a comment naming the pull request and the merge commit. Use `Refs #46` for partial work or when the issue still needs a check after release; the issue then stays open and is closed by hand. Request reviewers from the **Reviewers** box of the pull request; mention the maintainer in a comment if you cannot assign one. A pull request to `dev` needs two approvals before it can be merged.
+   Fill in the pull request template and link the issue. Use `Closes #46` or `Fixes #46` when the pull request completes the issue: `242[close]` (`.github/workflows/issue-close.yml`) closes it when the pull request is merged into `dev`, with a comment naming the pull request and the merge commit. Write the keyword as plain text just before `#46`: `242[close]` does not recognise a bold keyword, a full issue URL or `owner/repo#46`, so the issue would stay open. Use `Refs #46` for partial work or when the issue still needs a check after release; the issue then stays open and is closed by hand. Request reviewers from the **Reviewers** box of the pull request; mention the maintainer in a comment if you cannot assign one. A pull request to `dev` needs two approvals before it can be merged.
 
 6. If `dev` moves before your pull request is merged, update your branch with a merge rather than a force push:
 
