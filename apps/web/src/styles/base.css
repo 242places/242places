@@ -21,15 +21,15 @@ select {
 }
 a {
   text-decoration: none;
-  transition:
-    color 0.18s,
-    opacity 0.18s;
+  transition: opacity 0.18s;
 }
-a:not([data-ui-button]) {
-  color: inherit;
-}
-a:not([data-ui-button]):hover {
-  color: var(--pin);
+@layer base {
+  :where(a:not([data-ui-button])) {
+    color: inherit;
+  }
+  :where(a:not([data-ui-button]):hover) {
+    color: var(--pin);
+  }
 }
 button {
   cursor: pointer;
