@@ -11,7 +11,7 @@ test('catalog preserves every bundled resource field and UUID used by exports', 
   assert.equal(catalog.resources.communes.length, 16);
   assert.equal(catalog.resources.neighborhoods.length, 782);
   assert.equal(catalog.resources.villages.length, 3285);
-  assert.equal(catalog.metadata.datasetVersion, 'cg-reference-2026-11-14.1');
+  assert.equal(catalog.metadata.datasetVersion, 'cg-reference-2026-11-14.2');
   assert.equal(catalog.coverage.counts.arrondissements, 23);
 });
 
