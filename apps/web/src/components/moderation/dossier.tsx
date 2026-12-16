@@ -28,6 +28,8 @@ function DecisionForm({ proposal, locale, csrfToken, onSaved, onConflict, onExpi
   const [error, setError] = useState(false);
   const previousAttempt = useRef<Decision | null>(null);
   const actions = actionLabels(locale);
+  const canApprove = !proposal.photoStatus &&
+    (proposal.type !== "photos" || proposal.photos?.some(photo => !photo.removed));
 
   async function submit() {
     if (saving || !action || !reason.trim()) return;
@@ -52,7 +54,7 @@ function DecisionForm({ proposal, locale, csrfToken, onSaved, onConflict, onExpi
   }
 
   return <div className="flex flex-wrap items-center justify-end gap-2">
-    <Button onClick={() => setAction("approve")}>{actions.approve}</Button>
+    <Button disabled={!canApprove} onClick={() => setAction("approve")}>{actions.approve}</Button>
     <Menu.Root modal={false}>
       <Menu.Trigger asChild><Button variant="outline">
         {text(locale, "Autres décisions", "Other decisions")} <ChevronDown aria-hidden="true" />
@@ -72,7 +74,9 @@ function DecisionForm({ proposal, locale, csrfToken, onSaved, onConflict, onExpi
           <Dialog.Description className="mb-4 mt-1 text-sm text-muted-foreground">
             {action === "approve" ? text(locale, "La proposition sera approuvée et restera en attente de publication.",
               "The proposal will be approved and remain unpublished.")
-              : text(locale, "Le motif sera conservé dans la décision de ce dossier.", "The reason will be kept with this decision.")}
+              : action === "reject" ? text(locale, "Le refus supprime les photos proposées de ce dossier.",
+                "Declining removes the proposed photos from this submission.")
+                : text(locale, "Le motif sera conservé dans la décision de ce dossier.", "The reason will be kept with this decision.")}
           </Dialog.Description>
           <Dialog.Close asChild><Button variant="outline" size="icon" className="absolute right-3 top-3"
             disabled={saving} aria-label={text(locale, "Fermer", "Close")}><X aria-hidden="true" /></Button></Dialog.Close>
@@ -156,6 +160,19 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPh
         </p>}
         {proposal.parentLabel && <p className="mt-1 text-sm text-muted-foreground">{proposal.parentLabel}</p>}
       </div>
+      {proposal.photoStatus === "processing" && <div className="space-y-2 text-sm" role="status">
+        <p>{text(locale, "Les photos sont en cours de traitement.", "The photos are being processed.")}</p>
+        <Button type="button" size="sm" variant="outline" onClick={onPhotoSaved}>{text(locale, "Actualiser", "Refresh")}</Button>
+      </div>}
+      {proposal.photoStatus === "failed" && <p className="text-sm" role="alert">
+        {text(locale, "Le traitement des photos a échoué. Les fichiers d’origine ont été supprimés.",
+          "Photo processing failed. The original files were removed.")}
+      </p>}
+      {canReview && proposal.type === "photos" && !proposal.photoStatus &&
+        !proposal.photos?.some(photo => !photo.removed) && <p className="text-sm" role="status">
+          {text(locale, "Réintégrez au moins une photo pour approuver cette proposition.",
+            "Restore at least one photo before approving this submission.")}
+        </p>}
       {!!proposal.removedPhotoIds?.length && <section className="space-y-2">
         <h2 className="text-sm font-semibold">
           {text(locale, "Photos publiées à retirer", "Published photos to remove")} · {proposal.removedPhotoIds.length}
@@ -195,7 +212,7 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPh
           {photoError && <p role="alert">{text(locale, "La modification de la photo a échoué.", "The photo could not be updated.")}</p>}
         </section>
       )}
-      <dl className="space-y-4 text-sm" aria-label={text(locale, "Modifications proposées", "Proposed changes")}>
+      {proposal.comparison.length > 0 && <dl className="space-y-4 text-sm" aria-label={text(locale, "Modifications proposées", "Proposed changes")}>
         {proposal.comparison.map(({ label, current, proposed }) => (
           <div key={label} className="space-y-1">
             <dt className="font-semibold">{comparisonLabel(locale, label)}</dt>
@@ -203,9 +220,9 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPh
             <dd className="wrap-anywhere">{proposed ?? "—"}</dd>
           </div>
         ))}
-      </dl>
+      </dl>}
       <div className="space-y-4 text-sm">
-        <section className="space-y-1">
+        {proposal.type !== "photos" && <section className="space-y-1">
           <h3 className="font-semibold">Source</h3>
           {source ? (
             <a className="flex w-fit items-center gap-1 underline wrap-anywhere" href={source} rel="noreferrer" target="_blank">
@@ -213,7 +230,7 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPh
             </a>
           ) : <p className="wrap-anywhere">{proposal.source}</p>}
           <p className="text-muted-foreground">{license}</p>
-        </section>
+        </section>}
         {map && (
           <section className="space-y-1">
             <h3 className="font-semibold">{text(locale, "Localisation", "Location")}</h3>

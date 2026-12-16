@@ -2,7 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { contributionError, contributionStatusLabel } from "@/lib/contribution-copy";
-import { trackContribution, type ContributionStatus } from "@/lib/contribution-request";
+import { trackContribution, type ContributionProgress } from "@/lib/contribution-request";
 import { text, type Locale } from "@/lib/i18n";
 import { Button } from "./ui/button";
 import { Input } from "./ui/input";
@@ -11,7 +11,7 @@ export function ContributionTracking({ locale }: { locale: Locale }) {
   const [id, setId] = useState("");
   const [token, setToken] = useState("");
   const [loading, setLoading] = useState(false);
-  const [status, setStatus] = useState<ContributionStatus>();
+  const [status, setStatus] = useState<ContributionProgress>();
   const [error, setError] = useState("");
 
   async function lookUp(event: FormEvent<HTMLFormElement>) {
@@ -76,9 +76,14 @@ export function ContributionTracking({ locale }: { locale: Locale }) {
       <div role="status">
         {status && (
           <p className="contribution-status">
-            {text(locale, "Statut", "Status")} · <strong>{contributionStatusLabel(locale, status)}</strong>
+            {text(locale, "Statut", "Status")} · <strong>{contributionStatusLabel(locale, status.status)}</strong>
           </p>
         )}
+        {status?.photoStatus === "processing" && <p>{text(locale, "Vos photos sont en cours de traitement.",
+          "Your photos are being processed.")}</p>}
+        {status?.photoStatus === "failed" && <p>{text(locale,
+          "Le traitement des photos a échoué. Essayez de les renvoyer au format JPEG, PNG ou WebP.",
+          "Photo processing failed. Try submitting them again as JPEG, PNG or WebP.")}</p>}
       </div>
     </form>
   );
