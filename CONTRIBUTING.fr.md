@@ -58,7 +58,7 @@ Le dépôt public s'ouvre sur `main`, mais les contributions partent de `dev`. `
 
    `https://github.com/242places/242places/compare/dev...<votre-compte>:242places:docs/import-guide`
 
-   Remplissez le modèle de pull request et liez l'issue (par exemple `Refs #46`). Les mots-clés comme `Closes #46` ne ferment l'issue qu'à la fusion dans `main` : une issue corrigée dans `dev` se ferme à la main après la fusion. Demandez les relecteurs dans le bloc **Reviewers** de la pull request ; mentionnez le mainteneur dans un commentaire si vous ne pouvez pas en désigner. Une pull request vers `dev` demande deux approbations avant de pouvoir être fusionnée.
+   Remplissez le modèle de pull request et liez l'issue. Utilisez `Closes #46`, `Fixes #46` ou `Resolves #46` quand la pull request termine l'issue : `242[close]` (`.github/workflows/issue-close.yml`) la ferme à la fusion dans `dev`, avec un commentaire qui cite la pull request et le commit de fusion. Utilisez `Refs #46` pour un travail partiel ou quand l'issue demande encore une vérification après la livraison ; l'issue reste alors ouverte et se ferme à la main. Demandez les relecteurs dans le bloc **Reviewers** de la pull request ; mentionnez le mainteneur dans un commentaire si vous ne pouvez pas en désigner. Une pull request vers `dev` demande deux approbations avant de pouvoir être fusionnée.
 
 6. Si `dev` avance avant la fusion de votre pull request, mettez votre branche à jour par une fusion plutôt que par un push forcé :
 
@@ -91,7 +91,7 @@ Chaque pull request exécute `.github/workflows/pr-gate.yml` (`242[gate]`), conf
 - **Avertissements non bloquants** :
   - Modification de code source sans ajout ni mise à jour de tests.
   - Fonctions recoupant les lignes modifiées du diff qui dépassent le seuil `maxFunctionLines` (`60`), signalées avec `chemin:ligne`.
-- **Comment corriger un échec** : mettez à jour la description de la pull request avec une référence d'issue valide (de préférence `Refs #<numéro>` vers `dev`) et les trois sections complètes, ou ajoutez la contrepartie EN/FR manquante dans un nouveau commit.
+- **Comment corriger un échec** : mettez à jour la description de la pull request avec une référence d'issue valide (`Closes #<numéro>` si la pull request termine l'issue, sinon `Refs #<numéro>`) et les trois sections complètes, ou ajoutez la contrepartie EN/FR manquante dans un nouveau commit.
 
 ## Tests avant les changements de comportement
 
