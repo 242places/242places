@@ -63,6 +63,16 @@ function fail(request: FastifyRequest, reply: FastifyReply, status: number, code
   return privateReply(reply).code(status).send(errorBody(request, code, message));
 }
 
+function rejectSignIn(
+  request: FastifyRequest, reply: FastifyReply, origin: string,
+  reason: 'cancelled' | 'retry' | 'denied' | 'unavailable', status: number, code: string, message: string,
+): FastifyReply {
+  if (request.headers.accept?.includes('text/html')) {
+    return privateReply(reply).code(303).header('location', `${origin}/fr/admin/login?reason=${reason}`).send();
+  }
+  return fail(request, reply, status, code, message);
+}
+
 function sessionCookie(config: StaffAccessConfig, value: string, maxAge: number): string {
   return serializeCookie(sessionName(config.secureCookies), value, {
     path: '/', maxAge, secure: config.secureCookies, httpOnly: true, sameSite: 'Lax',
@@ -143,7 +153,8 @@ function registerStartRoute(app: FastifyInstance, config: StaffAccessConfig, sto
       location = await oidc.authorizationUrl({ state, nonce, codeChallenge: challenge(verifier) });
     } catch (error) {
       logProviderFailure(request, error);
-      return fail(request, reply, 503, 'STAFF_PROVIDER_UNAVAILABLE', 'Sign-in is temporarily unavailable');
+      return rejectSignIn(request, reply, config.origin, 'unavailable', 503,
+        'STAFF_PROVIDER_UNAVAILABLE', 'Sign-in is temporarily unavailable');
     }
     return privateReply(reply).code(302)
       .header('set-cookie', bindingCookie(config, binding, ATTEMPT_TTL_SECONDS))
@@ -155,31 +166,37 @@ function registerCallbackRoute(
   app: FastifyInstance, config: StaffAccessConfig, store: StaffStore, oidc: OidcClient, returnPath: string,
 ): void {
   app.get('/staff/auth/callback', { schema: { hide: true } }, async (request, reply) => {
-    const query = request.query as { code?: unknown; state?: unknown; error?: unknown };
+    const query = request.query as { code?: unknown; state?: unknown; iss?: unknown; error?: unknown };
     const clearBinding = bindingCookie(config, '', 0);
     privateReply(reply).header('set-cookie', clearBinding);
-    if (query.error !== undefined) return fail(request, reply, 400, 'STAFF_SIGN_IN', 'Sign-in was not completed');
+    if (query.error !== undefined) {
+      const reason = query.error === 'access_denied' ? 'cancelled' : 'retry';
+      return rejectSignIn(request, reply, config.origin, reason, 400, 'STAFF_SIGN_IN', 'Sign-in was not completed');
+    }
     const code = typeof query.code === 'string' && query.code.length > 0 && query.code.length <= 2048 ? query.code : undefined;
-    if (!code || !isToken(query.state)) return fail(request, reply, 400, 'STAFF_SIGN_IN', 'Sign-in request is invalid');
+    if (!code || !isToken(query.state) || (query.iss !== undefined && typeof query.iss !== 'string')) {
+      return rejectSignIn(request, reply, config.origin, 'retry', 400, 'STAFF_SIGN_IN', 'Sign-in request is invalid');
+    }
     const binding = readCookie(request.headers.cookie, bindingName(config.secureCookies));
-    if (!binding || !isToken(binding)) return fail(request, reply, 400, 'STAFF_SIGN_IN', 'Sign-in request is invalid');
+    if (!binding || !isToken(binding)) {
+      return rejectSignIn(request, reply, config.origin, 'retry', 400, 'STAFF_SIGN_IN', 'Sign-in request is invalid');
+    }
     const attempt = await store.takeSignIn(digest(query.state), digest(binding));
-    if (!attempt) return fail(request, reply, 400, 'STAFF_SIGN_IN', 'Sign-in expired or already used');
+    if (!attempt) {
+      return rejectSignIn(request, reply, config.origin, 'retry', 400, 'STAFF_SIGN_IN', 'Sign-in expired or already used');
+    }
     let claims;
     try {
-      claims = await oidc.exchange({ code, codeVerifier: attempt.codeVerifier, nonce: attempt.nonce });
+      claims = await oidc.exchange({
+        code, codeVerifier: attempt.codeVerifier, nonce: attempt.nonce, responseIssuer: query.iss,
+      });
     } catch (error) {
       logProviderFailure(request, error);
-      return fail(request, reply, 401, 'STAFF_SIGN_IN', 'Sign-in could not be verified');
+      return rejectSignIn(request, reply, config.origin, 'retry', 401, 'STAFF_SIGN_IN', 'Sign-in could not be verified');
     }
     const member = await store.findMemberByEmail(claims.email);
-    if (!member) {
-      if (request.headers.accept?.includes('text/html'))
-        return reply.code(303).header('location', config.origin + '/fr/admin/login?reason=denied').send();
-      return fail(request, reply, 403, 'STAFF_FORBIDDEN', 'This account is not allowed');
-    }
-    if (!await store.bindSubject(member.memberId, claims.subject)) {
-      return fail(request, reply, 403, 'STAFF_FORBIDDEN', 'This account is not allowed');
+    if (!member || !await store.bindSubject(member.memberId, claims.subject)) {
+      return rejectSignIn(request, reply, config.origin, 'denied', 403, 'STAFF_FORBIDDEN', 'This account is not allowed');
     }
     const token = newToken();
     await store.openSession(member.memberId, digest(token), config.sessionTtlSeconds);

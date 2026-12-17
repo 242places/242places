@@ -56,6 +56,20 @@ jobs:
           node-version: '24.18.0'
           cache: npm
       - run: npm ci
+      - name: Configure Docker Hub registry mirror
+        run: |
+          config=/etc/docker/daemon.json
+          current='{}'
+          if sudo test -f "$config"; then
+            current=$(sudo cat "$config")
+          fi
+          updated=$(mktemp)
+          trap 'rm -f "$updated"' EXIT
+          jq --arg mirror https://mirror.gcr.io \
+            '.["registry-mirrors"] |= ([$mirror] + ((. // []) | map(select(. != $mirror))))' \
+            <<< "$current" > "$updated"
+          sudo install -m 0644 "$updated" "$config"
+          sudo systemctl restart docker
       - run: docker compose up -d --wait db
       - run: docker compose exec -T db bash /workspace/database/test.sh
       - run: node --test database/reference.test.mjs

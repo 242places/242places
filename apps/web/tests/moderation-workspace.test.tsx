@@ -3,6 +3,7 @@ import { afterEach, test } from "node:test";
 import { cleanup, configure, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { ModerationWorkspace } from "../src/components/moderation/workspace.tsx";
+import { ModerationSignIn } from "../src/components/moderation/sign-in.tsx";
 
 const contribution = {
   id: "2584d6b5-afc3-4a96-985d-72ae136f1c9a",
@@ -33,6 +34,19 @@ test("an anonymous visitor sees only the sign-in action", async (context) => {
   assert.equal(signIn.getAttribute("href"), "/staff/auth/start");
   assert.equal(screen.queryByRole("navigation"), null);
   assert.equal(fetch.mock.callCount(), 1);
+});
+
+test("sign-in feedback leaves a way to retry or select another Google account", () => {
+  const { rerender } = render(<ModerationSignIn locale="fr" reason="retry" />);
+  assert.match(screen.getByRole("alert").textContent ?? "", /connexion a échoué/i);
+  assert.equal(screen.getByRole("link", { name: "Se connecter avec Google" }).getAttribute("href"), "/staff/auth/start");
+
+  rerender(<ModerationSignIn locale="en" reason="cancelled" />);
+  assert.match(screen.getByRole("alert").textContent ?? "", /sign-in was cancelled/i);
+
+  rerender(<ModerationSignIn locale="fr" reason="denied" />);
+  assert.match(screen.getByRole("alert").textContent ?? "", /compte Google n’est pas autorisé/i);
+  assert.equal(screen.getByRole("link", { name: "Se connecter avec Google" }).getAttribute("href"), "/staff/auth/start");
 });
 
 test("displays evidence as text and approves the selected revision with CSRF protection", async (context) => {
