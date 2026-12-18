@@ -8,11 +8,32 @@ export const BASE_BRANCH = 'dev';
 // GitHub's closing keywords. `Refs` is deliberately absent: it links without closing.
 const KEYWORD = /(?<![\p{L}\p{N}_-])(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?):?[ \t]+#(\d+)(?![\p{L}\p{N}_])/giu;
 
+const ITEM = String.raw`^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)*`;
+
+// Text shown rather than said. One left-to-right pass, so whichever region opens first wins.
+// An unclosed comment or fence runs to the end: leaving an issue open is the safe mistake.
+const EXAMPLES = new RegExp([
+  String.raw`<!--[\s\S]*?(?:-->|$(?![\s\S]))`,
+  // Fenced code block
+  ITEM + '(?<fence>`{3,}(?=[^`\\n]*$)|~{3,})' + String.raw`[\s\S]*?(?:^[ \t]*\k<fence>[\x60~]*[ \t]*$|$(?![\s\S]))`,
+  // Indented code block, after a blank line or at the start
+  String.raw`(?<=(?<![\s\S])|^[ \t]*\n)(?: {4}|\t).*(?:\n(?: {4}|\t).*)*`,
+  // Quoted line
+  ITEM + '>.*$',
+  // Inline code, within one paragraph
+  '(?<![`\\\\])(?<ticks>`+)(?!`)(?:(?!\\n[ \\t]*\\n)[\\s\\S])*?(?<!`)\\k<ticks>(?!`)',
+].join('|'), 'gmu');
+
+/** Removes code, quotes and HTML comments. The line break left behind cannot join a keyword to a number. */
+function withoutExamples(body) {
+  return body.replace(/\r\n?/g, '\n').replace(EXAMPLES, '\n');
+}
+
 /** Issue numbers linked with a closing keyword, in ascending order and without duplicates. */
 export function closingReferences(body) {
   if (typeof body !== 'string') return [];
   const numbers = new Set();
-  for (const match of body.matchAll(KEYWORD)) {
+  for (const match of withoutExamples(body).matchAll(KEYWORD)) {
     const number = Number(match[1]);
     if (Number.isSafeInteger(number) && number > 0) numbers.add(number);
   }

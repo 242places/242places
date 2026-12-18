@@ -31,6 +31,37 @@ test('keywords inside other words, other repositories and malformed numbers are 
   assert.deepEqual(closingReferences(undefined), []);
 });
 
+test('a closing keyword in a fenced or indented code block leaves the issue open', () => {
+  assert.deepEqual(closingReferences('```\nCloses #5\n```\n\nCloses #99'), [99]);
+  assert.deepEqual(closingReferences('```md\r\nCloses #5\r\n```\r\n\r\nCloses #99'), [99]);
+  assert.deepEqual(closingReferences('~~~\nCloses #5\n```\nCloses #6\n~~~\nCloses #99'), [99]);
+  assert.deepEqual(closingReferences('````\n```\nCloses #5\n```\nCloses #6\n````\nCloses #99'), [99]);
+  assert.deepEqual(closingReferences('- ```\n  Closes #5\n  ```\n- Closes #99'), [99]);
+  assert.deepEqual(closingReferences('Closes #99\n```\nCloses #5'), [99]);
+  assert.deepEqual(closingReferences('Example:\n\n    Closes #5\n    Closes #6\n\nCloses #99'), [99]);
+});
+
+test('a closing keyword in inline code leaves the issue open', () => {
+  assert.deepEqual(closingReferences('Write `Closes #8` to finish. Closes #99'), [99]);
+  assert.deepEqual(closingReferences('``` Closes #5 ```\nCloses #99'), [99]);
+  assert.deepEqual(closingReferences('``a ` Closes #8`` Closes #99'), [99]);
+  assert.deepEqual(closingReferences('Closes `the bug` #8'), []);
+  assert.deepEqual(closingReferences('A stray ` here.\n\nCloses #99\n\nAnother ` there.'), [99]);
+});
+
+test('a closing keyword in an HTML comment leaves the issue open', () => {
+  assert.deepEqual(closingReferences('<!-- Closes #7 -->\nCloses #99'), [99]);
+  assert.deepEqual(closingReferences('<!--\nCloses #7\n\n```\n-->\nCloses #99'), [99]);
+  assert.deepEqual(closingReferences('Closes #99\n<!-- Closes #7'), [99]);
+  assert.deepEqual(closingReferences('Uses `<!--` as a marker. Closes #99'), [99]);
+});
+
+test('a closing keyword in a quoted line leaves the issue open', () => {
+  assert.deepEqual(closingReferences('> Closes #6\n\nCloses #99'), [99]);
+  assert.deepEqual(closingReferences('> > Closes #6\n- > Closes #7\n\nCloses #99'), [99]);
+  assert.deepEqual(closingReferences('- [x] Closes #98\n\nsize > 3, closes #99'), [98, 99]);
+});
+
 test('only a pull request merged into dev is processed', () => {
   assert.equal(shouldProcess({ merged: true, base: { ref: 'dev' } }), true);
   assert.equal(shouldProcess({ merged: false, base: { ref: 'dev' } }), false);
