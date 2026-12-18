@@ -305,7 +305,7 @@ export function ModerationWorkspace({ locale, initialSession, cataloguePhotos }:
   );
   if (roles.includes("access-admin")) navigation.push({ key: "access", icon: ShieldCheck, label: text(locale, "Accès", "Access") });
   const visible = navigation.find(item => item.key === section) ?? navigation[0];
-  if (!visible) return <ModerationSignIn locale={locale} denied />;
+  if (!visible) return <ModerationSignIn locale={locale} reason="denied" />;
   function select(key: Section) {
     const url = new URL(window.location.href);
     url.searchParams.set("view", key);
