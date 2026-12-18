@@ -1,8 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
-import { InvalidContributionPhoto, processContributionPhotos, type ContributionPhoto } from './photos.ts';
+import { InvalidContributionPhoto, PhotoProcessorBusy, processContributionPhotos, type ContributionPhoto } from './photos.ts';
 
-export async function processNextPhotoUpload(database: Pick<Pool, 'query'>): Promise<boolean> {
+export async function processNextPhotoUpload(
+  database: Pick<Pool, 'query'>,
+  process = processContributionPhotos,
+): Promise<boolean> {
   const lease = randomUUID();
   const { rows: [job] } = await database.query<{ id: string; files: string[] }>(
     'SELECT id, files FROM editorial.claim_contribution_photo_upload($1)', [lease]);
@@ -10,8 +13,12 @@ export async function processNextPhotoUpload(database: Pick<Pool, 'query'>): Pro
 
   let photos: ContributionPhoto[] | undefined;
   try {
-    photos = await processContributionPhotos(job.files.map(file => Buffer.from(file, 'base64')));
+    photos = await process(job.files.map(file => Buffer.from(file, 'base64')));
   } catch (error) {
+    if (error instanceof PhotoProcessorBusy) {
+      await database.query('SELECT editorial.defer_contribution_photo_upload($1,$2)', [job.id, lease]);
+      return false;
+    }
     if (!(error instanceof InvalidContributionPhoto)) throw error;
   }
   const variants = photos?.flatMap((photo, index) => photo.variants.map(({ size, width, height, data }) => ({

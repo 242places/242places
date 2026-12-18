@@ -75,6 +75,18 @@ BEGIN
 END;
 $$;
 
+CREATE FUNCTION editorial.defer_contribution_photo_upload(p_id uuid, p_lease uuid)
+RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+BEGIN
+    PERFORM 1 FROM editorial.contribution WHERE id = p_id AND photo_status = 'processing' FOR UPDATE;
+    IF NOT FOUND THEN RETURN false; END IF;
+    UPDATE editorial.contribution_photo_upload
+    SET lease = NULL, available_at = now() + interval '3 seconds', attempts = attempts - 1
+    WHERE contribution_id = p_id AND lease = p_lease AND attempts > 0;
+    RETURN FOUND;
+END;
+$$;
+
 CREATE FUNCTION editorial.check_contribution_photo_decision()
 RETURNS trigger LANGUAGE plpgsql SET search_path = pg_catalog AS $$
 BEGIN
@@ -102,6 +114,8 @@ CREATE TRIGGER contribution_photo_decision
 REVOKE ALL ON FUNCTION editorial.limit_contribution_photo_uploads(),
     editorial.claim_contribution_photo_upload(uuid),
     editorial.finish_contribution_photo_upload(uuid, uuid, jsonb),
+    editorial.defer_contribution_photo_upload(uuid, uuid),
     editorial.check_contribution_photo_decision() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION editorial.claim_contribution_photo_upload(uuid),
-    editorial.finish_contribution_photo_upload(uuid, uuid, jsonb) TO places_intake;
+    editorial.finish_contribution_photo_upload(uuid, uuid, jsonb),
+    editorial.defer_contribution_photo_upload(uuid, uuid) TO places_intake;

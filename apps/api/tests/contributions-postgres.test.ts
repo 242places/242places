@@ -6,6 +6,7 @@ import { PGlite } from '@electric-sql/pglite';
 import sharp from 'sharp';
 import { postgresContributions, type ContributionRecord } from '../src/contributions/store.ts';
 import { processNextPhotoUpload } from '../src/contributions/photo-worker.ts';
+import { PhotoProcessorBusy } from '../src/contributions/photos.ts';
 import { postgresModeration } from '../src/contributions/moderation-store.ts';
 
 async function photoDatabase(t: { after(fn: () => unknown): void }) {
@@ -126,6 +127,9 @@ test('pending and failed photos cannot be approved, and rejection removes origin
   const stale = await database.query<{ finished: boolean }>(
     'SELECT editorial.finish_contribution_photo_upload($1,$2,$3) AS finished', [pending.id, lease, '[]']);
   assert.equal(stale.rows[0]?.finished, false);
+  const deferred = await database.query<{ deferred: boolean }>(
+    'SELECT editorial.defer_contribution_photo_upload($1,$2) AS deferred', [pending.id, lease]);
+  assert.equal(deferred.rows[0]?.deferred, false);
   assert.equal(await processNextPhotoUpload(database), false);
 
   const corrupt = await submit([Buffer.from([0xff, 0xd8, 0xff, 0x00])]);
@@ -147,4 +151,30 @@ test('pending and failed photos cannot be approved, and rejection removes origin
   assert.equal(await moderation.photo(processed.id, 1), undefined);
   await database.exec('RESET ROLE');
   assert.equal((await database.query('SELECT count(*)::int AS count FROM editorial.contribution_photo_upload')).rows[0]?.count, 0);
+});
+
+test('temporary processor saturation preserves the original and does not spend an attempt', async t => {
+  const database = await photoDatabase(t);
+  const photo = await sharp({ create: { width: 20, height: 10, channels: 3, background: 'orange' } }).jpeg().toBuffer();
+  const record: ContributionRecord = {
+    id: randomUUID(), requestDigest: 'a'.repeat(64), payloadDigest: 'b'.repeat(64),
+    trackingDigest: 'c'.repeat(64), expiresAt: new Date('2027-03-01T00:00:00Z'),
+    input: { type: 'photos', placeId: randomUUID(), title: 'Example', description: '', source: '', permission: true },
+    uploads: [photo],
+  };
+  const store = postgresContributions(database);
+  await database.exec('SET ROLE places_intake');
+  await store.save(record);
+  const busy = async () => { throw new PhotoProcessorBusy(); };
+  for (let i = 0; i < 4; i++) {
+    assert.equal(await processNextPhotoUpload(database, busy), false);
+    await database.exec('RESET ROLE');
+    const { rows: [job] } = await database.query<{ attempts: number; lease: string | null; files: string[]; deferred: boolean }>(
+      'SELECT attempts, lease, files, available_at > now() AS deferred FROM editorial.contribution_photo_upload WHERE contribution_id = $1', [record.id]);
+    assert.deepEqual(job, { attempts: 0, lease: null, files: [photo.toString('base64')], deferred: true });
+    await database.query("UPDATE editorial.contribution_photo_upload SET available_at = now() WHERE contribution_id = $1", [record.id]);
+    await database.exec('SET ROLE places_intake');
+  }
+  assert.equal(await processNextPhotoUpload(database), true);
+  assert.deepEqual(await store.status(record.id, record.trackingDigest, new Date('2027-01-01')), { status: 'pending' });
 });
