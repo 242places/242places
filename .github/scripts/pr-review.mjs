@@ -54,6 +54,18 @@ function clip(text, max) {
   return { text: value.slice(0, end), truncated: true };
 }
 
+/** Keep whole criteria, in order, until one no longer fits: the ids that remain have no gap. */
+function budgetCriteria(criteria, budgets) {
+  const kept = [];
+  let total = 0;
+  for (const criterion of criteria.slice(0, budgets.maxCriteria)) {
+    if (total + criterion.text.length > budgets.maxTotalChars) break;
+    total += criterion.text.length;
+    kept.push(criterion);
+  }
+  return { kept, total };
+}
+
 /** Keep the changed files within budget, in a stable order, and record what was left out. */
 function budgetFiles(files, budgets, used) {
   const kept = [], omitted = [], truncated = [];
@@ -72,16 +84,17 @@ function budgetFiles(files, budgets, used) {
 }
 
 /**
- * Everything the model may see, already cut to the budgets. `maxTotalChars` covers the bodies and
- * the criteria first, then the patches that still fit.
+ * Everything the model may see, already cut to the budgets. Criteria, issue body, pull request body
+ * and patches draw on `maxTotalChars` in that order, so together they never exceed it. Titles, file
+ * paths and the rubric are not counted.
  */
 export function buildReviewInput({ issue, pullRequest, files }, budgets = DEFAULT_BUDGETS) {
   const allCriteria = extractAcceptanceCriteria(issue.body);
-  const criteria = allCriteria.slice(0, budgets.maxCriteria);
-  const issueBody = clip(issue.body, budgets.maxBodyChars);
-  const prBody = clip(pullRequest.body, budgets.maxBodyChars);
-  const used = issueBody.text.length + prBody.text.length + criteria.reduce((sum, c) => sum + c.text.length, 0);
-  const { kept, omitted, truncated } = budgetFiles(files, budgets, used);
+  const { kept: criteria, total: criteriaChars } = budgetCriteria(allCriteria, budgets);
+  const issueBody = clip(issue.body, Math.min(budgets.maxBodyChars, budgets.maxTotalChars - criteriaChars));
+  const beforePr = criteriaChars + issueBody.text.length;
+  const prBody = clip(pullRequest.body, Math.min(budgets.maxBodyChars, budgets.maxTotalChars - beforePr));
+  const { kept, omitted, truncated } = budgetFiles(files, budgets, beforePr + prBody.text.length);
   if (issueBody.truncated) truncated.push('issue-body');
   if (prBody.truncated) truncated.push('pr-body');
   if (allCriteria.length > criteria.length) truncated.push(`acceptance criteria after ${criteria.at(-1)?.id ?? 'AC0'}`);
@@ -262,7 +275,10 @@ export function formatReport(report, input) {
  */
 export async function runReview({ rubric, issue, pullRequest, files, provider, budgets = DEFAULT_BUDGETS, timeoutMs = DEFAULT_TIMEOUT_MS }) {
   const input = buildReviewInput({ issue, pullRequest, files }, budgets);
-  if (!input.criteria.length) return { comment: null, reason: 'no-acceptance-criteria' };
+  if (!input.criteria.length) {
+    const found = extractAcceptanceCriteria(issue.body).length > 0;
+    return { comment: null, reason: found ? 'criteria-over-budget' : 'no-acceptance-criteria' };
+  }
   const prompt = buildPrompt(rubric, input);
   const signal = AbortSignal.timeout(timeoutMs);
   // The race enforces the time budget even if a provider ignores the abort signal.

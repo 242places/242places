@@ -69,6 +69,21 @@ test('the total budget counts the bodies and the criteria before the patches', (
   assert.deepEqual(none.files, []);
 });
 
+test('the bodies, criteria and patches never exceed the total budget, and each cut is reported', () => {
+  const size = (reviewed: ReturnType<typeof input>) => reviewed.issue.body.length + reviewed.pullRequest.body.length +
+    [...reviewed.criteria.map(c => c.text), ...reviewed.files.map(file => file.patch)].reduce((sum, part) => sum + part.length, 0);
+  const full = input();
+  for (let maxTotalChars = 0; maxTotalChars <= size(full); maxTotalChars++) {
+    const reviewed = input(fixture.pullRequest, fixture.files, { ...DEFAULT_BUDGETS, maxTotalChars });
+    assert.ok(size(reviewed) <= maxTotalChars, `${size(reviewed)} characters for a budget of ${maxTotalChars}`);
+    assert.equal(reviewed.criteria.length < full.criteria.length, reviewed.truncated.includes(`acceptance criteria after AC${reviewed.criteria.length}`));
+    assert.equal(reviewed.issue.body !== full.issue.body, reviewed.truncated.includes('issue-body'));
+    assert.equal(reviewed.pullRequest.body !== full.pullRequest.body, reviewed.truncated.includes('pr-body'));
+    assert.equal(reviewed.files.length + reviewed.omitted.length, full.files.length);
+  }
+  assert.deepEqual(input(fixture.pullRequest, fixture.files, { ...DEFAULT_BUDGETS, maxTotalChars: size(full) }), full);
+});
+
 test('a cut never keeps half of an emoji', () => {
   const issue = { ...fixture.issue, body: 'ab\u{1F600}cd' };
   const reviewed = buildReviewInput({ issue, pullRequest: fixture.pullRequest, files: [] }, { ...DEFAULT_BUDGETS, maxBodyChars: 3 });
@@ -176,5 +191,7 @@ test('runReview makes one call and posts nothing when the provider fails, stalls
 
   const noCriteria = await runReview({ ...base, issue: { ...fixture.issue, body: 'No checklist here.' }, provider: provider(async () => '{}') });
   assert.deepEqual(noCriteria, { comment: null, reason: 'no-acceptance-criteria' });
+  const overBudget = await runReview({ ...base, budgets: { ...DEFAULT_BUDGETS, maxTotalChars: 20 }, provider: provider(async () => '{}') });
+  assert.deepEqual(overBudget, { comment: null, reason: 'criteria-over-budget' });
   assert.equal(calls.length, 3, 'no call without criteria');
 });
