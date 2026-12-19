@@ -1,4 +1,4 @@
-export type ContributionType = "correction" | "new-place" | "observation" | "duplicate";
+export type ContributionType = "correction" | "new-place" | "observation" | "duplicate" | "photos";
 
 export type ContributionPlace = {
   id: string;
@@ -23,9 +23,9 @@ type Payload = {
   type: ContributionType;
   placeId?: string;
   parentId?: string;
-  title: string;
-  description: string;
-  source: string;
+  title?: string;
+  description?: string;
+  source?: string;
   observationDate?: string;
   permission: true;
   photoPermission?: true;
@@ -33,13 +33,16 @@ type Payload = {
 };
 
 export const contributionLimits = { title: 160, description: 2000, source: 500 };
+export const contributionPhotoLimits = { perFile: 12, total: 24, count: 3 };
 
 export function contributionPayload(draft: ContributionDraft): Payload | undefined {
   const { type, place, observationDate, permission } = draft;
+  if (!place || !permission) return;
+  if (type === "photos") return { type, placeId: place.id, permission: true };
   const title = draft.title.trim();
   const description = draft.description.trim();
   const source = draft.source.trim();
-  if (!place || !title || !description || !source || !permission) return;
+  if (!title || !description || !source) return;
   return {
     type,
     ...(type === "new-place" ? { parentId: place.id } : { placeId: place.id }),
@@ -75,6 +78,7 @@ export const contributionStatuses = [
   "published",
 ] as const;
 export type ContributionStatus = (typeof contributionStatuses)[number];
+export type ContributionProgress = { status: ContributionStatus; photoStatus?: "processing" | "failed" };
 
 export class ContributionRequestError extends Error {
   readonly status: number;
@@ -112,7 +116,7 @@ export async function submitContribution(
 
 export async function trackContribution(
   receipt: ContributionReceipt,
-): Promise<ContributionStatus> {
+): Promise<ContributionProgress> {
   const response = await fetch("/v1/contributions/status", {
     method: "POST",
     cache: "no-store",
@@ -120,7 +124,7 @@ export async function trackContribution(
     body: JSON.stringify(receipt),
   });
   if (!response.ok) throw new ContributionRequestError(response.status);
-  const { status } = await response.json();
+  const { status, photoStatus } = await response.json();
   if (!contributionStatuses.includes(status)) throw new ContributionRequestError(502);
-  return status;
+  return { status, ...(photoStatus === "processing" || photoStatus === "failed" ? { photoStatus } : {}) };
 }

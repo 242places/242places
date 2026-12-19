@@ -22,8 +22,10 @@ The viewer provides the individual author, original source and license. CC BY/CC
 
 ## Contributor photos
 
-The form keeps files in the browser until final submission. PostgreSQL stores the proposal and its private WebP variants atomically. Apply migration 009 before enabling photo intake and review. Neither originals nor review variants are sent to R2 during review.
+The form keeps files in the browser until final submission. Photo-only proposals need a place and the contributor's consent. The form accepts up to three still JPEG, PNG or WebP photos, 12 MiB per file and 24 MiB in total. The API stores the originals and the proposal in one PostgreSQL operation.
 
-A reviewer can undo removal while a proposal is pending or awaiting clarification. Schedule `database/purge-contribution-photos.sql` separately under the migration role to purge private variants removed or rejected for at least 30 days. This script does not delete R2 objects.
+Apply migration 014 before deploying the API and moderation UI. A worker in the existing API processes one upload at a time, producing private WebP variants with no upscaling and removing the originals. The receipt remains available while processing. Failed files are removed and the tracking page and review dossier report the failure. A restart can resume an expired job lease. Originals and review variants stay in PostgreSQL during review.
 
-The public gallery still reads the reviewed photo manifest. R2 promotion and automatic linkage to a published place depend on the editorial revision application workflow.
+A reviewer can undo a photo removal while a proposal is pending or awaiting clarification. A definitive rejection immediately removes original uploads and private variants. The maintenance script `database/purge-contribution-photos.sql` still handles older rejected rows and individually removed variants retained for at least 30 days.
+
+The public gallery reads the reviewed photo manifest. Automatically promoting new approved photos to R2 and linking them to a published place still depend on the editorial revision application workflow.

@@ -2,6 +2,8 @@ import type { NextConfig } from "next";
 const apiOrigin = process.env.API_INTERNAL_ORIGIN ?? "http://127.0.0.1:3001";
 const config: NextConfig = {
   poweredByHeader: false,
+  // The external API rewrite clones the request before Fastify applies its upload limit.
+  experimental: { proxyClientMaxBodySize: "33mb" },
   serverExternalPackages: ["242places"],
   async rewrites() {
     return [
