@@ -7,10 +7,13 @@ export const photoSubmissionLimit = Math.ceil(rawLimit / 3) * 4 + 128 * 1024;
 const pngSignature = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 const formats = new Set(['jpeg', 'png', 'webp']);
 const widths = [384, 768, 1280] as const;
+const maxInputPixels = 24_000_000;
+// Progressive JPEG decoding needs substantially more working memory than baseline JPEG.
+const maxProgressivePixels = 8_000_000;
 export class InvalidContributionPhoto extends Error {}
 export class ContributionPhotoTooLarge extends Error {}
 export class PhotoProcessorBusy extends Error {}
-let active = 0;
+let active = false;
 
 export type ContributionPhoto = {
   digest: string;
@@ -43,15 +46,18 @@ export const photoDigest = (bytes: Buffer) => createHash('sha256').update(bytes)
 
 export async function processContributionPhotos(inputs: Buffer[]): Promise<ContributionPhoto[]> {
   if (!inputs.length) return [];
-  if (active >= 2) throw new PhotoProcessorBusy();
-  active++;
+  if (active) throw new PhotoProcessorBusy();
+  active = true;
   try {
     const result: ContributionPhoto[] = [];
     for (const bytes of inputs) {
       if (!supportedSignature(bytes)) throw new InvalidContributionPhoto();
-      const image = sharp(bytes, { limitInputPixels: 50_000_000, failOn: 'warning' });
+      const image = sharp(bytes, { limitInputPixels: maxInputPixels, failOn: 'warning' });
       const metadata = await image.metadata();
       if (!metadata.format || !formats.has(metadata.format) || (metadata.pages ?? 1) !== 1)
+        throw new InvalidContributionPhoto();
+      if (metadata.format === 'jpeg' && metadata.isProgressive &&
+          metadata.width * metadata.height > maxProgressivePixels)
         throw new InvalidContributionPhoto();
       const variants: ContributionPhoto['variants'] = [];
       for (const size of widths) {
@@ -67,6 +73,6 @@ export async function processContributionPhotos(inputs: Buffer[]): Promise<Contr
   } catch {
     throw new InvalidContributionPhoto();
   } finally {
-    active--;
+    active = false;
   }
 }
