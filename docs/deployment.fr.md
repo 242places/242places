@@ -17,6 +17,19 @@ docker run --rm -p 127.0.0.1:3000:3000 242places:local
 
 Pour une application Dokploy, utilisez le contexte de compilation racine (`.`), le mode `Dockerfile` et la branche de livraison du dépôt. Dirigez le trafic HTTPS vers le port `3000` du conteneur. Configurez `PUBLIC_SITE_URL=https://242places.com` comme argument de compilation et gardez la même valeur à l’exécution. L’image applique `API_RATE_LIMIT_MAX=600` par défaut. Les paramètres de base de données et d’authentification du personnel sont des variables d’environnement d’exécution. Pour utiliser les données publiées sous PostGIS et les outils du personnel, configurez les rôles et secrets nécessaires à l’exécution. Voir [l’accès du personnel](staff-access.fr.md). Conservez les contrôles CI et le circuit de livraison revu du dépôt lors de la configuration des déploiements automatiques.
 
+### Livraison continue avec GitHub Actions
+
+Le workflow CI publie une image dans GitHub Container Registry après la réussite du contrôle des branches, des vérifications Linux et Windows et de l’intégration PostgreSQL sur un push vers `dev` ou `main`. Un test de disponibilité précède la publication et l’image est identifiée par son digest immuable. Lorsque le déploiement est activé, GitHub configure l’application Dokploy correspondante avec ce digest, déclenche le déploiement et attend sa réussite. Un commit de branche plus récent rend les exécutions anciennes obsolètes.
+
+| Environnement GitHub | Branche protégée | Origine de compilation et d’exécution | Interrupteur de déploiement du dépôt |
+|---|---|---|---|
+| `dev` | `dev` | `https://dev.242places.com` | `DOKPLOY_DEV_ENABLED` |
+| `production` | `main` | `https://242places.com` | `DOKPLOY_PRODUCTION_ENABLED` |
+
+Restreignez chaque environnement GitHub à sa branche. Configurez les variables d’environnement `DOKPLOY_URL` (adresse HTTPS autorisée de Dokploy), `DOKPLOY_APPLICATION_ID` et `DOKPLOY_ENVIRONMENT_ID`. Utilisez un secret `DOKPLOY_API_KEY` distinct par environnement avec les droits d’accès au service et à l’API. Gardez le port direct du panneau fermé et configurez un accès HTTPS authentifié. Le paquet du registre doit permettre au serveur Dokploy de récupérer l’image publiée. Le workflow utilise une image publique issue de ce dépôt public.
+
+Les deux interrupteurs doivent rester à `false` pendant la configuration de HTTPS, de l’accès au registre et des identifiants de service. Passez l’interrupteur concerné à `true` après avoir vérifié ces conditions. Les identifiants de base de données et la configuration OAuth Google restent dans les variables d’exécution de chaque application Dokploy. Désactivez les déploiements sur push dans Dokploy afin que le workflow GitHub validé déclenche les déploiements. Gardez les applications de développement et de production distinctes et conservez le digest de l’image précédente pour un retour en arrière.
+
 ## Configuration Render
 
 Utilisez la racine du dépôt comme dossier de compilation, un service web Node et Node.js `24.18.0` :

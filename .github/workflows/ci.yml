@@ -42,6 +42,7 @@ jobs:
       - run: npm run test:site
       - run: npm run test:acceptance
       - run: npm pack --dry-run
+      - run: node --test .github/scripts/dokploy-deploy.test.mjs
 
   postgres:
     name: PostgreSQL integration
@@ -78,3 +79,86 @@ jobs:
       - run: npm run test:postgres
       - if: always()
         run: docker compose down --volumes
+
+  container:
+    name: Publish approved container
+    needs: [branch-policy, quality, postgres]
+    if: github.event_name == 'push' && github.repository == '242places/242places' && (github.ref == 'refs/heads/dev' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.publish.outputs.image }}
+    env:
+      IMAGE_REPOSITORY: ghcr.io/242places/242places
+      PUBLIC_SITE_URL: ${{ github.ref_name == 'main' && 'https://242places.com' || 'https://dev.242places.com' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the checked commit
+        run: |
+          docker build \
+            --build-arg "PUBLIC_SITE_URL=$PUBLIC_SITE_URL" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --tag "$IMAGE_REPOSITORY:$GITHUB_REF_NAME-$GITHUB_SHA" .
+      - name: Smoke test the container
+        run: |
+          docker run --detach --name 242places-ci \
+            --publish 127.0.0.1:3000:3000 \
+            "$IMAGE_REPOSITORY:$GITHUB_REF_NAME-$GITHUB_SHA"
+          trap 'docker rm --force 242places-ci >/dev/null 2>&1' EXIT
+          for _ in {1..60}; do
+            if curl --fail --silent http://127.0.0.1:3000/health/ready >/dev/null; then
+              curl --fail --silent http://127.0.0.1:3000/fr >/dev/null
+              curl --fail --silent http://127.0.0.1:3000/v1/dataset >/dev/null
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "The container did not become ready."
+          exit 1
+      - name: Publish and record the immutable image
+        id: publish
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          trap 'docker logout ghcr.io' EXIT
+          tag="$IMAGE_REPOSITORY:$GITHUB_REF_NAME-$GITHUB_SHA"
+          docker push "$tag"
+          image=$(docker image inspect "$tag" --format '{{json .RepoDigests}}' |
+            jq -er --arg prefix "$IMAGE_REPOSITORY@sha256:" '.[] | select(startswith($prefix))')
+          [[ "$image" =~ ^ghcr\.io/242places/242places@sha256:[0-9a-f]{64}$ ]]
+          printf 'image=%s\n' "$image" >> "$GITHUB_OUTPUT"
+
+  deploy:
+    name: Deploy approved container to Dokploy
+    needs: container
+    if: >-
+      github.event_name == 'push' && github.repository == '242places/242places' &&
+      ((github.ref == 'refs/heads/dev' && vars.DOKPLOY_DEV_ENABLED == 'true') ||
+       (github.ref == 'refs/heads/main' && vars.DOKPLOY_PRODUCTION_ENABLED == 'true'))
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'production' || 'dev' }}
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.18.0'
+      - name: Deploy the immutable image
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          DEPLOY_IMAGE: ${{ needs.container.outputs.image }}
+          DOKPLOY_ENABLED: 'true'
+          DOKPLOY_URL: ${{ vars.DOKPLOY_URL }}
+          DOKPLOY_APPLICATION_ID: ${{ vars.DOKPLOY_APPLICATION_ID }}
+          DOKPLOY_ENVIRONMENT_ID: ${{ vars.DOKPLOY_ENVIRONMENT_ID }}
+          DOKPLOY_API_KEY: ${{ secrets.DOKPLOY_API_KEY }}
+        run: node .github/scripts/dokploy-deploy.mjs
