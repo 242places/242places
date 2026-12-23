@@ -4,6 +4,19 @@
 
 Le site public, la [documentation](https://242places.com/docs) et l’API partagent une origine publique. La passerelle Next.js sert le site à la racine ; les données utilisent `/v1/...` ; Fastify conserve `/docs` et `/openapi.json`. Le paquet npm reste le CLI autonome et le SDK optionnel, pas la distribution du serveur.
 
+## Docker et Dokploy
+
+Le `Dockerfile` à la racine compile le site Next.js et l’API Fastify combinés avec Node.js `24.18.0` et le fichier de verrouillage npm. Il exécute le superviseur existant sans privilèges root et expose le port `3000`. Fastify reste interne et le conteneur contrôle `/health/ready`.
+
+Pour un test de disponibilité local, compilez et démarrez l’image à la racine du dépôt.
+
+```sh
+docker build --build-arg PUBLIC_SITE_URL=http://127.0.0.1:3000 -t 242places:local .
+docker run --rm -p 127.0.0.1:3000:3000 242places:local
+```
+
+Pour une application Dokploy, utilisez le contexte de compilation racine (`.`), le mode `Dockerfile` et la branche de livraison du dépôt. Dirigez le trafic HTTPS vers le port `3000` du conteneur. Configurez `PUBLIC_SITE_URL=https://242places.com` comme argument de compilation et gardez la même valeur à l’exécution. L’image applique `API_RATE_LIMIT_MAX=600` par défaut. Les paramètres de base de données et d’authentification du personnel sont des variables d’environnement d’exécution. Pour utiliser les données publiées sous PostGIS et les outils du personnel, configurez les rôles et secrets nécessaires à l’exécution. Voir [l’accès du personnel](staff-access.fr.md). Conservez les contrôles CI et le circuit de livraison revu du dépôt lors de la configuration des déploiements automatiques.
+
 ## Configuration Render
 
 Utilisez la racine du dépôt comme dossier de compilation, un service web Node et Node.js `24.18.0` :
