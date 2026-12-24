@@ -1,4 +1,6 @@
 import Fastify from 'fastify';
+import { registerPublishedReads, type EditionSource } from './published.ts';
+import { registerContributions, type ContributionOptions } from './contributions/routes.ts';
 import { registerDiscoveryRoutes } from './routes/discovery.ts';
 import { loadCatalog, type GeographicCatalog } from '242places';
 import { registerErrors } from './plugins/errors.ts';
@@ -10,13 +12,20 @@ import { registerHealthRoutes } from './routes/health.ts';
 import { registerPlacesRoutes } from './routes/places.ts';
 import { registerReferenceRoutes } from './routes/reference.ts';
 import { registerRepository, type RepositoryFetch } from './docs/repository.ts';
+import { registerStaffRoutes, registerStaffUnavailable, type StaffRouteOptions } from './staff/routes.ts';
 
 export interface AppOptions {
   catalog?: GeographicCatalog;
+  editionSource?: EditionSource;
+  editionInternalToken?: string;
   logger?: boolean;
   trustedProxies?: false | string[];
   rateLimitMax?: number;
   repositoryFetch?: RepositoryFetch;
+  contributions?: ContributionOptions;
+  staff?: StaffRouteOptions;
+  /** The staff configuration is present but invalid: staff paths answer 503 while the public API serves. */
+  staffUnavailable?: boolean;
 }
 
 export async function buildApp(options: AppOptions = {}) {
@@ -37,11 +46,15 @@ export async function buildApp(options: AppOptions = {}) {
     const query = request.query as Record<string, unknown>;
     if (query && typeof query.q === 'string') query.q = query.q.trim();
   });
+  if (options.editionSource) registerPublishedReads(app, options.editionSource, options.editionInternalToken);
   registerHealthRoutes(app);
   registerAdministrationRoutes(app, catalog);
   registerPlacesRoutes(app, catalog);
   registerReferenceRoutes(app, catalog);
   registerDiscoveryRoutes(app, catalog);
   registerRepository(app, options.repositoryFetch);
+  if (options.staff) registerStaffRoutes(app, catalog, options.staff);
+  else if (options.staffUnavailable) registerStaffUnavailable(app);
+  if (options.contributions) registerContributions(app, catalog, options.contributions);
   return app;
 }

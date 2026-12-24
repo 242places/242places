@@ -17,6 +17,8 @@ export function PlaceAutocomplete({
   value,
   resource,
   parent,
+  inputId,
+  selectionMode = "open",
   onChange,
   onSelect,
 }: {
@@ -24,8 +26,10 @@ export function PlaceAutocomplete({
   value: string;
   resource: string;
   parent?: string;
+  inputId?: string;
+  selectionMode?: "open" | "choose";
   onChange: (value: string) => void;
-  onSelect: (id: string) => void;
+  onSelect: (id: string, place: Suggestion) => void;
 }) {
   const id = useId(),
     [open, setOpen] = useState(false),
@@ -36,8 +40,9 @@ export function PlaceAutocomplete({
   useEffect(() => {
     if (!open) return;
     const position = () => {
-      const form = container.current?.closest("form")?.getBoundingClientRect();
-      if (form) setAbove(form.bottom + Math.min(380, window.innerHeight * 0.5) + 18 > window.innerHeight);
+      const origin = inputId ? container.current : container.current?.closest("form");
+      const bounds = origin?.getBoundingClientRect();
+      if (bounds) setAbove(bounds.bottom + Math.min(380, window.innerHeight * 0.5) + 18 > window.innerHeight);
     };
     position();
     window.addEventListener("scroll", position, { passive: true });
@@ -46,7 +51,7 @@ export function PlaceAutocomplete({
       window.removeEventListener("scroll", position);
       window.removeEventListener("resize", position);
     };
-  }, [open]);
+  }, [inputId, open]);
   useEffect(() => {
     if (open && active)
       document
@@ -75,20 +80,21 @@ export function PlaceAutocomplete({
   const suggestions = current ? (data?.data ?? []) : [];
   const expanded = open && ready;
   const selected = suggestions.find((place) => place.id === active);
-  function choose(id: string) {
+  function choose(place: Suggestion) {
     setOpen(false);
     setActive(undefined);
-    onSelect(id);
+    onSelect(place.id, place);
   }
   return (
     <div className="place-autocomplete" ref={container}>
       <Input
+        id={inputId}
         name="q"
         value={value}
         maxLength={100}
         autoComplete="off"
         role="combobox"
-        aria-label={text(locale, "Rechercher un lieu", "Search for a place")}
+        aria-label={inputId ? undefined : text(locale, "Rechercher un lieu", "Search for a place")}
         placeholder={text(locale, "Rechercher un lieu…", "Search for a place…")}
         aria-autocomplete="list"
         aria-haspopup="listbox"
@@ -124,7 +130,7 @@ export function PlaceAutocomplete({
           }
           if (e.key === "Enter" && expanded && selected) {
             e.preventDefault();
-            choose(selected.id);
+            choose(selected);
           }
         }}
       />
@@ -142,7 +148,7 @@ export function PlaceAutocomplete({
                 role="option"
                 aria-selected={place.id === active}
                 onPointerDown={(e) => e.preventDefault()}
-                onClick={() => choose(place.id)}
+                onClick={() => choose(place)}
               >
                 <MapPin size={17} aria-hidden="true" />
                 <div>
@@ -162,7 +168,7 @@ export function PlaceAutocomplete({
                       .join("")}
                   </span>
                 </div>
-                <ArrowUpRight size={15} aria-hidden="true" />
+                {selectionMode === "open" && <ArrowUpRight size={15} aria-hidden="true" />}
               </li>
             ))}
           </ul>
@@ -176,11 +182,13 @@ export function PlaceAutocomplete({
               </>
             ) : error ? (
               <p>
-                {text(
-                  locale,
-                  "Suggestions indisponibles. Appuyez sur Entrée pour rechercher.",
-                  "Suggestions unavailable. Press Enter to search.",
-                )}
+                {selectionMode === "choose"
+                  ? text(locale, "Suggestions indisponibles. Réessayez.", "Suggestions unavailable. Try again.")
+                  : text(
+                      locale,
+                      "Suggestions indisponibles. Appuyez sur Entrée pour rechercher.",
+                      "Suggestions unavailable. Press Enter to search.",
+                    )}
               </p>
             ) : suggestions.length === 0 ? (
               <p>
@@ -204,11 +212,13 @@ export function PlaceAutocomplete({
             )}
           </div>
           <p className="suggestion-hint">
-            {text(
-              locale,
-              "Touches Haut/Bas pour choisir · Entrée pour ouvrir · Échap pour fermer",
-              "Up/Down keys to choose · Enter to open · Escape to close",
-            )}
+            {selectionMode === "choose"
+              ? text(locale, "Haut/Bas pour parcourir · Entrée pour sélectionner", "Up/Down to browse · Enter to select")
+              : text(
+                  locale,
+                  "Touches Haut/Bas pour choisir · Entrée pour ouvrir · Échap pour fermer",
+                  "Up/Down keys to choose · Enter to open · Escape to close",
+                )}
           </p>
         </div>
       )}

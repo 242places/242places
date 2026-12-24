@@ -1,0 +1,92 @@
+import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
+import { uuid } from '../contributions/input.ts';
+import { errorBody } from '../plugins/errors.ts';
+import type { Queryable } from './store.ts';
+
+export const editorialKinds = ['country', 'department', 'commune', 'district', 'arrondissement',
+  'urban-community', 'rural-community', 'neighborhood', 'village'] as const;
+type CatalogRow = { id: string; name: string; kind: string; parent: string | null; archived: boolean; total: number };
+
+export function postgresStaffCatalog(db: Queryable) {
+  async function list(query: string, kind: string, page: number, status = "all") {
+    const filter = `WHERE ($1 = '' OR strpos(lower(unit.name), lower($1)) > 0)
+      AND ($2 = '' OR unit.kind = $2)
+      AND ($3 = 'all' OR (unit.archived_at IS NOT NULL) = ($3 = 'archived'))`;
+    const result = await db.query<CatalogRow>(`SELECT unit.id, unit.name, unit.kind, parent.name AS parent, (unit.archived_at IS NOT NULL) AS archived,
+      count(*) OVER ()::int AS total FROM editorial.administrative_unit AS unit
+      LEFT JOIN editorial.administrative_unit AS parent ON parent.id = unit.parent_id
+      ${filter} ORDER BY lower(unit.name), unit.id LIMIT 12 OFFSET $4`, [query, kind, status, (page - 1) * 12]);
+    const total = result.rows[0]?.total ?? (page > 1 ? (await db.query<{ total: number }>(
+      `SELECT count(*)::int AS total FROM editorial.administrative_unit AS unit ${filter}`, [query, kind, status],
+    )).rows[0]!.total : 0);
+    return { items: result.rows.map(({ total: _total, ...row }) => row), total };
+  }
+  async function source(id: string) {
+    return (await db.query<{ source: string | null }>(`
+      SELECT proof.source FROM editorial.administrative_unit AS unit
+      LEFT JOIN LATERAL (
+        SELECT coalesce(nullif(s.detail->>'url', ''), nullif(s.detail->>'name', ''), s.id) AS source
+        FROM editorial.administrative_evidence AS e
+        JOIN editorial.reference_source AS s ON (s.dataset_version, s.id) = (e.dataset_version, e.source_id)
+        JOIN editorial.reference_import AS i ON i.dataset_version = e.dataset_version
+        WHERE e.unit_id = unit.id
+        ORDER BY i.imported_at DESC, e.dataset_version, e.ordinal LIMIT 1
+      ) AS proof ON true WHERE unit.id = $1`, [id])).rows[0];
+  }
+  async function setArchived(actor: string, id: string, archived: boolean) {
+    return (await db.query<{ result: string }>(
+      'SELECT editorial.set_catalogue_archive($1,$2,$3) AS result', [actor, id, archived],
+    )).rows[0]!.result;
+  }
+  return { list, source, setArchived };
+}
+
+export function registerStaffCatalog(app: FastifyInstance, store: ReturnType<typeof postgresStaffCatalog>,
+  authenticate: preHandlerAsyncHookHandler, reviewer: preHandlerAsyncHookHandler, protect: preHandlerAsyncHookHandler) {
+  app.get('/staff/catalog', { schema: { hide: true }, preHandler: [authenticate, reviewer] }, async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const { q = '', kind = '', page = '1', status = 'all' } = request.query as { q?: unknown; kind?: unknown; page?: unknown; status?: unknown };
+    if (typeof q !== 'string' || q.length > 100 || (kind !== '' && !editorialKinds.some(value => value === kind)) ||
+      typeof kind !== 'string' || (status !== 'all' && status !== 'archived' && status !== 'active') || typeof page !== 'string' || !/^[1-9]\d{0,5}$/.test(page)) {
+      return reply.code(400).send(errorBody(request, 'INVALID_FILTER', 'Invalid catalog filter'));
+    }
+    try {
+      return await store.list(q.trim(), kind, Number(page), status);
+    } catch {
+      return reply.code(503).send(errorBody(request, 'STAFF_CATALOG_UNAVAILABLE', 'Please retry later'));
+    }
+  });
+  app.get<{ Params: { id: string } }>('/staff/catalog/:id', {
+    schema: { hide: true }, preHandler: [authenticate, reviewer],
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const { id } = request.params;
+    if (!uuid.test(id)) return reply.code(404).send(errorBody(request, 'NOT_FOUND', 'Record not found'));
+    try {
+      const existing = await store.source(id);
+      if (!existing) return reply.code(404).send(errorBody(request, 'NOT_FOUND', 'Record not found'));
+      return existing;
+    } catch {
+      return reply.code(503).send(errorBody(request, 'STAFF_CATALOG_UNAVAILABLE', 'Please retry later'));
+    }
+  });
+  app.patch<{ Params: { id: string }; Body: { archived?: unknown } }>('/staff/catalog/:id', {
+    schema: { hide: true }, bodyLimit: 512, preHandler: [authenticate, protect],
+  }, async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const actor = request.staff!.session;
+    if (!actor.roles.includes('publisher'))
+      return reply.code(403).send(errorBody(request, 'STAFF_FORBIDDEN', 'Publisher access required'));
+    if (!uuid.test(request.params.id) || typeof request.body?.archived !== 'boolean')
+      return reply.code(400).send(errorBody(request, 'INVALID_ARCHIVE_ACTION', 'Invalid archive action'));
+    try {
+      const result = await store.setArchived(actor.memberId, request.params.id, request.body.archived);
+      if (result === 'saved') return reply.code(204).send();
+      const code = result === 'not-found' ? 404 : result === 'forbidden' ? 403 : 409;
+      return reply.code(code).send(errorBody(request, result, 'Archive action could not be applied'));
+    } catch {
+      return reply.code(503).send(errorBody(request, 'STAFF_CATALOG_UNAVAILABLE', 'Please retry later'));
+    }
+  });
+
+}

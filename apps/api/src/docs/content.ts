@@ -63,7 +63,7 @@ GET /v1/arrondissements/{id}/neighborhoods
 GET /v1/communes/{id}/neighborhoods</code></pre><p>${fr ? 'La dernière route inclut tous les quartiers connus de la commune, même ceux sans arrondissement documenté. Réinitialisez les sélections dépendantes lorsque la ville change.' : 'The last route includes all known neighborhoods in the commune, even those without a documented arrondissement. Reset dependent selections when the city changes.'}</p><p>${link('model', fr ? 'Comprendre les relations' : 'Understand the relationships')}</p>`),
     ] },
     { slug: 'model', title: fr ? 'Lieux et relations' : 'Places and relationships', description: fr
-      ? 'Des noms pour les humains, des UUID pour votre application.' : 'Names for people, UUIDs for your application.', sections: [
+      ? 'Recherchez un lieu par son nom et utilisez son UUID pour retrouver sa fiche.' : 'Search for a place by name and use its UUID to retrieve its record.', sections: [
       section('identities', fr ? 'Identifiants stables' : 'Stable identifiers', fr
         ? '<p>Chaque lieu possède un UUID stable et un nom lisible. Conservez cet UUID dans votre base. Un département et une commune peuvent porter le même nom tout en ayant deux identités distinctes.</p>'
         : '<p>Each place has a stable UUID and a readable name. Store the UUID in your database. A department and a commune may share a name while remaining two distinct identities.</p>'),

@@ -6,6 +6,7 @@ import { details } from "@/lib/catalog";
 import { text, label, type Locale } from "@/lib/i18n";
 import { Explorer } from "@/components/explorer";
 import { ShareLink } from "@/components/share-link";
+import { Button } from "@/components/ui/button";
 import { PlaceGallery } from "@/components/place-gallery";
 import { placePhotos } from "@/lib/place-photos";
 import { describePlace } from "@/lib/place-description";
@@ -101,9 +102,17 @@ export default async function PlacePage({
           <ShareLink locale={locale} />
         </div>
         <p className="place-description">{describePlace(place, locale)}</p>
+        {place.resource !== "countries" && (
+          <Button asChild variant="outline" className="rounded-full">
+            <Link href={`/${locale}/contribute?place=${encodeURIComponent(id)}`}>
+              {text(locale, "Proposer une correction", "Suggest a correction")}
+            </Link>
+          </Button>
+        )}
       </div>
       <PlaceGallery
-        photos={placePhotos(id)}
+        photos={await placePhotos(id)}
+        contributionHref={`/${locale}/contribute?place=${encodeURIComponent(id)}#contribution-photos`}
         placeName={place.name}
         locale={locale}
       />
