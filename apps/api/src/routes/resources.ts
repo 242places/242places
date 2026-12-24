@@ -33,15 +33,15 @@ export function registerResourceRoutes(app: FastifyInstance, catalog: Geographic
     querystring: query,
     response: { 200: Type.Object({ data: Type.Array(resourceSchemas[resource]), meta: listMetadata }), ...errorResponses },
   } }, request => {
-    const result = queryResources(catalog, resource, queryOptions(request.query));
-    return { data: [...result.data], meta: { ...meta(catalog), total: result.total, limit: result.limit, offset: result.offset } };
+    const result = queryResources(request.published?.catalog ?? catalog, resource, queryOptions(request.query));
+    return { data: [...result.data], meta: { ...meta(request.published?.catalog ?? catalog), total: result.total, limit: result.limit, offset: result.offset } };
   });
   typedApp.get(`${path}/:id`, { schema: {
     tags: [resourcePaths[resource]], summary: `Get one ${resourcePaths[resource]} resource`,
     ...(resource === 'countries' ? { deprecated: true, description: 'Compatibility route. Prefer GET /v1/congo.' } : {}),
     params: idParams, querystring: noQuery,
     response: { 200: Type.Object({ data: resourceSchemas[resource], meta: metadata }), ...errorResponses },
-  } }, request => ({ data: getResource(catalog, resource, request.params.id), meta: meta(catalog) }));
+  } }, request => ({ data: getResource(request.published?.catalog ?? catalog, resource, request.params.id), meta: meta(request.published?.catalog ?? catalog) }));
 }
 
 export function registerRelationshipRoute(app: FastifyInstance, catalog: GeographicCatalog,
@@ -55,7 +55,7 @@ export function registerRelationshipRoute(app: FastifyInstance, catalog: Geograp
       response: { 200: Type.Object({ data: Type.Array(resourceSchemas[child]), meta: listMetadata }), ...errorResponses },
     },
   }, request => {
-    const result = queryRelated(catalog, parent, request.params.id, child, queryOptions(request.query));
-    return { data: [...result.data], meta: { ...meta(catalog), total: result.total, limit: result.limit, offset: result.offset } };
+    const result = queryRelated(request.published?.catalog ?? catalog, parent, request.params.id, child, queryOptions(request.query));
+    return { data: [...result.data], meta: { ...meta(request.published?.catalog ?? catalog), total: result.total, limit: result.limit, offset: result.offset } };
   });
 }

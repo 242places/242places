@@ -1,8 +1,10 @@
 "use client";
+import Link from "next/link";
 import { useRef, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
-import { ImageOff, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ImagePlus, ImageOff, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from "./ui/empty";
+import { Button } from "./ui/button";
 import type { PlacePhoto } from "../lib/place-photo";
 type Locale = "fr" | "en";
 function Photo({
@@ -46,15 +48,18 @@ export function PlaceGallery({
   photos,
   locale,
   placeName,
+  contributionHref,
 }: {
   photos: PlacePhoto[];
   locale: Locale;
   placeName: string;
+  contributionHref: string;
 }) {
   const [index, setIndex] = useState<number | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
   const fr = locale === "fr";
   const title = `${fr ? "Photos de" : "Photos of"} ${placeName}`;
+  const addPhotos = fr ? "Ajouter des photos" : "Add photos";
   const active = photos[index ?? 0];
   function open(at: number, button: HTMLButtonElement) {
     opener.current = button;
@@ -72,9 +77,12 @@ export function PlaceGallery({
           <EmptyMedia><ImageOff size={28} aria-hidden="true" /></EmptyMedia>
           <EmptyTitle>{fr ? "Aucune photo disponible" : "No photos available"}</EmptyTitle>
           <EmptyDescription>{fr
-            ? `Nous n’avons pas encore de photo validée pour ${placeName}. Découvrez ses lieux et ses rattachements ci-dessous.`
-            : `We don’t have an approved photo of ${placeName} yet. Explore its places and relationships below.`}</EmptyDescription>
+            ? `Nous n’avons pas encore de photo validée pour ${placeName}.`
+            : `We don’t have an approved photo of ${placeName} yet.`}</EmptyDescription>
         </EmptyHeader>
+        <Button asChild variant="outline" className="rounded-full">
+          <Link href={contributionHref}>{addPhotos}</Link>
+        </Button>
       </Empty>
     );
   function tile(at: number) {
@@ -110,18 +118,26 @@ export function PlaceGallery({
       <div className="gallery-mosaic" data-count={Math.min(photos.length, 4)}>
         {tile(0)}
         {photos.length > 1 && tile(1)}
+        {photos.length < 3 && (
+          <Link className="gallery-add-photo" href={contributionHref}>
+            <ImagePlus aria-hidden="true" size={22} />
+            {addPhotos}
+          </Link>
+        )}
         {photos.length === 3 && tile(2)}
         {photos.length > 3 && (
           <div className="gallery-tail">
             {tile(2)}
             <button
               className="gallery-more"
+              // The accessible name starts with the visible "+N" (WCAG 2.5.3).
               aria-label={
-                fr
+                `+${photos.length - 3}, ` +
+                (fr
                   ? photos.length === 4
-                    ? "Voir l’autre photo"
-                    : `Voir les ${photos.length - 3} autres photos`
-                  : `View ${photos.length - 3} more ${photos.length === 4 ? "photo" : "photos"}`
+                    ? "voir l’autre photo"
+                    : `voir les ${photos.length - 3} autres photos`
+                  : `view ${photos.length - 3} more ${photos.length === 4 ? "photo" : "photos"}`)
               }
               onClick={(event) => open(3, event.currentTarget)}
             >

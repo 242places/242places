@@ -89,7 +89,7 @@ export function registerDocs(
         (item) => item.group === page && item.slug === operation,
       );
       return selected
-        ? operationSpecification(document, locale, selected, catalog)
+        ? operationSpecification(document, locale, selected, request.published?.catalog ?? catalog)
         : reply.callNotFound();
     },
   );

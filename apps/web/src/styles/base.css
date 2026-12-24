@@ -20,14 +20,16 @@ select {
   -webkit-tap-highlight-color: transparent;
 }
 a {
-  color: inherit;
   text-decoration: none;
-  transition:
-    color 0.18s,
-    opacity 0.18s;
+  transition: opacity 0.18s;
 }
-a:hover {
-  color: var(--pin);
+@layer base {
+  :where(a:not([data-ui-button])) {
+    color: inherit;
+  }
+  :where(a:not([data-ui-button]):hover) {
+    color: var(--pin);
+  }
 }
 button {
   cursor: pointer;
@@ -49,6 +51,9 @@ input {
 :focus-visible {
   outline: 2px solid var(--pin);
   outline-offset: 4px;
+}
+[data-ui-sheet]:focus {
+  outline: none;
 }
 /* Text caret + surface change indicate input focus without drawing a bottom rule. */
 input:focus-visible,
@@ -215,3 +220,40 @@ figcaption {
 .brand > span { display: block; translate: 0 1px; }
 
 .site-header a:has(.brand):hover, .site-footer a:has(.brand):hover, footer a:has(.brand):hover { color: inherit; }
+
+[data-ui-sheet] :is(h1, h2, [data-overlay-heading])[tabindex="-1"]:focus,
+[data-overlay-heading][tabindex="-1"]:focus {
+  outline: none;
+}
+.staff-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--muted) transparent;
+}
+.staff-sign-in-title {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+.staff-scroll::-webkit-scrollbar {
+  width: 6px;
+}
+.staff-scroll::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: var(--muted);
+}
+.staff-photo-stack-frame {
+  width: 2rem;
+  height: 2rem;
+  overflow: hidden;
+}
+.staff-photo-stack-frame img,
+.staff-current-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.staff-current-photo {
+  display: block;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+}

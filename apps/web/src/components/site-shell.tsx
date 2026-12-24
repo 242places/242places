@@ -24,7 +24,8 @@ export function Header({ locale }: { locale: Locale }) {
   ];
   return (
     <header className="site-header container">
-      <Link href={"/" + locale} aria-label="242Places">
+      {/* The link takes its name, 242Places, from the Brand image role. */}
+      <Link href={"/" + locale}>
         <Brand />
       </Link>
       <nav
@@ -94,6 +95,8 @@ export function Footer({ locale }: { locale: Locale }) {
       title: text(locale, "Le projet", "The project"),
       links: [
         ["project", text(locale, "À propos", "About")],
+        ["contribute", text(locale, "Contribuer", "Contribute")],
+        ["contribute?type=new-place", text(locale, "Ajouter une localité", "Add a locality")],
         ["project#images", text(locale, "Crédits des images", "Image credits")],
         [
           "project#sources",
@@ -162,7 +165,7 @@ export function Footer({ locale }: { locale: Locale }) {
                 ".md"
               }
             >
-              {text(locale, "Contribuer", "Contribute")}
+              {text(locale, "Contribuer sur GitHub", "Contribute on GitHub")}
             </a>
           </div>
           <div>

@@ -12,7 +12,7 @@ npm run build:site
 npm run start:site
 ```
 
-Ouvrez http://localhost:3000 . Le superviseur lance Next.js sur `PORT` (3000 par défaut) et Fastify sur le port interne 3001, en boucle locale. Les routes `/v1/*`, `/docs/*`, `/openapi.json` et `/health/*` passent vers Fastify. Une panne ou SIGTERM arrête les deux processus. La CLI npm reste indépendante.
+Ouvrez http://localhost:3000 . Le superviseur lance Next.js sur `PORT` (3000 par défaut) et Fastify sur le port interne 3001, en boucle locale. Les routes `/v1/*`, `/docs/*`, `/openapi.json` et `/health/*` passent vers Fastify. `/staff/*` n’est transmis que si `STAFF_GATEWAY=1` est défini pour le processus Next.js ; c’est désactivé par défaut, donc les routes du personnel ne sont pas joignables via le site public sans activation. Une panne ou SIGTERM arrête les deux processus. La CLI npm reste indépendante.
 
 En développement, lancez l’API sur 3001 avec `npm run dev:api` et la variable `PORT=3001` adaptée à votre terminal, puis `npm run dev:web`. Si 3001 est occupé, définissez `API_INTERNAL_ORIGIN=http://127.0.0.1:4101` avant la compilation Next.js et `API_INTERNAL_PORT=4101` au démarrage. Les réécritures Next sont déterminées à la compilation : ces réglages doivent correspondre.
 
@@ -73,3 +73,22 @@ Les fiches présentent la mosaïque validée sous leur introduction. Une ou deux
 La barre de recherche est le même composant sur l’accueil, l’explorateur et les fiches. Depuis une fiche, elle cherche dans tout le Congo et ouvre le lieu choisi ou les résultats globaux ; elle ne limite pas silencieusement la recherche aux descendants. La liste des rattachements reste indépendante et conserve sa pagination dans l’URL. La barre devient flottante en bas de l’écran après son passage hors du viewport, sur mobile comme sur desktop ; les suggestions s’ouvrent alors au-dessus.
 
 La galerie plein écran garde la page visible derrière un voile noir translucide, sans fond opaque autour de la photo. Les flèches flottantes, Échap et le retour du focus restent disponibles. Les transitions de pages suivent le chemin complet (y compris deux UUID de lieux différents) ; les apparitions au scroll prennent aussi en compte les sections reçues en streaming. Les animations respectent la préférence de mouvement réduit.
+
+## Contrôles d’accessibilité et de performance
+
+Les deux contrôles portent sur le site compilé. Compilez-le une fois, puis lancez l’un ou l’autre :
+
+```sh
+npm run build:site
+npx playwright install chromium   # premier lancement uniquement
+npm run test:a11y
+npm run test:lighthouse
+```
+
+`npm run test:a11y` démarre le serveur combiné sur le port 3100 (`A11Y_PORT` le change ; `SITE_URL` vise un serveur déjà lancé) et exécute [axe](https://github.com/dequelabs/axe-core-npm/tree/develop/packages/playwright) avec les règles WCAG 2.0, 2.1 et 2.2 de niveaux A et AA. Il analyse l’accueil, la page Congo, la page projet, l’explorateur et la fiche de Bacongo, en français et en anglais, chacune en bureau clair, bureau sombre et mobile clair. Les violations graves (`serious`) et critiques (`critical`) font échouer le contrôle. Les constats modérés, mineurs ou sans niveau sont signalés à titre indicatif : dans le rapport HTML de Playwright (`playwright-report/`) et dans le résumé du job en CI. Le mouvement réduit est émulé pour analyser des pages stabilisées plutôt qu’une opacité en cours de transition.
+
+Un faux positif connu ou un constat d’un composant tiers s’ajoute dans `tests/a11y/allowlist.json`, une entrée par page, règle et cible : `{ "rule", "target", "path", "reason", "issue" }`, avec une liste `projects` facultative pour la limiter à certains thèmes ou formats d’écran. La raison et l’issue de suivi sont obligatoires, et une entrée qui ne correspond plus à aucun constat fait échouer le contrôle : la liste reste courte et à jour. N’ajoutez une entrée que par une pull request relue. axe détecte une partie utile des obstacles ; il ne prouve pas la conformité WCAG 2.2, et les vérifications manuelles au clavier et au lecteur d’écran restent nécessaires.
+
+`npm run test:lighthouse` lance [Lighthouse CI](https://github.com/GoogleChrome/lighthouse-ci) sur l’accueil français et la fiche de Bacongo avec l’émulation mobile par défaut, trois passages chacune, et contrôle le passage médian : Largest Contentful Paint ≤ 2 500 ms, Cumulative Layout Shift ≤ 0,1 et Total Blocking Time ≤ 200 ms. Les deux pages dépassent aujourd’hui le budget LCP et la fiche dépasse le budget CLS ; cette régression est antérieure à ces contrôles et suivie dans [#102](https://github.com/242places/242places/issues/102). En attendant sa correction, le LCP et le CLS sont signalés comme avertissements et seul le TBT fait échouer le contrôle ; la pull request qui ferme #102 les repasse en erreurs. Il démarre le serveur sur le port 3000 et écrit les rapports dans `.lighthouseci/`. Ce sont des mesures de laboratoire. L’Interaction to Next Paint (INP) est une mesure de terrain, relevée lors de visites réelles ; Lighthouse ne la mesure pas et utilise le Total Blocking Time comme indicateur de laboratoire. L’INP de terrain demande un suivi des utilisateurs réels ou le [Chrome UX Report](https://developer.chrome.com/docs/crux), que ce projet ne collecte pas encore.
+
+Sur GitHub Actions, le workflow `Accessibility` s’exécute sur chaque pull request vers `dev` ou `main` et à chaque push sur ces branches. Le workflow `Lighthouse` s’exécute sur les pull requests qui modifient `apps/web`, le serveur du site, `lighthouserc.json` ou le fichier de verrouillage, chaque nuit sur la branche par défaut, et à la demande. Tous deux tournent uniquement sous Ubuntu, mettent en cache le Chromium de Playwright, mesurent avec ce navigateur figé et publient leurs rapports HTML comme artefacts du workflow pendant 14 jours. Aucun n’est un contrôle obligatoire. Mesurez de nouveau la référence Lighthouse une fois l’édition publiée du catalogue (#54) activée, et n’ajustez un budget que par une pull request relue qui consigne la médiane mesurée.

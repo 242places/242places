@@ -59,6 +59,12 @@ This review classifies each layer of edition `cg-reference-2026-11-14.1` by the 
 - **To stay public (376 records):** every record backed by an official text, distributed with the credit above. These records form a closed hierarchy: the parent of each one is also public, so the subset has no orphans.
 - **To withhold (3,977 records):** every village, every rural community, 43 of the 47 urban communities and 554 of the 782 neighborhoods. The 22 neighborhoods in the drainage report column also cite the cascade; no record rests on the drainage report alone. The three districts known only from the cascade (Mouyondzi, Okoyo, Tchiamba-Nzassi) will be withheld with their descendants.
 
+### Public projection from reference `cg-reference-2026-11-14.2`
+
+The [source-by-source decision in #49](https://github.com/242places/242places/issues/49) applies the evidence policy in #83 to four additional official sources. The [2011 law](https://www.sgg.cg/JO/2011/congo-jo-2011-21.pdf), [decree 2025-183](https://www.sgg.cg/textes-officiels/decrets/2025/congo-decret-2025-183.pdf) and [order 1415/2025](https://www.sgg.cg/textes-officiels/arretes/2025/congo-arrete-2025-1415.pdf) document Mouyondzi, Okoyo and Tchiamba-Nzassi as districts. [Official Journal no. 22 of 2025](https://www.sgg.cg/JO/2025/congo-jo-2025-22.pdf) documents all 47 urban communities through decree 2025-184.
+
+The reviewed web and API projection contains 422 eligible records, up from 376 in the earlier review: 3 additional districts and 43 additional urban communities. It publishes geographic facts with source credit. Official appointments establish a locality's name and type, and support its parent only where the source states it. Records backed solely by `NOASSERTION` sources stay editorial. The offline package and CLI still ship the bundled reference.
+
 ## Contributions from residents
 
 Public proposals (corrections, new places, observations) are planned. These rules apply when they open.

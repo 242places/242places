@@ -12,7 +12,7 @@ docker compose exec -T db bash /workspace/database/test.sh
 docker compose stop db
 ```
 
-L’administrateur initialise un cluster de développement dédié. Le script active PostGIS et crée trois rôles collectifs sans mot de passe. Le compte local du conteneur administre le cluster. Accordez à chaque futur compte applicatif uniquement le rôle requis. Les migrations créent les tables sous `places_migrator`, propriétaire des schémas. Les droits par défaut accordent la lecture et l’écriture des nouvelles tables éditoriales à `places_editor`, et la lecture des nouvelles tables publiées à `places_reader`. Le lecteur ne peut pas accéder au schéma éditorial.
+L’administrateur initialise un cluster de développement dédié. Le script active PostGIS et crée trois rôles collectifs sans mot de passe. Le compte local du conteneur administre le cluster. Accordez à chaque futur compte applicatif uniquement le rôle requis. Les migrations créent les tables sous `places_migrator`, propriétaire des schémas. Les droits par défaut accordent la lecture et l’écriture des nouvelles tables éditoriales à `places_editor`, et la lecture des nouvelles tables publiées à `places_reader`. Le lecteur ne peut pas accéder au schéma éditorial. Les tables d’accès du personnel de la migration 002 font exception : `places_editor` peut enregistrer des sessions et des tentatives de connexion et fixer le sujet du fournisseur, mais ne peut ni ajouter, ni modifier, ni supprimer un membre du personnel.
 
 Ajoutez chaque migration SQL numérotée dans l’ordre dans `database/migrate.sql`. Gardez immuables les versions déjà appliquées. Un verrou transactionnel sérialise les migrations sur une base. La modification du schéma et son inscription au registre sont validées ensemble. Après une erreur, corrigez la migration en attente et relancez la commande.
 
@@ -26,4 +26,29 @@ Après l’initialisation et les migrations, renseignez `EDITORIAL_MIGRATION_DAT
 
 Relancez la commande pour vérifier l’édition. Elle renvoie `unchanged` et conserve les corrections éditoriales ultérieures. Tout changement de contenu d’une édition déjà importée est rejeté. Les UUID publics peuvent être partagés. Les opérations privées exigent une autorisation côté serveur et le suivi privé d’une contribution utilise un code distinct.
 
+Une modification limitée aux sources ou aux preuves exige un nouveau `datasetVersion`. L’import enregistre ces preuves à côté de celles de la version précédente et préserve les unités existantes. Une révision qui renomme, déplace ou retire des unités existantes demande une réconciliation séparée avant publication.
+
 Lancez `node --test database/reference.test.mjs` pour tester le moteur PostgreSQL embarqué. En CI, le même test utilise `DATABASE_URL` et une base jetable sur le serveur Compose.
+
+## Points d’intérêt et observations géographiques
+
+Réservez un UUID dans `editorial.place_identity` avant de créer un point d’intérêt. Le lieu doit être rattaché à une unité administrative. L’adresse et la localisation peuvent rester inconnues. Un lieu approuvé doit avoir une catégorie principale et peut avoir des catégories secondaires. Utilisez la valeur courante de `primary_category_key` du lieu pour renseigner les catégories secondaires. PostgreSQL répercute les changements de catégorie principale et refuse un doublon entre cette catégorie et les catégories secondaires.
+
+Conservez les preuves de localisation et de limite dans `editorial.geographic_observation`. Chaque observation concerne une unité administrative ou un point d’intérêt. Les points et polygones utilisent le SRID 4326. Pour remplacer une observation approuvée, marquez-la comme historique et insérez sa nouvelle révision active dans la même transaction. Le test d’intégration vérifie les contraintes, la conservation de l’historique et l’index spatial des points actifs.
+
+Le service de contribution utilise un compte PostgreSQL dédié, membre uniquement de `places_intake`. Définissez son URL via `CONTRIBUTIONS_DATABASE_URL` et renseignez `CONTRIBUTIONS_RECEIPT_SECRET` avec 32 octets aléatoires encodés sur 64 caractères hexadécimaux. Conservez ces valeurs dans les variables d’environnement. La fonction reste désactivée sans ces deux valeurs. Les preuves restent dans le schéma éditorial et les reçus expirent au bout de 90 jours.
+
+## Publier une édition et revenir en arrière
+
+Appliquez `database/migrate.sql` avant la première publication. Depuis une session de migration, indiquez l’édition active attendue.
+
+```sh
+node database/publish-edition.mjs publish EDITION EDITION_ACTIVE_ATTENDUE
+node database/publish-edition.mjs rollback EDITION_PRECEDENTE EDITION_ACTIVE_ATTENDUE
+```
+
+Utilisez `none` comme édition attendue à la première publication. La commande vérifie le référentiel administratif approuvé et son empreinte, construit un sous-ensemble public avec tous ses parents, conserve son fichier JSON immuable et change le pointeur de façon atomique. Toute modification éditoriale attend une révision approuvée séparément. Les preuves privées et les géométries de tiers ne figurent pas dans le fichier.
+
+Définissez `PUBLISHED_DATABASE_URL` sur le service combiné avec un compte PostgreSQL membre uniquement de `places_reader`. Le site utilise l’API interne. Vérifiez l’édition sur `/v1/dataset`, dans l’en-tête `X-242Places-Edition` et dans l’attribut `data-dataset-edition` de la page publique. Le fichier JSON immuable et son en-tête `X-Content-SHA256` sont accessibles à `/v1/editions/EDITION`. Sauvegardez et restaurez le schéma publié avec le schéma éditorial et le registre des migrations.
+
+Le service combiné génère un jeton privé pour lire les éditions. Pour des déploiements séparés, définissez `PUBLISHED_EDITION_READS=1` sur le service web, dirigez `API_INTERNAL_ORIGIN` vers l’API des éditions via un réseau privé ou HTTPS, et renseignez le même jeton aléatoire de 32 octets en hexadécimal dans `PUBLISHED_EDITION_INTERNAL_TOKEN` sur les deux services. Le site revalide sa copie vérifiée par ETag auprès de la route authentifiée `/internal/edition`. La passerelle publique ne transmet pas cette route. La route publique `/v1/edition` applique le quota par IP habituel.
