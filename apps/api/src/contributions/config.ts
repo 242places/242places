@@ -1,9 +1,11 @@
 import { Pool } from 'pg';
 import type { ContributionOptions } from './routes.ts';
 import { postgresContributions } from './store.ts';
+import { runPhotoWorker } from './photo-worker.ts';
 
 export function contributionAccess(env: NodeJS.ProcessEnv): {
   options?: ContributionOptions;
+  startPhotoWorker?: (onError: () => void) => () => Promise<void>;
   close?: () => Promise<void>;
   invalid?: boolean;
 } {
@@ -20,5 +22,9 @@ export function contributionAccess(env: NodeJS.ProcessEnv): {
   }
   const pool = new Pool({ connectionString, max: 3, connectionTimeoutMillis: 3000 });
   pool.on('error', () => console.warn('Contribution database connection closed'));
-  return { options: { store: postgresContributions(pool), receiptSecret }, close: () => pool.end() };
+  return {
+    options: { store: postgresContributions(pool), receiptSecret },
+    startPhotoWorker: onError => runPhotoWorker(pool, onError),
+    close: () => pool.end(),
+  };
 }

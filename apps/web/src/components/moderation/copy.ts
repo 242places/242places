@@ -17,6 +17,7 @@ export function proposalType(locale: Locale, type: ProposalType): string {
     "new-place": text(locale, "Nouvelle localité", "New locality"),
     observation: text(locale, "Observation", "Observation"),
     duplicate: text(locale, "Doublon", "Duplicate"),
+    photos: text(locale, "Photos", "Photos"),
   };
   return labels[type];
 }

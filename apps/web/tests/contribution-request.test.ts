@@ -52,3 +52,9 @@ test("retries reuse the same idempotency key only for the same proposal", () => 
   assert.notEqual(changed.key, attempt.key);
   assert.match(attempt.key, /^[a-f0-9-]{36}$/i);
 });
+
+test("a photo-only proposal needs only a selected place and consent", () => {
+  assert.deepEqual(contributionPayload({
+    ...draft, type: "photos", title: "", description: "", source: "", observationDate: "",
+  }), { type: "photos", placeId: id, permission: true });
+});

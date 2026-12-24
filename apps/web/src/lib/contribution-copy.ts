@@ -1,5 +1,6 @@
 import { text, type Locale } from "./i18n";
 import {
+  contributionPhotoLimits,
   ContributionRequestError,
   type ContributionStatus,
   type ContributionType,
@@ -10,9 +11,10 @@ const typeLabels: Record<ContributionType, [string, string]> = {
   "new-place": ["Ajouter une localité", "Add a locality"],
   observation: ["Partager une observation", "Share an observation"],
   duplicate: ["Signaler un doublon", "Report a duplicate"],
+  photos: ["Ajouter des photos", "Add photos"],
 };
 
-export const contributionTypes = ["correction", "new-place"] as const;
+export const contributionTypes = ["correction", "new-place", "photos"] as const;
 
 export function contributionTypeLabel(locale: Locale, type: ContributionType) {
   return text(locale, ...typeLabels[type]);
@@ -32,11 +34,16 @@ export function contributionStatusLabel(locale: Locale, status: ContributionStat
 
 export function contributionError(locale: Locale, error: unknown, tracking = false) {
   if (error instanceof ContributionRequestError && error.code === "INVALID_CONTRIBUTION_PHOTO")
-    return text(locale, "Utilisez des photos fixes JPEG, PNG ou WebP de 24 mégapixels maximum chacune.",
-      "Use still JPEG, PNG or WebP photos of at most 24 megapixels each.");
+    return text(locale, "Choisissez jusqu’à trois photos fixes en JPEG, PNG ou WebP.",
+      "Choose up to three still JPEG, PNG or WebP photos.");
+  if (error instanceof ContributionRequestError && error.code === "PHOTO_PROCESSOR_BUSY")
+    return text(locale, "Plusieurs envois de photos sont déjà en cours. Réessayez dans un instant.",
+      "Several photo uploads are already in progress. Try again shortly.");
   const status = error instanceof ContributionRequestError ? error.status : 0;
   if (status === 413)
-    return text(locale, "Les photos dépassent la taille autorisée.", "The photos exceed the allowed size.");
+    return text(locale,
+      `Les photos dépassent ${contributionPhotoLimits.perFile} Mio par fichier ou ${contributionPhotoLimits.total} Mio au total.`,
+      `Photos exceed ${contributionPhotoLimits.perFile} MiB per file or ${contributionPhotoLimits.total} MiB in total.`);
   if (status === 429)
     return text(locale, "Trop de tentatives. Réessayez dans un instant.", "Too many attempts. Try again shortly.");
   if (tracking && [400, 401, 403, 404, 410].includes(status))

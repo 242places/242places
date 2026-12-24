@@ -3,15 +3,26 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { PGlite } from '@electric-sql/pglite';
+import sharp from 'sharp';
 import { postgresContributions, type ContributionRecord } from '../src/contributions/store.ts';
+import { processNextPhotoUpload } from '../src/contributions/photo-worker.ts';
+import { PhotoProcessorBusy } from '../src/contributions/photos.ts';
+import { postgresModeration } from '../src/contributions/moderation-store.ts';
 
-const migration = new URL('../../../database/migrations/006_contributions.sql', import.meta.url);
-
-test('intake SQL can create and retrieve receipts, but cannot read evidence or edit a decision', async t => {
+async function photoDatabase(t: { after(fn: () => unknown): void }) {
   const database = new PGlite();
   t.after(() => database.close());
-  await database.exec('CREATE SCHEMA editorial; CREATE ROLE places_intake NOLOGIN;');
-  await database.exec(await readFile(migration, 'utf8'));
+  await database.exec('CREATE ROLE places_intake; CREATE ROLE places_editor; CREATE ROLE places_reader');
+  for (const migration of ['001_roles_and_schemas', '002_staff_access', '006_contributions',
+    '007_contribution_review', '009_contribution_photos', '014_contribution_photo_uploads']) {
+    const file = new URL('../../../database/migrations/' + migration + '.sql', import.meta.url);
+    await database.exec(await readFile(file, 'utf8'));
+  }
+  return database;
+}
+
+test('intake SQL can create and retrieve receipts, but cannot read evidence or edit a decision', async t => {
+  const database = await photoDatabase(t);
   await database.exec('SET ROLE places_intake');
   const store = postgresContributions(database);
   const record: ContributionRecord = {
@@ -24,7 +35,7 @@ test('intake SQL can create and retrieve receipts, but cannot read evidence or e
   assert.equal(saves[0].id, saves[1].id);
   const id = saves[0].id;
   const now = new Date('2027-01-01T00:00:00Z');
-  assert.equal(await store.status(id, record.trackingDigest, now), 'pending');
+  assert.deepEqual(await store.status(id, record.trackingDigest, now), { status: 'pending' });
   assert.equal(await store.status(id, 'd'.repeat(64), now), undefined);
   assert.equal(await store.status(id, record.trackingDigest, record.expiresAt), undefined);
   await assert.rejects(database.query('SELECT proposal FROM editorial.contribution'), /permission denied/);
@@ -36,13 +47,7 @@ test('intake SQL can create and retrieve receipts, but cannot read evidence or e
 });
 
 test('photo variants are stored only for the winning proposal and removal is reversible', async t => {
-  const database = new PGlite();
-  t.after(() => database.close());
-  await database.exec("CREATE ROLE places_intake; CREATE ROLE places_editor; CREATE ROLE places_reader");
-  for (const filename of ['001_roles_and_schemas', '002_staff_access', '006_contributions', '007_contribution_review', '009_contribution_photos']) {
-    await database.exec(await readFile(new URL('../../../database/migrations/' + filename + '.sql', import.meta.url), 'utf8'));
-  }
-  const { postgresModeration } = await import('../src/contributions/moderation-store.ts');
+  const database = await photoDatabase(t);
   const staff = randomUUID();
   await database.query("INSERT INTO editorial.staff_member (id, email, roles) VALUES ($1, 'reviewer@example.test', '{reviewer}')", [staff]);
   await database.exec('SET ROLE places_intake');
@@ -51,18 +56,27 @@ test('photo variants are stored only for the winning proposal and removal is rev
     id: randomUUID(), requestDigest: '1'.repeat(64), payloadDigest: '2'.repeat(64),
     trackingDigest: '3'.repeat(64), expiresAt: new Date('2027-03-01T00:00:00Z'),
     input: { type: 'new-place', parentId: randomUUID(), title: 'Example place', description: 'Example', source: 'Example', permission: true },
-    photos: [{ digest: '4'.repeat(64), variants: [{ size: 384, width: 10, height: 8, data: Buffer.from('synthetic image bytes') }] }],
+    uploads: [await sharp({ create: { width: 10, height: 8, channels: 3, background: 'orange' } }).jpeg().toBuffer()],
   };
   const first = await store.save(record);
   assert.equal((await store.save({ ...record, id: randomUUID() })).id, first.id);
+  assert.deepEqual(await store.status(first.id, record.trackingDigest, new Date('2027-01-01')), {
+    status: 'pending', photoStatus: 'processing',
+  });
   await assert.rejects(database.query('SELECT image FROM editorial.contribution_photo'), /permission denied/);
+  assert.equal(await processNextPhotoUpload(database), true);
+  assert.equal(await processNextPhotoUpload(database), false);
 
   await database.exec('RESET ROLE; SET ROLE places_reader');
   await assert.rejects(database.query('SELECT image FROM editorial.contribution_photo'), /permission denied/);
   await database.exec('RESET ROLE; SET ROLE places_editor');
   const moderation = postgresModeration(database);
   assert.deepEqual((await moderation.detail(first.id))?.photos, [{ slot: 1, removed: false }]);
-  assert.deepEqual(await moderation.photo(first.id, 1), record.photos![0].variants[0].data);
+  const variant = await sharp((await moderation.photo(first.id, 1))!).metadata();
+  assert.equal(variant.format, 'webp');
+  assert.equal(variant.width, 10);
+  assert.equal(variant.height, 8);
+  assert.equal(variant.exif, undefined);
   assert.equal(await moderation.setPhotoRemoved(first.id, randomUUID(), 1, true, 1), 'forbidden');
   assert.equal(await moderation.setPhotoRemoved(first.id, staff, 1, true, 1), 'accepted');
   assert.deepEqual((await moderation.detail(first.id))?.photos, [{ slot: 1, removed: true }]);
@@ -76,4 +90,91 @@ test('photo variants are stored only for the winning proposal and removal is rev
   await database.exec(purge.split('\n').filter(line => !line.startsWith('\\') && !line.startsWith('SET LOCAL ROLE')).join('\n'));
   assert.equal((await database.query('SELECT count(*)::int AS n FROM editorial.contribution_photo')).rows[0]?.n, 0);
   assert.equal((await database.query('SELECT count(*)::int AS n FROM editorial.contribution')).rows[0]?.n, 1);
+});
+
+test('pending and failed photos cannot be approved, and rejection removes originals and variants', async t => {
+  const database = await photoDatabase(t);
+  const staff = randomUUID();
+  await database.query("INSERT INTO editorial.staff_member (id, email, roles) VALUES ($1, 'reviewer@example.test', '{reviewer}')", [staff]);
+  const store = postgresContributions(database);
+  const moderation = postgresModeration(database);
+  const validPhoto = await sharp({ create: { width: 50, height: 40, channels: 3, background: 'orange' } }).jpeg().toBuffer();
+  async function submit(uploads: Buffer[]) {
+    const record = {
+      id: randomUUID(), requestDigest: randomUUID(), payloadDigest: 'a'.repeat(64),
+      trackingDigest: 'b'.repeat(64), expiresAt: new Date('2027-03-01T00:00:00Z'),
+      input: { type: 'photos' as const, placeId: randomUUID(), title: 'Example', source: '', description: '', permission: true as const },
+      uploads,
+    };
+    await database.exec('SET ROLE places_intake');
+    await store.save({ ...record, requestDigest: record.requestDigest.replaceAll('-', '').padEnd(64, '0') });
+    await database.exec('RESET ROLE; SET ROLE places_editor');
+    return record;
+  }
+  const decide = (id: string, decision: 'approve' | 'reject') =>
+    moderation.decide(id, staff, { decision, revision: 1, reason: 'Synthetic review', requestId: randomUUID() });
+
+  const pending = await submit([validPhoto]);
+  assert.equal(await decide(pending.id, 'approve'), 'photos-not-ready');
+  await database.exec('RESET ROLE; SET ROLE places_intake');
+  const lease = randomUUID();
+  const claimed = await database.query<{ id: string }>(
+    'SELECT id FROM editorial.claim_contribution_photo_upload($1)', [lease]);
+  assert.equal(claimed.rows[0]?.id, pending.id);
+  await database.exec('RESET ROLE; SET ROLE places_editor');
+  assert.equal(await decide(pending.id, 'reject'), 'accepted');
+  await database.exec('RESET ROLE; SET ROLE places_intake');
+  const stale = await database.query<{ finished: boolean }>(
+    'SELECT editorial.finish_contribution_photo_upload($1,$2,$3) AS finished', [pending.id, lease, '[]']);
+  assert.equal(stale.rows[0]?.finished, false);
+  const deferred = await database.query<{ deferred: boolean }>(
+    'SELECT editorial.defer_contribution_photo_upload($1,$2) AS deferred', [pending.id, lease]);
+  assert.equal(deferred.rows[0]?.deferred, false);
+  assert.equal(await processNextPhotoUpload(database), false);
+
+  const corrupt = await submit([Buffer.from([0xff, 0xd8, 0xff, 0x00])]);
+  await database.exec('RESET ROLE; SET ROLE places_intake');
+  assert.equal(await processNextPhotoUpload(database), true);
+  assert.deepEqual(await store.status(corrupt.id, corrupt.trackingDigest, new Date('2027-01-01')), {
+    status: 'pending', photoStatus: 'failed',
+  });
+  await database.exec('RESET ROLE; SET ROLE places_editor');
+  assert.equal(await decide(corrupt.id, 'approve'), 'photos-not-ready');
+  assert.equal(await decide(corrupt.id, 'reject'), 'accepted');
+
+  const processed = await submit([validPhoto]);
+  await database.exec('RESET ROLE; SET ROLE places_intake');
+  assert.equal(await processNextPhotoUpload(database), true);
+  await database.exec('RESET ROLE; SET ROLE places_editor');
+  assert.ok(await moderation.photo(processed.id, 1));
+  assert.equal(await decide(processed.id, 'reject'), 'accepted');
+  assert.equal(await moderation.photo(processed.id, 1), undefined);
+  await database.exec('RESET ROLE');
+  assert.equal((await database.query('SELECT count(*)::int AS count FROM editorial.contribution_photo_upload')).rows[0]?.count, 0);
+});
+
+test('temporary processor saturation preserves the original and does not spend an attempt', async t => {
+  const database = await photoDatabase(t);
+  const photo = await sharp({ create: { width: 20, height: 10, channels: 3, background: 'orange' } }).jpeg().toBuffer();
+  const record: ContributionRecord = {
+    id: randomUUID(), requestDigest: 'a'.repeat(64), payloadDigest: 'b'.repeat(64),
+    trackingDigest: 'c'.repeat(64), expiresAt: new Date('2027-03-01T00:00:00Z'),
+    input: { type: 'photos', placeId: randomUUID(), title: 'Example', description: '', source: '', permission: true },
+    uploads: [photo],
+  };
+  const store = postgresContributions(database);
+  await database.exec('SET ROLE places_intake');
+  await store.save(record);
+  const busy = async () => { throw new PhotoProcessorBusy(); };
+  for (let i = 0; i < 4; i++) {
+    assert.equal(await processNextPhotoUpload(database, busy), false);
+    await database.exec('RESET ROLE');
+    const { rows: [job] } = await database.query<{ attempts: number; lease: string | null; files: string[]; deferred: boolean }>(
+      'SELECT attempts, lease, files, available_at > now() AS deferred FROM editorial.contribution_photo_upload WHERE contribution_id = $1', [record.id]);
+    assert.deepEqual(job, { attempts: 0, lease: null, files: [photo.toString('base64')], deferred: true });
+    await database.query("UPDATE editorial.contribution_photo_upload SET available_at = now() WHERE contribution_id = $1", [record.id]);
+    await database.exec('SET ROLE places_intake');
+  }
+  assert.equal(await processNextPhotoUpload(database), true);
+  assert.deepEqual(await store.status(record.id, record.trackingDigest, new Date('2027-01-01')), { status: 'pending' });
 });
