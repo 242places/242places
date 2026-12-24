@@ -4,6 +4,32 @@
 
 The public site, [documentation](https://242places.com/docs) and API use one public origin. The combined Next.js gateway serves the site at `/`; data routes use `/v1/...`; Fastify retains `/docs` and `/openapi.json`. The npm package is the standalone CLI and optional SDK, not the server distribution.
 
+## Docker and Dokploy
+
+The root `Dockerfile` builds the combined Next.js site and Fastify API with Node.js `24.18.0` and the npm lockfile. It runs the existing site supervisor as a non-root user and exposes port `3000`. Fastify remains internal, and the container checks `/health/ready`.
+
+For a local smoke test, build and start the image from the repository root.
+
+```sh
+docker build --build-arg PUBLIC_SITE_URL=http://127.0.0.1:3000 -t 242places:local .
+docker run --rm -p 127.0.0.1:3000:3000 242places:local
+```
+
+For a Dokploy application, use the root build context (`.`), the `Dockerfile` build type and the repository release branch. Route HTTPS traffic to container port `3000`. Configure `PUBLIC_SITE_URL=https://242places.com` as a build argument and keep the same value at runtime. The image defaults to `API_RATE_LIMIT_MAX=600`. The database and staff authentication settings are runtime environment variables only. For PostGIS-backed published content and staff tools, configure the appropriate database roles and secrets using the runtime settings. See [staff access](staff-access.md). Keep the repository's CI and reviewed release workflow in place when connecting automatic deployments.
+
+### Continuous delivery with GitHub Actions
+
+The CI workflow publishes a container to GitHub Container Registry after branch policy, the Linux and Windows quality jobs, and PostgreSQL integration all succeed on a push to `dev` or `main`. The image is smoke-tested before publication and identified by its immutable digest. An enabled deployment job updates the matching Dokploy application to that digest, requests a deployment, and waits for Dokploy to report success. Newer branch heads supersede older runs.
+
+| GitHub environment | Protected branch | Build and runtime origin | Repository deployment switch |
+|---|---|---|---|
+| `dev` | `dev` | `https://dev.242places.com` | `DOKPLOY_DEV_ENABLED` |
+| `production` | `main` | `https://242places.com` | `DOKPLOY_PRODUCTION_ENABLED` |
+
+Restrict each GitHub environment to its matching branch. Set environment variables `DOKPLOY_URL` (the authorized HTTPS Dokploy endpoint), `DOKPLOY_APPLICATION_ID` and `DOKPLOY_ENVIRONMENT_ID`. Use an environment-specific `DOKPLOY_API_KEY` secret with service access and API permissions. Keep the direct panel port closed and configure authenticated HTTPS access. The registry package must allow the Dokploy server to pull the published image. The workflow expects a public image from this public repository.
+
+Both deployment switches should remain `false` while provisioning HTTPS, registry access and the service credentials. Set the matching switch to `true` after verifying these prerequisites. Database credentials and Google OAuth configuration stay in each Dokploy application's runtime environment. Disable push-triggered auto-deploy in Dokploy so deployments originate from the checked GitHub workflow. Keep the development and production applications separate and retain the previous image digest for rollback.
+
 ## Render configuration
 
 Use the repository root as the build directory, a Node web service, and Node.js `24.18.0`:
