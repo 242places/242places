@@ -6,8 +6,10 @@ import { canonicalJson } from './validation.ts';
 export interface PublishedEdition {
   metadata: SnapshotMetadata;
   entities: Entity[];
+  pois?: { id: string; administrativeId: string; name: string; category: string; revision: number; credits: string[] }[];
+  poiCategories?: { code: string; fr: string; en: string }[];
   photoExclusions?: Record<string, string[]>;
-  coverage: { status: 'partial'; completeGeographicInventory: false; reviewedAt: string | null;
+  coverage: { poiCount?: number; status: 'partial'; completeGeographicInventory: false; reviewedAt: string | null;
     referenceCounts: Record<string, number>; sourceDates: string[] };
 }
 
@@ -31,6 +33,21 @@ export function editionCatalog(edition: PublishedEdition) {
   }
   if (canonicalJson(counts) !== canonicalJson(edition.coverage.referenceCounts)) {
     throw new Error('Public edition coverage counts do not match');
+  }
+  if (edition.pois || edition.poiCategories || edition.coverage.poiCount !== undefined) {
+    const parents = new Set(ids);
+    const categories = new Set(edition.poiCategories?.map(item => item.code));
+    if (edition.coverage.poiCount !== edition.pois?.length || !edition.pois ||
+        categories.size !== edition.poiCategories?.length) throw new Error('Invalid POI coverage');
+    for (const poi of edition.pois) {
+      if (ids.has(poi.id) || !parents.has(poi.administrativeId) || !categories.has(poi.category) ||
+          !poi.credits.length || poi.credits.some(credit => !credit.trim()) || !poi.name.trim() ||
+          !Number.isSafeInteger(poi.revision) || poi.revision < 1 ||
+          Object.keys(poi).some(key => !['id','name','administrativeId','category','revision','credits'].includes(key))) {
+        throw new Error('Invalid public POI');
+      }
+      ids.add(poi.id);
+    }
   }
   return createCatalog({ ...edition, provenance: {}, issues: {} });
 }
