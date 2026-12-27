@@ -32,13 +32,21 @@ Run `node --test database/reference.test.mjs` for the embedded PostgreSQL check.
 
 ## Draft places and geographic observations
 
-Migration 015 adds `hospital` and `post-office` alongside `market`, `clinic` and `restaurant`. Record each supporting source in `editorial.poi_evidence` by POI, revision and fact. Reuse defaults to `withheld`. An `approved` decision requires a public credit. Keep private notes separate and append a new revision when a decision changes. These records stay in the editorial database until a separate publication step supports POIs.
+Migration 015 adds `hospital` and `post-office` alongside `market`, `clinic` and `restaurant`. Record each supporting source in `editorial.poi_evidence` by POI, revision and fact. Reuse defaults to `withheld`. An `approved` decision requires a public credit. Keep private notes separate and append a new revision when a decision changes. Private evidence stays in the editorial database.
 
 Allocate a UUID in `editorial.place_identity` before creating a point of interest. A POI needs an administrative anchor and may omit its address and location. Approved POIs require one primary category and may have additional categories. Set secondary categories using the current `primary_category_key` from the POI row. PostgreSQL carries later primary category changes to those rows and rejects a duplicate primary and secondary category.
 
 Store location and boundary evidence in `editorial.geographic_observation`. Each observation targets one administrative unit or one POI. Point and polygon geometries use SRID 4326. Replace an approved observation by marking it historical and inserting a new current revision in the same transaction. The database integration test exercises the constraints, historical retention and the current-point spatial index.
 
 The public submission process uses a dedicated PostgreSQL login with membership in `places_intake` only. Configure its URL with `CONTRIBUTIONS_DATABASE_URL` and set `CONTRIBUTIONS_RECEIPT_SECRET` to 32 random bytes encoded as 64 hexadecimal characters. Keep both values in the environment. The feature stays disabled unless both are set. Contributor evidence stays in the editorial schema, and receipts expire after 90 days.
+
+## Verify a POI pilot
+
+After bootstrap on the isolated development cluster, set `POI_PILOT_TEST_URL` to the local administrator connection URL on 127.0.0.1. Run `node --test database/poi-pilot.test.mjs`. The test creates and drops a separate database. It imports the administrative baseline, reviews a synthetic market, verifies withheld and cleared locations, corrects the name and restores the earlier edition. A skipped test means the URL was absent.
+
+Migration 016 applies an approved `new-poi` submission once. A staff draft can use `edit-poi` or `withdraw-poi` with the current `poiId` and `baseRevision`. Check the source and public attribution for the name, parent and category separately. The publication command includes only approved facts matching the current review. Keep unresolved sources withheld. For a verified position, the approved evidence must reference the exact current observation UUID in `source_ref` for that POI revision. A verified entrance takes precedence over a centre. The next revision requires renewed clearance.
+
+Use `poiGeoJson(edition)` from the built SDK on a downloaded public edition to create an offline GeoJSON FeatureCollection. Only confirmed points appear. Each feature retains the edition ID, parent UUID, category, role and credits. Coordinates use longitude then latitude. Inspect the full edition for unlocated records.
 
 ## Publish and roll back an edition
 

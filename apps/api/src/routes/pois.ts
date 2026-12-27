@@ -6,7 +6,8 @@ import { errorResponses, idParams, listMetadata, metadata, noQuery, paginationPr
 import { meta } from './resources.ts';
 
 const poi = Type.Object({id:uuid, name:Type.String(), category:Type.String(), administrativeId:uuid,
-  revision:Type.Integer(), credits:Type.Array(Type.String())});
+  revision:Type.Integer(), credits:Type.Array(Type.String()),
+  position:Type.Optional(Type.Object({longitude:Type.Number(),latitude:Type.Number(),role:Type.String(),credit:Type.String()}))});
 const category = Type.Object({ code:Type.String(), fr:Type.String(), en:Type.String() });
 const query = Type.Object({...paginationProperties, administrativeId:Type.Optional(uuid),
   scope:Type.Optional(Type.Union([Type.Literal('direct'),Type.Literal('descendants')])),

@@ -6,7 +6,8 @@ import { canonicalJson } from './validation.ts';
 export interface PublishedEdition {
   metadata: SnapshotMetadata;
   entities: Entity[];
-  pois?: { id: string; administrativeId: string; name: string; category: string; revision: number; credits: string[] }[];
+  pois?: { id: string; administrativeId: string; name: string; category: string; revision: number; credits: string[];
+    position?: {longitude: number; latitude: number; role: 'centre'|'entrance'; credit: string} }[];
   poiCategories?: { code: string; fr: string; en: string }[];
   photoExclusions?: Record<string, string[]>;
   coverage: { poiCount?: number; status: 'partial'; completeGeographicInventory: false; reviewedAt: string | null;
@@ -17,6 +18,19 @@ export const editionId = /^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$/;
 
 export function editionDigest(payload: string): string {
   return createHash('sha256').update(payload, 'utf8').digest('hex');
+}
+
+/** Export the verified points of one offline edition. Missing points stay absent. */
+export function poiGeoJson(edition: PublishedEdition) {
+  editionCatalog(edition);
+  return {
+    type: 'FeatureCollection' as const,
+    features: (edition.pois ?? []).flatMap(({id,name,category,administrativeId,position,credits}) =>
+      position ? [{type:'Feature' as const, id,
+        properties:{name,category,administrativeId,credits,role:position.role,credit:position.credit,edition:edition.metadata.datasetVersion},
+        geometry:{type:'Point' as const, coordinates:[position.longitude,position.latitude]},
+      }] : []),
+  };
 }
 
 const poiData = new WeakMap<ReturnType<typeof createCatalog>, Pick<PublishedEdition,'pois'|'poiCategories'>>();
@@ -51,8 +65,15 @@ export function editionCatalog(edition: PublishedEdition) {
       if (ids.has(poi.id) || !parents.has(poi.administrativeId) || !categories.has(poi.category) ||
           !poi.credits.length || poi.credits.some(credit => !credit.trim()) || !poi.name.trim() ||
           !Number.isSafeInteger(poi.revision) || poi.revision < 1 ||
-          Object.keys(poi).some(key => !['id','name','administrativeId','category','revision','credits'].includes(key))) {
+          Object.keys(poi).some(key => !['id','name','administrativeId','category','revision','credits','position'].includes(key))) {
         throw new Error('Invalid public POI');
+      }
+      const point = poi.position;
+      if (point !== undefined && (!point || !Number.isFinite(point.longitude) || Math.abs(point.longitude)>180 ||
+          !Number.isFinite(point.latitude) || Math.abs(point.latitude)>90 || !point.credit.trim() ||
+          !['centre','entrance'].includes(point.role) ||
+          Object.keys(point).some(key => !['longitude','latitude','role','credit'].includes(key)))) {
+        throw new Error('Invalid public POI position');
       }
       ids.add(poi.id);
     }

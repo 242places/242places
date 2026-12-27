@@ -32,13 +32,21 @@ Lancez `node --test database/reference.test.mjs` pour tester le moteur PostgreSQ
 
 ## Points d’intérêt et observations géographiques
 
-La migration 015 ajoute `hospital` et `post-office` aux catégories `market`, `clinic` et `restaurant`. Consignez chaque source dans `editorial.poi_evidence` par lieu, révision et fait attesté. La réutilisation reste suspendue par défaut (`withheld`). Une décision `approved` exige un crédit public. Conservez les notes privées séparément et ajoutez une révision à chaque changement de décision. Ces données restent dans la base éditoriale en attendant la prise en charge des lieux par la publication.
+La migration 015 ajoute `hospital` et `post-office` aux catégories `market`, `clinic` et `restaurant`. Consignez chaque source dans `editorial.poi_evidence` par lieu, révision et fait attesté. La réutilisation reste suspendue par défaut (`withheld`). Une décision `approved` exige un crédit public. Conservez les notes privées séparément et ajoutez une révision à chaque changement de décision. Les preuves privées restent dans la base éditoriale.
 
 Réservez un UUID dans `editorial.place_identity` avant de créer un point d’intérêt. Le lieu doit être rattaché à une unité administrative. L’adresse et la localisation peuvent rester inconnues. Un lieu approuvé doit avoir une catégorie principale et peut avoir des catégories secondaires. Utilisez la valeur courante de `primary_category_key` du lieu pour renseigner les catégories secondaires. PostgreSQL répercute les changements de catégorie principale et refuse un doublon entre cette catégorie et les catégories secondaires.
 
 Conservez les preuves de localisation et de limite dans `editorial.geographic_observation`. Chaque observation concerne une unité administrative ou un point d’intérêt. Les points et polygones utilisent le SRID 4326. Pour remplacer une observation approuvée, marquez-la comme historique et insérez sa nouvelle révision active dans la même transaction. Le test d’intégration vérifie les contraintes, la conservation de l’historique et l’index spatial des points actifs.
 
 Le service de contribution utilise un compte PostgreSQL dédié, membre uniquement de `places_intake`. Définissez son URL via `CONTRIBUTIONS_DATABASE_URL` et renseignez `CONTRIBUTIONS_RECEIPT_SECRET` avec 32 octets aléatoires encodés sur 64 caractères hexadécimaux. Conservez ces valeurs dans les variables d’environnement. La fonction reste désactivée sans ces deux valeurs. Les preuves restent dans le schéma éditorial et les reçus expirent au bout de 90 jours.
+
+## Vérifier un pilote de lieux
+
+Après initialisation du serveur de développement isolé, définissez `POI_PILOT_TEST_URL` avec l’URL de connexion administrateur locale sur 127.0.0.1. Lancez `node --test database/poi-pilot.test.mjs`. Le test crée puis supprime une base distincte. Il importe le référentiel administratif, fait valider un marché fictif, vérifie les positions retenues puis autorisées, corrige le nom et restaure l’édition précédente. Sans URL, le test est ignoré.
+
+La migration 016 applique une seule fois une proposition `new-poi` approuvée. Un brouillon interne peut utiliser `edit-poi` ou `withdraw-poi` avec `poiId` et `baseRevision`. Vérifiez séparément les sources et les crédits du nom, du parent et de la catégorie. La publication retient les faits autorisés qui correspondent à la révision validée. Gardez les sources incertaines en attente. Pour une position vérifiée, la preuve approuvée doit contenir dans `source_ref` l’UUID exact de l’observation active pour cette révision. Une entrée vérifiée prime sur le centre. Chaque nouvelle révision exige une nouvelle validation.
+
+Appelez `poiGeoJson(edition)` du SDK compilé sur une édition publique téléchargée pour obtenir une collection GeoJSON hors ligne. Chaque point confirmé conserve l’identifiant d’édition, l’UUID parent, la catégorie, le rôle et les crédits. La longitude précède la latitude. L’édition complète conserve les lieux sans coordonnées.
 
 ## Publier une édition et revenir en arrière
 

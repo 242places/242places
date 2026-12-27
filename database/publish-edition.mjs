@@ -116,6 +116,22 @@ async function attachPublicPois(client, edition) {
   edition.poiCategories = (await client.query(
     'SELECT code,label_fr AS fr,label_en AS en FROM editorial.poi_category ORDER BY code')).rows;
   edition.coverage.poiCount = edition.pois.length;
+  const {rows: cleared} = await client.query(`SELECT e.poi_id, e.source_ref, e.public_credit
+    FROM editorial.poi_evidence e JOIN editorial.point_of_interest p
+      ON p.id=e.poi_id AND p.revision=e.revision
+    WHERE e.fact='position' AND e.reuse_decision='approved'`);
+  if (!cleared.length) return;
+  const {rows: observations} = await client.query(`SELECT id,poi_id,role,
+      ST_X(point) AS longitude,ST_Y(point) AS latitude
+    FROM editorial.geographic_observation WHERE is_current AND point IS NOT NULL
+    ORDER BY role='entrance' DESC, id`);
+  const credits = new Map(cleared.map(e => [e.poi_id + '/' + e.source_ref, e.public_credit]));
+  const indexed = new Map(edition.pois.map(p => [p.id, p]));
+  for (const {id,poi_id,role,longitude,latitude} of observations) {
+    const poi = indexed.get(poi_id);
+    const credit = credits.get(poi_id + '/' + id);
+    if (poi && !poi.position && credit) poi.position = {longitude,latitude,role,credit};
+  }
 }
 
 async function projection(client, id) {

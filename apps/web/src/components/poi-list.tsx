@@ -53,6 +53,10 @@ export function PoiList({ locale, items, parent, categories = [], canAdd = true 
         }}>{item.name}
         <small className="ml-3 text-muted-foreground">{categories.find(c => c.code === item.category)?.[locale]}</small>
       </summary>
+      {item.position && <p className="text-sm">
+        {item.position.role === "entrance" ? text(locale,"Entrée","Entrance") : text(locale,"Centre","Centre")}
+        {" · "}{item.position.latitude}, {item.position.longitude} · {item.position.credit}
+      </p>}
       <p className="break-words text-sm">{item.credits.join(" · ")}</p>
       <a className="underline" href={`/${locale}/places/${item.administrativeId}`}>
         {text(locale,"Voir la localité de rattachement","View parent locality")}
