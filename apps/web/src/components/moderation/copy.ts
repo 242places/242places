@@ -14,6 +14,9 @@ export function statusLabels(locale: Locale): Record<ProposalStatus, string> {
 export function proposalType(locale: Locale, type: ProposalType): string {
   const labels: Record<ProposalType, string> = {
     correction: text(locale, "Correction", "Correction"),
+    "new-poi": text(locale, "Nouveau lieu", "New POI"),
+    "edit-poi": text(locale, "Modification de lieu", "Edit POI"),
+    "withdraw-poi": text(locale, "Retrait de lieu", "Withdraw POI"),
     "new-place": text(locale, "Nouvelle localité", "New locality"),
     observation: text(locale, "Observation", "Observation"),
     duplicate: text(locale, "Doublon", "Duplicate"),

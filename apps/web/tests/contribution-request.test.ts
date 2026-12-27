@@ -17,6 +17,15 @@ const draft: ContributionDraft = {
   permission: true,
 };
 
+test("POI submissions carry a category and a parent, never a correction target", () => {
+  const input = { ...draft, type: "new-poi" as const, category: "hospital" };
+  const body = contributionPayload(input);
+  assert.equal(body?.parentId, id);
+  assert.equal(body?.category, "hospital");
+  assert.equal(body?.placeId, undefined);
+  assert.equal(contributionPayload({ ...input, category: "" }), undefined);
+});
+
 test("builds a bounded proposal from the selected stable place and normalizes blank date", () => {
   assert.deepEqual(contributionPayload(draft), {
     type: "correction",

@@ -2,6 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { RotateCcw, X } from "lucide-react";
+import { PoiCategory } from "../poi-category";
 import { ContributionPhotos } from "@/components/contribution-photos";
 import { PlaceAutocomplete } from "@/components/place-autocomplete";
 import { Button } from "@/components/ui/button";
@@ -44,7 +45,7 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
         "Choose a territory from the results and complete the other fields."));
       return;
     }
-    if (photos.length && !photoPermission) {
+    if (kind !== "new-poi" && photos.length && !photoPermission) {
       setError(text(locale, "Confirmez l’autorisation de publier les photos.", "Confirm permission to publish the photos."));
       return;
     }
@@ -53,10 +54,10 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
     onBusy?.(true);
     try {
       const input = {
-        ...(existing ? { placeId: existing.id } : { parentId, placeKind: kind }),
+        ...(existing ? { placeId: existing.id } : kind === "new-poi" ? { parentId, type: kind, category: form.get("category") } : { parentId, placeKind: kind }),
         title, description, source,
         ...(markedPhotos.length ? { removedPhotoIds: [...markedPhotos].sort() } : {}),
-        ...(photos.length ? { photos: await Promise.all(photos.map(encodeContributionPhoto)), photoPermission: true } : {}),
+        ...(kind !== "new-poi" && photos.length ? { photos: await Promise.all(photos.map(encodeContributionPhoto)), photoPermission: true } : {}),
       };
       const payload = JSON.stringify(input);
       if (attempt.current?.payload !== payload) attempt.current = { payload, id: crypto.randomUUID() };
@@ -95,7 +96,7 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
       <form id={formId} onSubmit={(event) => void submit(event)} className="space-y-4">
         <fieldset disabled={status === "saving"} className="min-w-0 space-y-5">
           <div className="grid gap-2">
-            <label htmlFor="staff-place-title" className="text-sm font-medium">{text(locale, "Nom de la localité", "Locality name")}</label>
+            <label htmlFor="staff-place-title" className="text-sm font-medium">{kind === "new-poi" ? text(locale,"Nom du lieu","Place name") : text(locale, "Nom de la localité", "Locality name")}</label>
             <Input id="staff-place-title" name="title" defaultValue={existing?.name} required maxLength={contributionLimits.title} className="h-10" />
           </div>
           {!existing && <>
@@ -104,11 +105,13 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
             <Select value={kind} onValueChange={setKind}>
               <SelectTrigger id="staff-place-kind" className="min-h-10 w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
+                <SelectItem value="new-poi">{text(locale,"Lieu d’intérêt","Point of interest")}</SelectItem>
                 {Object.entries(localityKinds).filter(([key]) => key !== "country").map(([key, name]) => (
                   <SelectItem key={key} value={key}>{name[locale === "fr" ? 0 : 1]}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
+            {kind === "new-poi" && <PoiCategory locale={locale} />}
           </div>
           <div className="contribution-field">
             <label htmlFor="staff-place-parent" className="text-sm font-medium">
@@ -158,8 +161,8 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
               </ul>
             </> : <p className="text-sm">{text(locale, "Aucune photo publiée pour cette fiche.", "No photos are published for this record.")}</p>}
           </section>}
-          <ContributionPhotos locale={locale} files={photos} onChange={setPhotos} accepted={photoPermission}
-            onAccept={setPhotoPermission} readOnly={false} />
+          {kind !== "new-poi" && <ContributionPhotos locale={locale} files={photos} onChange={setPhotos} accepted={photoPermission}
+            onAccept={setPhotoPermission} readOnly={false} />}
         </fieldset>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {!formId && <div className="flex justify-end">

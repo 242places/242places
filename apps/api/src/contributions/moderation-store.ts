@@ -80,7 +80,11 @@ export function postgresModeration(pool: Pick<Pool, 'query'>) {
       const result = await pool.query<{ result: ReviewResult }>(
         'SELECT editorial.review_contribution($1,$2,$3,$4,$5,$6) AS result',
         [id, memberId, input.decision, input.reason, input.revision, input.requestId],
-      );
+      ).catch((error: unknown) => {
+        if (error instanceof Error && 'code' in error && ['23514','23505'].includes(String(error.code)))
+          return { rows: [{ result: 'conflict' as const }] };
+        throw error;
+      });
       return result.rows[0]!.result;
     },
   };

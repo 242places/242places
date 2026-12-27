@@ -7,12 +7,13 @@ import {
 
 const typeLabels: Record<ContributionType, [string, string]> = {
   correction: ["Corriger un lieu", "Correct a place"],
+  "new-poi": ["Ajouter un lieu", "Add a point of interest"],
   "new-place": ["Ajouter une localité", "Add a locality"],
   observation: ["Partager une observation", "Share an observation"],
   duplicate: ["Signaler un doublon", "Report a duplicate"],
 };
 
-export const contributionTypes = ["correction", "new-place"] as const;
+export const contributionTypes = ["correction", "new-place", "new-poi"] as const;
 
 export function contributionTypeLabel(locale: Locale, type: ContributionType) {
   return text(locale, ...typeLabels[type]);

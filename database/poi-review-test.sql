@@ -1,0 +1,61 @@
+BEGIN;
+DO $$
+DECLARE
+    actor uuid;
+    nation uuid := gen_random_uuid();
+    dept uuid := gen_random_uuid();
+    city uuid := gen_random_uuid();
+    ticket uuid := gen_random_uuid();
+    attempt uuid := gen_random_uuid();
+    place uuid;
+    proposal jsonb;
+BEGIN
+    INSERT INTO editorial.staff_member(email,roles) VALUES ('poi@example.test',ARRAY['reviewer']) RETURNING id INTO actor;
+    INSERT INTO editorial.place_identity VALUES (nation),(dept),(city);
+    INSERT INTO editorial.administrative_unit(id,kind,name,parent_id,parent_kind) VALUES
+        (nation,'country','Test',NULL,NULL),(dept,'department','Test',nation,'country'),(city,'commune','Test',dept,'department');
+    proposal := jsonb_build_object('type','new-poi','parentId',city,'title','Test market','category','market','source','Test register');
+    IF (SELECT outcome FROM editorial.save_staff_proposal(actor,ticket,repeat('a',64),repeat('b',64),repeat('c',64),proposal,'[]')) <> 'saved'
+        THEN RAISE EXCEPTION 'Staff cannot propose a market'; END IF;
+    IF editorial.review_contribution(ticket,gen_random_uuid(),'approve','ok',1,attempt) <> 'forbidden'
+       OR editorial.review_contribution(ticket,actor,'approve','ok',2,attempt) <> 'conflict'
+        THEN RAISE EXCEPTION 'Invalid review accepted'; END IF;
+    FOR i IN 1..2 LOOP
+        IF editorial.review_contribution(ticket,actor,'approve','ok',1,attempt) <> 'accepted'
+            THEN RAISE EXCEPTION 'Review replay failed'; END IF;
+    END LOOP;
+    SELECT id INTO STRICT place FROM editorial.point_of_interest WHERE administrative_id=city AND name='Test market';
+    IF (SELECT count(*) FROM editorial.poi_evidence WHERE poi_id=place AND reuse_decision='withheld') <> 3
+        THEN RAISE EXCEPTION 'Expected three withheld facts'; END IF;
+    proposal := proposal || jsonb_build_object('type','edit-poi','poiId',place,'baseRevision',1,'title','Renamed');
+    ticket := gen_random_uuid();
+    PERFORM editorial.save_staff_proposal(actor,ticket,repeat('d',64),repeat('e',64),repeat('f',64),proposal,'[]');
+    PERFORM editorial.review_contribution(ticket,actor,'approve','ok',1,gen_random_uuid());
+    IF NOT EXISTS (SELECT FROM editorial.point_of_interest WHERE id=place AND name='Renamed' AND revision=2)
+        THEN RAISE EXCEPTION 'Correction lost identity'; END IF;
+    ticket := gen_random_uuid();
+    PERFORM editorial.save_staff_proposal(actor,ticket,repeat('1',64),repeat('2',64),repeat('3',64),proposal,'[]');
+    BEGIN
+        PERFORM editorial.review_contribution(ticket,actor,'approve','ok',1,gen_random_uuid());
+        RAISE EXCEPTION 'Stale change accepted';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    ticket := gen_random_uuid();
+    PERFORM editorial.save_staff_proposal(actor,ticket,repeat('4',64),repeat('5',64),repeat('6',64),
+        proposal || '{"type":"new-poi"}','[]');
+    BEGIN
+        PERFORM editorial.review_contribution(ticket,actor,'approve','ok',1,gen_random_uuid());
+        RAISE EXCEPTION 'Exact duplicate was applied';
+    EXCEPTION WHEN unique_violation THEN NULL;
+    END;
+    ticket := gen_random_uuid();
+    PERFORM editorial.save_staff_proposal(actor,ticket,repeat('7',64),repeat('8',64),repeat('9',64),
+        proposal || '{"type":"withdraw-poi","baseRevision":2}','[]');
+    PERFORM editorial.review_contribution(ticket,actor,'approve','ok',1,gen_random_uuid());
+    IF NOT EXISTS (SELECT FROM editorial.point_of_interest WHERE id=place AND withdrawn_at IS NOT NULL)
+        OR (SELECT count(*) FROM editorial.poi_revision WHERE poi_id=place) <> 3
+        THEN RAISE EXCEPTION 'Withdrawal lost history'; END IF;
+    IF EXISTS (SELECT FROM published.edition_pointer WHERE edition_id IS NOT NULL)
+        THEN RAISE EXCEPTION 'Review published an edition'; END IF;
+END $$;
+ROLLBACK;

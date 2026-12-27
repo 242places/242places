@@ -2,7 +2,7 @@ import type { PhotoThumbnail } from "@/lib/place-photo";
 
 export type ProposalStatus = "pending" | "changes-requested" | "rejected" | "approved" | "published";
 export type QueueFilter = ProposalStatus | "all" | "resolved";
-export type ProposalType = "correction" | "new-place" | "observation" | "duplicate";
+export type ProposalType = "correction" | "new-place" | "new-poi" | "edit-poi" | "withdraw-poi" | "observation" | "duplicate";
 export type DecisionAction = "request-changes" | "reject" | "approve";
 
 export type Session = {
@@ -28,6 +28,9 @@ export type Proposal = ProposalSummary & {
   removedPhotos?: readonly PhotoThumbnail[];
   sourceLicense?: string | null;
   parentLabel?: string | null;
+  category?: string;
+  poiId?: string;
+  baseRevision?: number;
   placeKind?: string;
   comparison: ReadonlyArray<{ label: string; current?: string | null; proposed?: string | null }>;
   history: ReadonlyArray<{ decision: DecisionAction; reason: string; createdAt: string }>;

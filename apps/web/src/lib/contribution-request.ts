@@ -1,4 +1,4 @@
-export type ContributionType = "correction" | "new-place" | "observation" | "duplicate";
+export type ContributionType = "correction" | "new-place" | "new-poi" | "observation" | "duplicate";
 
 export type ContributionPlace = {
   id: string;
@@ -9,6 +9,7 @@ export type ContributionPlace = {
 
 export type ContributionDraft = {
   type: ContributionType;
+  category?: string;
   place?: ContributionPlace;
   title: string;
   description: string;
@@ -21,6 +22,7 @@ type Submission = { body: string; key: string };
 
 type Payload = {
   type: ContributionType;
+  category?: string;
   placeId?: string;
   parentId?: string;
   title: string;
@@ -39,10 +41,12 @@ export function contributionPayload(draft: ContributionDraft): Payload | undefin
   const title = draft.title.trim();
   const description = draft.description.trim();
   const source = draft.source.trim();
+  if (type === "new-poi" && !draft.category) return;
   if (!place || !title || !description || !source || !permission) return;
   return {
     type,
-    ...(type === "new-place" ? { parentId: place.id } : { placeId: place.id }),
+    ...(type === "new-poi" ? {category: draft.category} : {}),
+    ...(type === "new-place" || type === "new-poi" ? { parentId: place.id } : { placeId: place.id }),
     title,
     description,
     source,

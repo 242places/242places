@@ -69,7 +69,7 @@ export function registerModeration(
       return { ...summary(row), revision: row.revision, description: row.proposal.description, source: row.proposal.source,
         parentLabel: name(row.proposal.parentId),
         comparison: [{ label: 'name', current: name(row.proposal.placeId), proposed: row.proposal.title }],
-        placeKind: row.proposal.placeKind,
+        placeKind: row.proposal.placeKind, category: row.proposal.category, poiId: row.proposal.poiId, baseRevision: row.proposal.baseRevision,
         history: row.history, photos: row.photos, removedPhotoIds, removedPhotos };
     } catch {
       return unavailable(request, reply);

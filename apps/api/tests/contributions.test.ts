@@ -13,6 +13,20 @@ const proposal = {
 const submitUrl = '/v1/contributions';
 const statusUrl = '/v1/contributions/status';
 
+test('POI intake accepts a commune without coordinates and rejects client decisions', async t => {
+  const { store, records } = setupStore();
+  const app = await buildApp({ contributions: { store, receiptSecret: 'test-secret-for-receipts' } });
+  t.after(() => app.close());
+  const payload = { type: 'new-poi', parentId: placeId, title: 'Test market', category: 'market',
+    source: 'Test register', permission: true, description: 'Independent observation' };
+  const send = (extra: object) => app.inject({ method: 'POST', url: submitUrl,
+    headers: { 'idempotency-key': randomUUID() }, payload: { ...payload, ...extra } });
+  assert.equal((await send({})).statusCode, 201);
+  assert.deepEqual([...records.values()][0]!.input, payload);
+  for (const bad of [{category:'other'}, {type:'new-place'}, {reuseDecision:'approved'},
+    {parentId:'17f0f4ef-2dfc-4001-8ec0-b86921de6675'}]) assert.equal((await send(bad)).statusCode, 400);
+});
+
 function setupStore() {
   const records = new Map<string, ContributionRecord>();
   const store: ContributionStore = {

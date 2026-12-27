@@ -55,8 +55,16 @@ export function registerPlaceDrafts(app: FastifyInstance, catalog: GeographicCat
       ? body as Record<string, unknown> : {};
     const { requestId, parentId, title, description, source, placeKind, placeId, photos, photoPermission, removedPhotoIds } = fields;
     const key = idempotencyKey(requestId);
-    const proposal = contributionInput({ type: placeId === undefined ? 'new-place' : 'correction', permission: true, parentId, placeId, title, description, source }, catalog);
-    if (Object.keys(fields).some(field => !['requestId','parentId','title','description','source','placeKind','placeId','photos','photoPermission','removedPhotoIds'].includes(field)) ||
+    const { type, category, poiId, baseRevision } = fields;
+    const edit = type === 'edit-poi' || type === 'withdraw-poi';
+    const poi = edit || type === 'new-poi';
+    if ((type !== undefined && !poi) || (poi && (placeKind !== undefined || placeId !== undefined || photos !== undefined)) ||
+        (edit ? !idempotencyKey(poiId) || !Number.isSafeInteger(baseRevision) || Number(baseRevision) < 1 || Number(baseRevision) > 2147483647
+              : poiId !== undefined || baseRevision !== undefined)) {
+      return reply.code(400).send(errorBody(request, 'INVALID_PLACE_DRAFT', 'Invalid POI fields'));
+    }
+    const proposal = contributionInput({ category, type: poi ? 'new-poi' : placeId === undefined ? 'new-place' : 'correction', permission: true, parentId, placeId, title, description, source }, catalog);
+    if (Object.keys(fields).some(field => !['type','category','poiId','baseRevision','requestId','parentId','title','description','source','placeKind','placeId','photos','photoPermission','removedPhotoIds'].includes(field)) ||
       !key || !proposal || (photos !== undefined ? photoPermission !== true : photoPermission !== undefined) ||
       (placeId !== undefined && placeKind !== undefined) || (placeKind !== undefined && !editorialKinds.some(kind => kind !== 'country' && kind === placeKind))) {
       return reply.code(400).send(errorBody(request, 'INVALID_PLACE_DRAFT', 'A valid parent, title, description, source and request identifier are required'));
@@ -72,6 +80,7 @@ export function registerPlaceDrafts(app: FastifyInstance, catalog: GeographicCat
         return reply.code(400).send(errorBody(request, 'INVALID_PHOTO_REMOVAL', 'Invalid published photo selection'));
       const images = await processContributionPhotos(photoInputs(photos));
       const result = await store.save(request.staff!.session.memberId, key, { ...proposal,
+        ...(edit ? { type, poiId: String(poiId), baseRevision: Number(baseRevision) } : {}),
         ...(typeof placeKind === "string" ? { placeKind } : {}),
         ...(removals.length ? { removedPhotoIds: removals.sort() } : {}),
       }, images);

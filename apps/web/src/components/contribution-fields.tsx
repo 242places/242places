@@ -2,6 +2,7 @@ import { contributionLimits, type ContributionDraft, type ContributionPlace, typ
 import { contributionTypeLabel, contributionTypes } from "@/lib/contribution-copy";
 import { text, type Locale } from "@/lib/i18n";
 import Link from "next/link";
+import { PoiCategory } from "./poi-category";
 import { Checkbox } from "./ui/checkbox";
 import { ContributionDate } from "./contribution-date";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
@@ -26,6 +27,7 @@ export function ContributionFields({
 }) {
   return (
     <>
+      {draft.type === "new-poi" && <PoiCategory locale={locale} value={draft.category ?? ""} change={value => update("category", value)} />}
       <div className="contribution-field">
         <label htmlFor={`${proposalId}-type`}>{text(locale, "Type de proposition", "Proposal type")}</label>
         <Select value={draft.type} onValueChange={(type) => update("type", type as ContributionType)}>

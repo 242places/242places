@@ -151,6 +151,7 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPh
           {statusLabels(locale)[proposal.status]}
         </span>
         <h1 className="mt-3 text-balance text-lg font-semibold tracking-tight">{proposal.title}</h1>
+        {proposal.category && <p>{proposal.category} {proposal.poiId} {proposal.baseRevision}</p>}
         {proposal.placeKind && proposal.placeKind in localityKinds && <p className="mt-2 text-sm text-muted-foreground">
           {localityKinds[proposal.placeKind as keyof typeof localityKinds][locale === "fr" ? 0 : 1]}
         </p>}

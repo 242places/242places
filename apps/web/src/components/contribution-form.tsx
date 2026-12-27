@@ -106,13 +106,13 @@ export function ContributionForm({ locale, initialPlace, initialType = "correcti
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
   const attempt = useRef<ReturnType<typeof nextSubmission>>(undefined);
-  const isParent = draft.type === "new-place";
+  const isParent = draft.type === "new-place" || draft.type === "new-poi";
   const placeLabel = isParent
     ? text(locale, "Territoire de rattachement", "Parent territory")
     : text(locale, "Lieu concerné", "Place concerned");
   const titleLabel = draft.type === "correction"
     ? text(locale, "Correction proposée", "Proposed correction")
-    : text(locale, "Intitulé de la proposition", "Proposal title");
+    : draft.type === "new-poi" ? text(locale, "Nom du lieu", "Place name") : text(locale, "Intitulé de la proposition", "Proposal title");
 
   function update<Field extends keyof Draft>(field: Field, value: Draft[Field]) {
     setDraft((current) => ({ ...current, [field]: value }));
