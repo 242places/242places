@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { RotateCcw, X } from "lucide-react";
-import { PoiCategory } from "../poi-category";
+import { categories } from "../poi-category";
 import { ContributionPhotos } from "@/components/contribution-photos";
 import { PlaceAutocomplete } from "@/components/place-autocomplete";
 import { Button } from "@/components/ui/button";
@@ -14,21 +14,24 @@ import { text, type Locale } from "@/lib/i18n";
 import type { PhotoThumbnail } from "@/lib/place-photo";
 import type { Session } from "./api";
 
-export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId, onBusy, existing }: {
+export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId, onBusy, existing, poi = false, parent }: {
   locale: Locale;
   session: Session;
   onExpired: () => void;
   onCreated: (id: string) => void;
   formId?: string;
   onBusy?: (busy: boolean) => void;
+  poi?: boolean;
+  parent?: { id: string; name: string };
   existing?: { id: string; name: string; source: string | null; photos?: PhotoThumbnail[] };
 }) {
   const [photos, setPhotos] = useState<File[]>([]);
   const [markedPhotos, setMarkedPhotos] = useState<string[]>([]);
   const [photoPermission, setPhotoPermission] = useState(false);
   const [kind, setKind] = useState<string>("neighborhood");
-  const [parentName, setParentName] = useState("");
-  const [parentId, setParentId] = useState("");
+  const [category, setCategory] = useState("");
+  const [parentName, setParentName] = useState(parent?.name ?? "");
+  const [parentId, setParentId] = useState(parent?.id ?? "");
   const [status, setStatus] = useState<"ready" | "saving">("ready");
   const [error, setError] = useState("");
   const attempt = useRef<{ payload: string; id: string } | undefined>(undefined);
@@ -40,12 +43,16 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
     const title = String(form.get("title") ?? "").trim();
     const description = String(form.get("description") ?? "").trim();
     const source = String(form.get("source") ?? "").trim();
+    if (poi && !category) {
+      setError(text(locale,"Choisissez une catégorie pour ce lieu.","Choose a category for this place."));
+      return;
+    }
     if ((!existing && !parentId) || !title || !description || !source) {
       setError(text(locale, "Choisis un territoire dans les résultats et complète les autres champs.",
         "Choose a territory from the results and complete the other fields."));
       return;
     }
-    if (kind !== "new-poi" && photos.length && !photoPermission) {
+    if (!poi && photos.length && !photoPermission) {
       setError(text(locale, "Confirmez l’autorisation de publier les photos.", "Confirm permission to publish the photos."));
       return;
     }
@@ -54,10 +61,10 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
     onBusy?.(true);
     try {
       const input = {
-        ...(existing ? { placeId: existing.id } : kind === "new-poi" ? { parentId, type: kind, category: form.get("category") } : { parentId, placeKind: kind }),
+        ...(existing ? { placeId: existing.id } : poi ? { parentId, type: "new-poi", category } : { parentId, placeKind: kind }),
         title, description, source,
         ...(markedPhotos.length ? { removedPhotoIds: [...markedPhotos].sort() } : {}),
-        ...(kind !== "new-poi" && photos.length ? { photos: await Promise.all(photos.map(encodeContributionPhoto)), photoPermission: true } : {}),
+        ...(!poi && photos.length ? { photos: await Promise.all(photos.map(encodeContributionPhoto)), photoPermission: true } : {}),
       };
       const payload = JSON.stringify(input);
       if (attempt.current?.payload !== payload) attempt.current = { payload, id: crypto.randomUUID() };
@@ -96,30 +103,51 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
       <form id={formId} onSubmit={(event) => void submit(event)} className="space-y-4">
         <fieldset disabled={status === "saving"} className="min-w-0 space-y-5">
           <div className="grid gap-2">
-            <label htmlFor="staff-place-title" className="text-sm font-medium">{kind === "new-poi" ? text(locale,"Nom du lieu","Place name") : text(locale, "Nom de la localité", "Locality name")}</label>
+            <label htmlFor="staff-place-title" className="text-sm font-medium">{poi ? text(locale,"Nom du lieu","Place name") : text(locale, "Nom de la localité", "Locality name")}</label>
             <Input id="staff-place-title" name="title" defaultValue={existing?.name} required maxLength={contributionLimits.title} className="h-10" />
           </div>
           {!existing && <>
-          <div className="grid gap-2">
+          {poi ? <div className="grid gap-2">
+            <label htmlFor="staff-poi-category" className="text-sm font-medium">{text(locale,"Catégorie du lieu","Place category")}</label>
+            <Select value={category} onValueChange={setCategory}>
+              <SelectTrigger id="staff-poi-category" className="min-h-10 w-full">
+                <SelectValue placeholder={text(locale,"Choisir une catégorie","Choose a category")} />
+              </SelectTrigger>
+              <SelectContent>
+                {categories.map(([code,fr,en]) => <SelectItem key={code} value={code}>{text(locale,fr,en)}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div> : <div className="grid gap-2">
             <label htmlFor="staff-place-kind" className="text-sm font-medium">{text(locale, "Type de localité", "Locality type")}</label>
             <Select value={kind} onValueChange={setKind}>
               <SelectTrigger id="staff-place-kind" className="min-h-10 w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="new-poi">{text(locale,"Lieu d’intérêt","Point of interest")}</SelectItem>
                 {Object.entries(localityKinds).filter(([key]) => key !== "country").map(([key, name]) => (
                   <SelectItem key={key} value={key}>{name[locale === "fr" ? 0 : 1]}</SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            {kind === "new-poi" && <PoiCategory locale={locale} />}
-          </div>
+          </div>}
           <div className="contribution-field">
             <label htmlFor="staff-place-parent" className="text-sm font-medium">
               {text(locale, "Territoire de rattachement", "Parent territory")}
             </label>
             <PlaceAutocomplete locale={locale} resource="" inputId="staff-place-parent" selectionMode="choose"
               value={parentName} onChange={(value) => { setParentName(value); setParentId(""); }}
-              onSelect={(id, place) => { setParentId(id); setParentName(place.name); }} />
+              onSelect={(id, place) => {
+                if (poi && ["countries","departments"].includes(place.resource)) {
+                  setParentId("");
+                  setError(text(locale,"Choisissez une commune, un arrondissement ou une localité plus précise.",
+                    "Choose a commune, arrondissement or more specific locality."));
+                  return;
+                }
+                setError("");
+                setParentId(id);
+                setParentName(place.name);
+              }} />
+            {poi && <p className="text-xs text-muted-foreground">{text(locale,
+              "Sélectionnez la localité la plus précise connue. Le quartier est facultatif.",
+              "Select the most specific known locality. A neighborhood is optional.")}</p>}
           </div>
           </>}
           <div className="grid gap-2">
@@ -161,7 +189,7 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
               </ul>
             </> : <p className="text-sm">{text(locale, "Aucune photo publiée pour cette fiche.", "No photos are published for this record.")}</p>}
           </section>}
-          {kind !== "new-poi" && <ContributionPhotos locale={locale} files={photos} onChange={setPhotos} accepted={photoPermission}
+          {!poi && <ContributionPhotos locale={locale} files={photos} onChange={setPhotos} accepted={photoPermission}
             onAccept={setPhotoPermission} readOnly={false} />}
         </fieldset>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

@@ -76,6 +76,7 @@ test("displays evidence as text and approves the selected revision with CSRF pro
   const queue = await screen.findByRole("table", { name: "Contributions" });
   assert.equal(screen.queryByRole("table", { name: "Comparaison des données" }), null);
   assert.ok(screen.getByRole("button", { name: "Ajouter une localité" }));
+  assert.ok(screen.getByRole("button", { name: "Ajouter un lieu" }));
   await user.click(await within(queue).findByRole("button", { name: "Ouvrir La Glacière" }));
   const drawer = await screen.findByRole("dialog", { name: "Dossier de contribution" });
   assert.ok(await within(drawer).findByText("Actuellement: La Glacière"));

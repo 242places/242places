@@ -87,6 +87,7 @@ function Queue({ locale, session, onExpired }: { locale: Locale; session: Sessio
   const [filter, setFilter] = useState<(typeof contributionViews)[number]>("pending");
   const [state, setState] = useState<LoadState<{ items: ProposalSummary[]; total: number }>>(pending);
   const [selected, setSelected] = useState<string>();
+  const [poi, setPoi] = useState(false);
   const [adding, setAdding] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
   const [query, setQuery] = useState("");
@@ -158,8 +159,11 @@ function Queue({ locale, session, onExpired }: { locale: Locale; session: Sessio
       <div className="flex flex-wrap items-center gap-2 p-3">
         <TableSearch label={text(locale, "Rechercher une proposition", "Search proposals")} value={query}
           onChange={value => { setQuery(value); setPage(1); setState(pending); }} />
-        <Button className="ml-auto" ref={addButton} onClick={() => setAdding(true)}><Plus aria-hidden="true" />
+        <Button className="ml-auto" variant="outline" onClick={event => { addButton.current = event.currentTarget; setPoi(false); setAdding(true); }}><Plus aria-hidden="true" />
           {text(locale, "Ajouter une localité", "Add a locality")}
+        </Button>
+        <Button onClick={event => { addButton.current = event.currentTarget; setPoi(true); setAdding(true); }}>
+          <Plus aria-hidden="true" />{text(locale,"Ajouter un lieu","Add a point of interest")}
         </Button>
       </div>
       <Table aria-label={text(locale, "Contributions", "Contributions")}>
@@ -212,8 +216,8 @@ function Queue({ locale, session, onExpired }: { locale: Locale; session: Sessio
       footer={<><Button variant="ghost" disabled={savingDraft} onClick={() => setAdding(false)}>{text(locale, "Annuler", "Cancel")}</Button>
         <Button type="submit" form="staff-new-place" disabled={savingDraft}>{savingDraft
           ? text(locale, "Enregistrement…", "Saving…") : text(locale, "Créer le brouillon", "Create draft")}</Button></>}
-      title={text(locale, "Ajouter une localité", "Add a locality")}
-      description={text(locale, "La localité sera enregistrée comme brouillon.", "The locality will be saved as a draft.")}
+      title={poi ? text(locale,"Ajouter un lieu","Add a point of interest") : text(locale, "Ajouter une localité", "Add a locality")}
+      description={poi ? text(locale,"Le brouillon sera soumis à la revue éditoriale.","The draft will be submitted for editorial review.") : text(locale, "La localité sera enregistrée comme brouillon.", "The locality will be saved as a draft.")}
       returnFocus={() => {
         if (draft.current) {
           const id = draft.current;
@@ -223,7 +227,7 @@ function Queue({ locale, session, onExpired }: { locale: Locale; session: Sessio
           reload();
         } else addButton.current?.focus();
       }}>
-      <StaffPlacePanel locale={locale} session={session} onExpired={onExpired} formId="staff-new-place" onBusy={setSavingDraft}
+      <StaffPlacePanel poi={poi} locale={locale} session={session} onExpired={onExpired} formId="staff-new-place" onBusy={setSavingDraft}
         onCreated={id => { draft.current = id; setAdding(false); }} />
     </StaffPanel>
     <Sheet open={Boolean(selected)} onOpenChange={open => { if (!open) setSelected(undefined); }}>

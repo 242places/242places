@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, ArchiveRestore, ExternalLink, Pencil } from "lucide-react";
+import { Archive, ArchiveRestore, ExternalLink, Pencil, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -18,6 +18,7 @@ import { PhotoStack } from "./photo-stack";
 
 type Row = { id: string; name: string; kind: keyof typeof localityKinds; parent: string | null; archived: boolean };
 export function StaffCatalog({ locale, session, onExpired, photos }: { locale: Locale; session: Session; onExpired: () => void; photos?: Record<string, PhotoThumbnail[]> }) {
+  const [poiParent, setPoiParent] = useState<Row>();
   const [editing, setEditing] = useState<Row>();
   const [source, setSource] = useState<{ id: string; value: string | null; failed?: boolean }>();
   const [savingEdit, setSavingEdit] = useState(false);
@@ -151,6 +152,13 @@ export function StaffCatalog({ locale, session, onExpired, photos }: { locale: L
             <TableCell>{localityKinds[row.kind] ? localityKinds[row.kind][locale === "fr" ? 0 : 1] : row.kind}</TableCell>
             <TableCell className="hidden sm:table-cell">{row.parent ?? "—"}</TableCell>
             <TableCell className="text-right">
+              {!row.archived && row.kind !== "country" && row.kind !== "department" &&
+                <Button variant="ghost" size="icon" className="size-10"
+                  title={text(locale,"Ajouter un lieu","Add a point of interest")}
+                  aria-label={text(locale,"Ajouter un lieu à ","Add a point of interest in ") + row.name}
+                  onClick={event => { trigger.current = event.currentTarget; setNotice(""); setPoiParent(row); }}>
+                  <Plus aria-hidden="true" />
+                </Button>}
               {!row.archived && <Button variant="ghost" size="icon" className="size-10"
                 onClick={event => { trigger.current = event.currentTarget; setSource(undefined); setEditing(row); }}
                 aria-label={text(locale, "Modifier ", "Edit ") + row.name} title={text(locale, "Modifier", "Edit")}>
@@ -190,7 +198,19 @@ export function StaffCatalog({ locale, session, onExpired, photos }: { locale: L
       {typeof state === "object" && state.total > 0 && <TablePagination locale={locale} page={page} pageSize={12} total={state.total}
         onPage={value => { setPage(value); setState("loading"); }} />}
     </div>
-    <StaffPanel open={Boolean(editing)} onOpenChange={open => { if (!open && !savingEdit) setEditing(undefined); }} locale={locale}
+    <StaffPanel open={Boolean(poiParent)} onOpenChange={open => { if (!open && !savingEdit) setPoiParent(undefined); }}
+      locale={locale} title={text(locale,"Ajouter un lieu","Add a point of interest")}
+      description={text(locale,"Le brouillon sera soumis à la revue éditoriale.","The draft will be submitted for editorial review.")}
+      returnFocus={() => trigger.current?.focus()}
+      footer={<><Button variant="ghost" disabled={savingEdit} onClick={() => setPoiParent(undefined)}>{text(locale,"Annuler","Cancel")}</Button>
+        <Button type="submit" form="staff-catalog-poi" disabled={savingEdit}>{text(locale,"Créer le brouillon","Create draft")}</Button></>}>
+      {poiParent && <StaffPlacePanel poi parent={poiParent} locale={locale} session={session} formId="staff-catalog-poi"
+        onExpired={onExpired} onBusy={setSavingEdit} onCreated={() => {
+          setPoiParent(undefined);
+          setNotice(text(locale,"Lieu envoyé dans Contributions, sous « À examiner ».","Place sent to Contributions under Needs review."));
+        }} />}
+    </StaffPanel>
+    <StaffPanel open={Boolean(editing)}  onOpenChange={open => { if (!open && !savingEdit) setEditing(undefined); }} locale={locale}
       title={text(locale, "Modifier la fiche", "Edit record")}
       description={text(locale, "Les modifications sont soumises à la revue éditoriale.", "Changes are submitted for editorial review.")}
       returnFocus={() => trigger.current?.focus()}

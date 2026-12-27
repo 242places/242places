@@ -3,9 +3,42 @@ import { afterEach, test } from "node:test";
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { StaffCatalog } from "../src/components/moderation/staff-catalog.tsx";
 import { StaffPlacePanel } from "../src/components/moderation/place-draft.tsx";
 
 afterEach(cleanup);
+
+test("catalogue creates an attached POI through the shared draft panel", async context => {
+  const previous = globalThis.FormData;
+  globalThis.FormData = window.FormData;
+  context.after(() => { globalThis.FormData = previous; });
+  const parent = { id:"05d80510-ca0a-4fee-ae4f-44f17e3a8173", kind:"arrondissement", name:"Bacongo", archived:false };
+  let payload: Record<string,unknown> | undefined;
+  context.mock.method(globalThis,"fetch",async (path:string, init:RequestInit) => {
+    if (path.startsWith("/staff/catalog?")) return Response.json({total:1,items:[parent]});
+    assert.equal(path,"/staff/places/drafts");
+    assert.equal(new Headers(init.headers).get("x-242places-csrf"),"test");
+    payload = JSON.parse(String(init.body));
+    return Response.json({id:"synthetic-draft"}, {status:201});
+  });
+  const user = userEvent.setup();
+  const client = new QueryClient({defaultOptions:{queries:{retry:false,gcTime:0}}});
+  render(<QueryClientProvider client={client}><StaffCatalog locale="fr" session={{member:{roles:["reviewer"]},csrfToken:"test"}}
+    onExpired={() => assert.fail("Session expired")} /></QueryClientProvider>);
+  await user.click(await screen.findByRole("button",{name:"Ajouter un lieu à Bacongo"}));
+  assert.ok(screen.getByRole("dialog",{name:"Ajouter un lieu"}));
+  assert.equal((screen.getByLabelText("Territoire de rattachement") as HTMLInputElement).value,"Bacongo");
+  assert.equal(screen.queryByLabelText("Type de localité"),null);
+  await user.type(screen.getByLabelText("Nom du lieu"),"Marché test");
+  await user.click(screen.getByRole("combobox",{name:"Catégorie du lieu"}));
+  await user.click(await screen.findByRole("option",{name:"Marché"}));
+  await user.type(screen.getByLabelText("Description"),"Marché couvert");
+  await user.type(screen.getByLabelText("Source"),"Relevé test");
+  await user.click(screen.getByRole("button",{name:"Créer le brouillon"}));
+  await screen.findByText(/Lieu envoyé dans Contributions/);
+  assert.deepEqual({...payload,requestId:typeof payload?.requestId},{type:"new-poi",category:"market",
+    title:"Marché test",description:"Marché couvert",parentId:parent.id,source:"Relevé test",requestId:"string"});
+});
 
 test("published photos are removable and restorable locally until the edit is submitted", async context => {
   const previousFormData = globalThis.FormData;
