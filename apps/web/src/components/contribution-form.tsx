@@ -94,7 +94,7 @@ function ProposalReceipt({ locale, receipt }: {
 export function ContributionForm({ locale, initialPlace, initialType = "correction" }: {
   locale: Locale;
   initialPlace?: ContributionPlace;
-  initialType?: "correction" | "new-place";
+  initialType?: "correction" | "new-place" | "new-poi";
 }) {
   const [draft, setDraft] = useState(() => ({ ...initialDraft, type: initialType } as Draft));
   const [place, setPlace] = useState(initialPlace);

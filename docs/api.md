@@ -1,5 +1,9 @@
 # HTTP API
 
+## Points of interest
+
+`GET /v1/poi-categories` returns bilingual categories for the edition. `GET /v1/pois?administrativeId=be83c679-2667-4935-9dad-0f63456298ad&category=market&scope=descendants` lists markets in the Brazzaville commune and its descendants. Choose `scope=direct` for the unit alone. Search names with `q`. Use `offset` and `limit` (default 50, maximum 100) and restart pagination when `meta.datasetVersion` changes. Read a record with `GET /v1/pois/{id}`. Older editions return empty lists. Coverage is partial.
+
 [Français](api.fr.md) · [Home](../README.md) · [Architecture](architecture.md)
 
 The repository includes a public, read-only Fastify API for Republic of the Congo (CG/COG) resources. Use the [hosted documentation and API](https://242places.com/) or run it from a source checkout. The `242places@1.2.1` npm package remains the standalone file generator and optional local SDK; running `npx 242places` does not start this server. See [deployment](deployment.md) for hosting configuration.

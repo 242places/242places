@@ -19,6 +19,14 @@ export function editionDigest(payload: string): string {
   return createHash('sha256').update(payload, 'utf8').digest('hex');
 }
 
+const poiData = new WeakMap<ReturnType<typeof createCatalog>, Pick<PublishedEdition,'pois'|'poiCategories'>>();
+export function publishedPois(catalog: ReturnType<typeof createCatalog>, parent?: string, direct = false) {
+  const edition = poiData.get(catalog);
+  const pois = (edition?.pois ?? []).filter(row => !parent || row.administrativeId === parent ||
+    (!direct && catalog.hasAncestor(row.administrativeId, parent)));
+  return { pois, categories: edition?.poiCategories ?? [] };
+}
+
 export function editionCatalog(edition: PublishedEdition) {
   if (!editionId.test(edition.metadata.datasetVersion) ||
       edition.metadata.sources.some(source => /NOASSERTION|ODbL/i.test(source.license))) {
@@ -49,5 +57,7 @@ export function editionCatalog(edition: PublishedEdition) {
       ids.add(poi.id);
     }
   }
-  return createCatalog({ ...edition, provenance: {}, issues: {} });
+  const catalog = createCatalog({ ...edition, provenance: {}, issues: {} });
+  poiData.set(catalog, { pois: edition.pois ?? [], poiCategories: edition.poiCategories ?? [] });
+  return catalog;
 }

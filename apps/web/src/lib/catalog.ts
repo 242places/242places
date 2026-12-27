@@ -6,7 +6,7 @@ import { createCatalogCache } from "./catalog-cache";
 import { featuredCities } from "./discovery-cities";
 import { createPublishedEditionReader } from "./published-edition-reader";
 // Load the local Node SDK natively: its file-relative catalog paths must not be rewritten by the web bundler.
-const { loadCatalog, placeSummary, placeAncestors, discoverPlaces, editionCatalog, editionDigest } =
+const { publishedPois, loadCatalog, placeSummary, placeAncestors, discoverPlaces, editionCatalog, editionDigest } =
   createRequire(join(process.cwd(), "package.json"))(
     "242places",
   ) as typeof import("242places");
@@ -39,6 +39,7 @@ export async function details(id: string) {
   const c = await catalog();
   return {
     ...placeSummary(c, id),
+    points: publishedPois(c, id),
     ancestors: placeAncestors(c, id),
     children: discoverPlaces(c, { parent: id, direct: true, limit: 20 }),
     descendantCounts: Object.fromEntries(

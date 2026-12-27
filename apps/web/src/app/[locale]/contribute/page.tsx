@@ -24,7 +24,7 @@ export default async function ContributePage({ params, searchParams }: PageProps
   const { locale } = await params;
   const { place, type } = await searchParams;
   const initialPlace = typeof place === "string" ? await contributionPlace(place) : undefined;
-  const initialType = type === "new-place" ? "new-place" : "correction";
+  const initialType = type === "new-poi" ? "new-poi" : type === "new-place" ? "new-place" : "correction";
   return (
     <section className="container contribution-page">
       <div className="page-head contribution-intro">

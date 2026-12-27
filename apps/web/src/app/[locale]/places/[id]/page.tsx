@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { Suspense } from "react";
 import { details } from "@/lib/catalog";
 import { text, label, type Locale } from "@/lib/i18n";
+import { PoiList } from "@/components/poi-list";
 import { Explorer } from "@/components/explorer";
 import { ShareLink } from "@/components/share-link";
 import { Button } from "@/components/ui/button";
@@ -121,8 +122,8 @@ export default async function PlacePage({
           <h2>
             {text(
               locale,
-              "Les lieux rattachés",
-              "Places within this territory",
+              "Localités rattachées",
+              "Localities within this territory",
             )}
           </h2>
           <p>
@@ -136,6 +137,8 @@ export default async function PlacePage({
           <Suspense>
             <Explorer locale={locale} parent={id} direct />
           </Suspense>
+          <PoiList key={id} locale={locale} items={place.points.pois} categories={place.points.categories}
+            parent={id} canAdd={!["countries","departments"].includes(place.resource)} />
         </div>
         <aside className="place-sidebar" data-reveal>
           <h2>
