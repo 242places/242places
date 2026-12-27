@@ -32,6 +32,8 @@ Lancez `node --test database/reference.test.mjs` pour tester le moteur PostgreSQ
 
 ## Points d’intérêt et observations géographiques
 
+La migration 015 ajoute `hospital` et `post-office` aux catégories `market`, `clinic` et `restaurant`. Consignez chaque source dans `editorial.poi_evidence` par lieu, révision et fait attesté. La réutilisation reste suspendue par défaut (`withheld`). Une décision `approved` exige un crédit public. Conservez les notes privées séparément et ajoutez une révision à chaque changement de décision. Ces données restent dans la base éditoriale en attendant la prise en charge des lieux par la publication.
+
 Réservez un UUID dans `editorial.place_identity` avant de créer un point d’intérêt. Le lieu doit être rattaché à une unité administrative. L’adresse et la localisation peuvent rester inconnues. Un lieu approuvé doit avoir une catégorie principale et peut avoir des catégories secondaires. Utilisez la valeur courante de `primary_category_key` du lieu pour renseigner les catégories secondaires. PostgreSQL répercute les changements de catégorie principale et refuse un doublon entre cette catégorie et les catégories secondaires.
 
 Conservez les preuves de localisation et de limite dans `editorial.geographic_observation`. Chaque observation concerne une unité administrative ou un point d’intérêt. Les points et polygones utilisent le SRID 4326. Pour remplacer une observation approuvée, marquez-la comme historique et insérez sa nouvelle révision active dans la même transaction. Le test d’intégration vérifie les contraintes, la conservation de l’historique et l’index spatial des points actifs.

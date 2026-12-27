@@ -32,6 +32,8 @@ Run `node --test database/reference.test.mjs` for the embedded PostgreSQL check.
 
 ## Draft places and geographic observations
 
+Migration 015 adds `hospital` and `post-office` alongside `market`, `clinic` and `restaurant`. Record each supporting source in `editorial.poi_evidence` by POI, revision and fact. Reuse defaults to `withheld`. An `approved` decision requires a public credit. Keep private notes separate and append a new revision when a decision changes. These records stay in the editorial database until a separate publication step supports POIs.
+
 Allocate a UUID in `editorial.place_identity` before creating a point of interest. A POI needs an administrative anchor and may omit its address and location. Approved POIs require one primary category and may have additional categories. Set secondary categories using the current `primary_category_key` from the POI row. PostgreSQL carries later primary category changes to those rows and rejects a duplicate primary and secondary category.
 
 Store location and boundary evidence in `editorial.geographic_observation`. Each observation targets one administrative unit or one POI. Point and polygon geometries use SRID 4326. Replace an approved observation by marking it historical and inserting a new current revision in the same transaction. The database integration test exercises the constraints, historical retention and the current-point spatial index.

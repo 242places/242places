@@ -18,6 +18,11 @@ BEGIN
         RAISE EXCEPTION 'Expected three bilingual POI categories';
     END IF;
     IF EXISTS (SELECT 1 FROM editorial.point_of_interest) THEN RAISE EXCEPTION 'Expected empty POI tables'; END IF;
+    IF (SELECT count(*) FROM editorial.poi_category WHERE (code, label_en, label_fr) IN (
+        ('hospital', 'Hospital', 'Hôpital'), ('post-office', 'Post office', 'Bureau de poste')
+    )) <> 2 THEN
+        RAISE EXCEPTION 'Hospitals and post offices need distinct bilingual categories';
+    END IF;
     INSERT INTO editorial.place_identity VALUES (nation), (department), (commune), (clinic);
     INSERT INTO editorial.administrative_unit (id, kind, name, parent_id, parent_kind) VALUES
         (nation, 'country', 'Test country', NULL, NULL),
@@ -43,6 +48,38 @@ BEGIN
         RAISE EXCEPTION 'A known commune, unknown address and absent point must be representable';
     END IF;
     INSERT INTO editorial.poi_secondary_category VALUES (clinic, 'market', 'clinic');
+
+    INSERT INTO editorial.poi_evidence (poi_id, revision, fact, source_ref, private_notes)
+        VALUES (clinic, 1, 'name', 'test register', 'internal only');
+    IF NOT EXISTS (SELECT FROM editorial.poi_evidence WHERE poi_id = clinic AND revision = 1
+        AND fact = 'name' AND reuse_decision = 'withheld' AND public_credit IS NULL) THEN
+        RAISE EXCEPTION 'Approving the POI must not clear its evidence for reuse';
+    END IF;
+    INSERT INTO editorial.poi_evidence (poi_id, revision, fact, source_ref, observed_on, reuse_decision, public_credit)
+        VALUES (clinic, 2, 'name', 'test register', DATE '2026-01-01', 'approved', 'Test registry'),
+               (clinic, 2, 'administrative_id', 'test register', NULL, 'withheld', NULL);
+    IF has_table_privilege('places_reader', 'editorial.poi_evidence', 'SELECT')
+       OR has_table_privilege('places_editor', 'editorial.poi_evidence', 'UPDATE,DELETE') THEN
+        RAISE EXCEPTION 'Private evidence must stay private and historical decisions must be preserved';
+    END IF;
+    BEGIN
+        INSERT INTO editorial.poi_evidence (poi_id, revision, fact, source_ref, reuse_decision, public_credit)
+            VALUES (clinic, 3, 'name', 'test register', 'approved', '  ');
+        RAISE EXCEPTION 'Approved evidence without attribution was accepted';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    BEGIN
+        INSERT INTO editorial.poi_evidence (poi_id, revision, fact, source_ref)
+            VALUES (clinic, 3, 'address', '  ');
+        RAISE EXCEPTION 'Blank evidence source was accepted';
+    EXCEPTION WHEN check_violation THEN NULL;
+    END;
+    BEGIN
+        INSERT INTO editorial.poi_evidence (poi_id, revision, fact, source_ref)
+            VALUES (commune, 1, 'name', 'test register');
+        RAISE EXCEPTION 'Evidence attached to a non-POI identity';
+    EXCEPTION WHEN foreign_key_violation THEN NULL;
+    END;
     BEGIN
         INSERT INTO editorial.poi_secondary_category VALUES (clinic, 'clinic', 'clinic');
         RAISE EXCEPTION 'The primary category must not be a secondary category';
