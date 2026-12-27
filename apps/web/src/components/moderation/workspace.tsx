@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { BookOpen, ChevronRight, Globe2, Inbox, LogOut, Plus, PanelLeft, ShieldCheck } from "lucide-react";
+import { BookOpen, Tags, ChevronRight, Globe2, Inbox, LogOut, Plus, PanelLeft, ShieldCheck } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { proposalType, statusLabels, statusTone } from "./copy";
 import { ModerationSignIn } from "./sign-in";
 import { StaffAccessPanel } from "./staff-access";
+import { Categories } from "./categories";
 import { StaffCatalog } from "./staff-catalog";
 import { StaffPlacePanel } from "./place-draft";
 import {
@@ -23,7 +24,7 @@ import {
   type Proposal, type ProposalSummary, type Session,
 } from "./api";
 
-type Section = "queue" | "catalog" | "access";
+type Section = "queue" | "categories" | "catalog" | "access";
 type LoadState<T> = { type: "pending" } | { type: "failed" } | { type: "loaded"; value: T };
 const pending = { type: "pending" } as const;
 const contributionViews = ["pending", "changes-requested", "resolved"] as const;
@@ -264,7 +265,7 @@ export function ModerationWorkspace({ locale, initialSession, cataloguePhotos }:
   const [section, setSection] = useState<Section>("queue");
   useEffect(() => {
     const current = new URLSearchParams(window.location.search).get("view");
-    if (current === "catalog" || current === "access") setSection(current);
+    if (current === "categories" || current === "catalog" || current === "access") setSection(current);
   }, []);
   const [version, setVersion] = useState(0);
   const [signOutError, setSignOutError] = useState(false);
@@ -305,6 +306,7 @@ export function ModerationWorkspace({ locale, initialSession, cataloguePhotos }:
   const navigation: { key: Section; icon: typeof Inbox; label: string }[] = [];
   if (review) navigation.push(
     { key: "queue", icon: Inbox, label: text(locale, "Contributions", "Contributions") },
+    { key: "categories", icon: Tags, label: text(locale,"Catégories de lieux","Place categories") },
     { key: "catalog", icon: BookOpen, label: text(locale, "Catalogue", "Catalogue") },
   );
   if (roles.includes("access-admin")) navigation.push({ key: "access", icon: ShieldCheck, label: text(locale, "Accès", "Access") });
@@ -320,7 +322,7 @@ export function ModerationWorkspace({ locale, initialSession, cataloguePhotos }:
   function nav(mobile = false) {
     return <nav aria-label={text(locale, "Navigation du back-office", "Back office navigation")} className="grid gap-1">
       {navigation.map(({ key, icon: Icon, label }) => {
-        const button = <Button variant="ghost" className="min-h-10 w-full justify-start gap-2.5 aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
+        const button = <Button variant="ghost" className="min-h-10 w-full justify-start gap-2.5 whitespace-normal text-left aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
           aria-current={key === visible.key ? "page" : undefined} onClick={() => select(key)}>
           <Icon aria-hidden="true" />{label}
         </Button>;
@@ -330,6 +332,7 @@ export function ModerationWorkspace({ locale, initialSession, cataloguePhotos }:
   }
   let content: ReactNode;
   if (visible.key === "access") content = <StaffAccessPanel locale={locale} session={session.value} onExpired={expire} />;
+  else if (visible.key === "categories") content = <Categories locale={locale} session={session.value} onExpired={expire} />;
   else if (visible.key === "catalog") content = <StaffCatalog locale={locale} session={session.value} onExpired={expire} photos={cataloguePhotos} />;
   else content = <Queue locale={locale} session={session.value} onExpired={expire} />;
 

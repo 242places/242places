@@ -38,7 +38,11 @@ export function publishedPois(catalog: ReturnType<typeof createCatalog>, parent?
   const edition = poiData.get(catalog);
   const pois = (edition?.pois ?? []).filter(row => !parent || row.administrativeId === parent ||
     (!direct && catalog.hasAncestor(row.administrativeId, parent)));
-  return { pois, categories: edition?.poiCategories ?? [] };
+  return { pois, categories: edition?.poiCategories ?? [
+    {code:'market', fr:'Marché', en:'Market'}, {code:'clinic', fr:'Clinique', en:'Clinic'},
+    {code:'hospital', fr:'Hôpital', en:'Hospital'}, {code:'post-office', fr:'Bureau de poste', en:'Post office'},
+    {code:'restaurant', fr:'Restaurant', en:'Restaurant'}, {code:'hotel', fr:'Hôtel', en:'Hotel'},
+  ] };
 }
 
 export function editionCatalog(edition: PublishedEdition) {

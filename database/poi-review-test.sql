@@ -14,6 +14,18 @@ BEGIN
     INSERT INTO editorial.place_identity VALUES (nation),(dept),(city);
     INSERT INTO editorial.administrative_unit(id,kind,name,parent_id,parent_kind) VALUES
         (nation,'country','Test',NULL,NULL),(dept,'department','Test',nation,'country'),(city,'commune','Test',dept,'department');
+    IF NOT EXISTS (SELECT FROM editorial.poi_category WHERE code='hotel' AND label_fr='Hôtel')
+        THEN RAISE EXCEPTION 'Hotel category missing'; END IF;
+    IF (SELECT count(google_type) FROM editorial.poi_category) <> 478 OR
+        NOT EXISTS (SELECT FROM editorial.poi_category WHERE code='post-office' AND google_type='post_office')
+        THEN RAISE EXCEPTION 'Expected complete type mappings and stable codes'; END IF;
+    IF editorial.add_poi_category(actor,'local-test','Test local','Local test') <> 'forbidden'
+        THEN RAISE EXCEPTION 'Reviewer created category'; END IF;
+    UPDATE editorial.staff_member SET roles=ARRAY['publisher'] WHERE id=actor;
+    IF editorial.add_poi_category(actor,'local-test','Test local','Local test') <> 'created'
+        THEN RAISE EXCEPTION 'Publisher cannot create category'; END IF;
+    IF editorial.add_poi_category(actor,'local-test','Changed','Changed') <> 'conflict'
+        THEN RAISE EXCEPTION 'Duplicate overwrote category'; END IF;
     proposal := jsonb_build_object('type','new-poi','parentId',city,'title','Test market','category','market','source','Test register');
     IF (SELECT outcome FROM editorial.save_staff_proposal(actor,ticket,repeat('a',64),repeat('b',64),repeat('c',64),proposal,'[]')) <> 'saved'
         THEN RAISE EXCEPTION 'Staff cannot propose a market'; END IF;

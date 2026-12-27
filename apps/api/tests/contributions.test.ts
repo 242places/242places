@@ -23,6 +23,7 @@ test('POI intake accepts a commune without coordinates and rejects client decisi
     headers: { 'idempotency-key': randomUUID() }, payload: { ...payload, ...extra } });
   assert.equal((await send({})).statusCode, 201);
   assert.deepEqual([...records.values()][0]!.input, payload);
+  assert.equal((await send({category:'hotel'})).statusCode,201);
   for (const bad of [{category:'other'}, {type:'new-place'}, {reuseDecision:'approved'},
     {parentId:'17f0f4ef-2dfc-4001-8ec0-b86921de6675'}]) assert.equal((await send(bad)).statusCode, 400);
 });

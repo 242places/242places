@@ -24,6 +24,31 @@ afterEach(() => {
 });
 configure({ asyncUtilTimeout: 7000 });
 
+test("a publisher creates a category through the category panel", async context => {
+  const previous = globalThis.FormData;
+  globalThis.FormData = window.FormData;
+  context.after(() => { globalThis.FormData = previous; });
+  let body: unknown;
+  context.mock.method(globalThis,"fetch",async (path:string,options:RequestInit) => {
+    if (path === "/staff/poi-categories" && options?.method === "POST") {
+      body = JSON.parse(String(options.body));
+      assert.equal(new Headers(options.headers).get("x-242places-csrf"),"test");
+      return Response.json(body,{status:201});
+    }
+    if (path === "/staff/poi-categories") return Response.json({items:[]});
+    return Response.json({items:[]});
+  });
+  render(<ModerationWorkspace locale="fr" initialSession={{member:{roles:["publisher"]},csrfToken:"test"}} />);
+  const user=userEvent.setup();
+  await user.click(screen.getByRole("button",{name:"Catégories de lieux"}));
+  await user.click(await screen.findByRole("button",{name:"Ajouter une catégorie"}));
+  await user.type(screen.getByLabelText("Nom en français"),"Marché local");
+  await user.type(screen.getByLabelText("Nom en anglais"),"Local market");
+  await user.click(screen.getByRole("button",{name:"Créer la catégorie"}));
+  assert.deepEqual(body,{code:"local-market",fr:"Marché local",en:"Local market"});
+  assert.ok(await screen.findByText("Marché local"));
+});
+
 test("an anonymous visitor sees only the sign-in action", async (context) => {
   const fetch = context.mock.method(globalThis, "fetch", async () =>
     new Response(null, { status: 401 }),

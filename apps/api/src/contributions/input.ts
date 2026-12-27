@@ -1,4 +1,4 @@
-import { RESOURCE_NAMES, type GeographicCatalog } from '242places';
+import { publishedPois, RESOURCE_NAMES, type GeographicCatalog } from '242places';
 
 export const types = ['correction', 'new-place', 'new-poi', 'observation', 'duplicate'] as const;
 type ContributionType = typeof types[number];
@@ -42,7 +42,7 @@ function date(value: unknown): value is string {
   return Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === value;
 }
 
-export function contributionInput(value: unknown, catalog: GeographicCatalog): ContributionInput | undefined {
+export function contributionInput(value: unknown, catalog: GeographicCatalog, editorial = false): ContributionInput | undefined {
   const data = fields(value);
   if (!data || Object.keys(data).some(key => !inputFields.has(key)) || data.permission !== true) return;
   const type = types.find(candidate => candidate === data.type);
@@ -62,7 +62,8 @@ export function contributionInput(value: unknown, catalog: GeographicCatalog): C
   const category = data.category;
   if (type === 'new-poi') {
     if (!parentId || catalog.find('countries', parentId) || catalog.find('departments', parentId)
-      || typeof category !== 'string' || !['hospital','post-office','clinic','restaurant','market'].includes(category)) return;
+      || typeof category !== 'string' || category.length > 64 || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(category)
+      || (!editorial && !publishedPois(catalog).categories.some(item => item.code === category))) return;
   } else if (category !== undefined) return;
   if (type === 'new-place' || type === 'new-poi' ? !parentId : type === 'observation' ? !placeId && !parentId : !placeId) return;
 

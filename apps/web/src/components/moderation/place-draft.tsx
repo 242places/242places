@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { RotateCcw, X } from "lucide-react";
-import { categories } from "../poi-category";
+import { useCategories } from "../poi-category";
 import { ContributionPhotos } from "@/components/contribution-photos";
 import { PlaceAutocomplete } from "@/components/place-autocomplete";
 import { Button } from "@/components/ui/button";
@@ -29,6 +29,8 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
   const [markedPhotos, setMarkedPhotos] = useState<string[]>([]);
   const [photoPermission, setPhotoPermission] = useState(false);
   const [kind, setKind] = useState<string>("neighborhood");
+  const categories = useCategories(locale,true,poi);
+  const [filter,setFilter] = useState("");
   const [category, setCategory] = useState("");
   const [parentName, setParentName] = useState(parent?.name ?? "");
   const [parentId, setParentId] = useState(parent?.id ?? "");
@@ -109,12 +111,15 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
           {!existing && <>
           {poi ? <div className="grid gap-2">
             <label htmlFor="staff-poi-category" className="text-sm font-medium">{text(locale,"Catégorie du lieu","Place category")}</label>
+            {categories.length > 12 && <Input type="search" aria-label={text(locale,"Filtrer les catégories","Filter categories")}
+              placeholder={text(locale,"Rechercher une catégorie","Search categories")} value={filter}
+              onChange={event => setFilter(event.target.value)} />}
             <Select value={category} onValueChange={setCategory}>
               <SelectTrigger id="staff-poi-category" className="min-h-10 w-full">
                 <SelectValue placeholder={text(locale,"Choisir une catégorie","Choose a category")} />
               </SelectTrigger>
               <SelectContent>
-                {categories.map(([code,fr,en]) => <SelectItem key={code} value={code}>{text(locale,fr,en)}</SelectItem>)}
+                {categories.filter(row => row[0] === category || row.join(" ").toLowerCase().includes(filter.trim().toLowerCase())).map(([code,fr,en]) => <SelectItem key={code} value={code}>{text(locale,fr,en)}</SelectItem>)}
               </SelectContent>
             </Select>
           </div> : <div className="grid gap-2">

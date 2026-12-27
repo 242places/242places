@@ -8,7 +8,7 @@ import { ArrowUpRight, ChevronDown, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { text, type Locale } from "@/lib/i18n";
 import { contributionPhotoUrl, ModerationError, recordDecision, safeSourceUrl, setContributionPhotoRemoved, type Decision, type DecisionAction, type Proposal } from "./api";
-import { categories } from "../poi-category";
+import { useCategories } from "../poi-category";
 import { localityKinds } from "./locality-kinds";
 import { actionLabels, comparisonLabel, statusLabels, statusTone } from "./copy";
 
@@ -125,6 +125,7 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPh
   const actions = actionLabels(locale);
   const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Africa/Brazzaville" });
 
+  const categories = useCategories(locale,true,Boolean(proposal.category));
   const [changingPhoto, setChangingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState(false);
 

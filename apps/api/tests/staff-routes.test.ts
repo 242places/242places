@@ -444,6 +444,7 @@ test('moderation requires a live reviewer session, same origin and CSRF', async 
   const actions: Array<{ id: string; actor: string; revision: number }> = [];
   const { app, db, store } = await setup(t, 'http://localhost:3000', {
     staffCatalog: {
+      categories: async () => [], addCategory: async () => 'created',
       list: async () => ({ items: [], total: 0 }),
       source: async target => target === id ? { source: 'Synthetic evidence' } : undefined,
       setArchived: async () => 'forbidden',

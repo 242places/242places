@@ -63,7 +63,7 @@ export function registerPlaceDrafts(app: FastifyInstance, catalog: GeographicCat
               : poiId !== undefined || baseRevision !== undefined)) {
       return reply.code(400).send(errorBody(request, 'INVALID_PLACE_DRAFT', 'Invalid POI fields'));
     }
-    const proposal = contributionInput({ category, type: poi ? 'new-poi' : placeId === undefined ? 'new-place' : 'correction', permission: true, parentId, placeId, title, description, source }, catalog);
+    const proposal = contributionInput({ category, type: poi ? 'new-poi' : placeId === undefined ? 'new-place' : 'correction', permission: true, parentId, placeId, title, description, source }, catalog, true);
     if (Object.keys(fields).some(field => !['type','category','poiId','baseRevision','requestId','parentId','title','description','source','placeKind','placeId','photos','photoPermission','removedPhotoIds'].includes(field)) ||
       !key || !proposal || (photos !== undefined ? photoPermission !== true : photoPermission !== undefined) ||
       (placeId !== undefined && placeKind !== undefined) || (placeKind !== undefined && !editorialKinds.some(kind => kind !== 'country' && kind === placeKind))) {

@@ -11,7 +11,7 @@ const poi = Type.Object({id:uuid, name:Type.String(), category:Type.String(), ad
 const category = Type.Object({ code:Type.String(), fr:Type.String(), en:Type.String() });
 const query = Type.Object({...paginationProperties, administrativeId:Type.Optional(uuid),
   scope:Type.Optional(Type.Union([Type.Literal('direct'),Type.Literal('descendants')])),
-  category:Type.Optional(Type.String({pattern:'^[a-z-]{1,64}$'}))}, {additionalProperties:false});
+  category:Type.Optional(Type.String({pattern:'^[a-z0-9-]{1,64}$'}))}, {additionalProperties:false});
 const fold = (value:string) => value.normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
 
 export function poiPage(catalog:GeographicCatalog, options:Static<typeof query> = {}) {

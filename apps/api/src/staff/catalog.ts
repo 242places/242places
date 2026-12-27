@@ -38,11 +38,37 @@ export function postgresStaffCatalog(db: Queryable) {
       'SELECT editorial.set_catalogue_archive($1,$2,$3) AS result', [actor, id, archived],
     )).rows[0]!.result;
   }
-  return { list, source, setArchived };
+  async function categories() {
+    return (await db.query<{code:string; fr:string; en:string}>(
+      'SELECT code,label_fr AS fr,label_en AS en FROM editorial.poi_category ORDER BY code', [])).rows;
+  }
+  async function addCategory(actor: string, code: string, fr: string, en: string) {
+    return (await db.query<{result:string}>('SELECT editorial.add_poi_category($1,$2,$3,$4) AS result',
+      [actor, code, fr, en])).rows[0]!.result;
+  }
+  return { list, source, setArchived, categories, addCategory };
 }
 
 export function registerStaffCatalog(app: FastifyInstance, store: ReturnType<typeof postgresStaffCatalog>,
   authenticate: preHandlerAsyncHookHandler, reviewer: preHandlerAsyncHookHandler, protect: preHandlerAsyncHookHandler) {
+  app.get('/staff/poi-categories', { schema: { hide: true }, preHandler: [authenticate, reviewer] }, async (_, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    return { items: await store.categories() };
+  });
+  app.post('/staff/poi-categories', { schema: { hide: true }, bodyLimit: 2048, preHandler: [authenticate, protect] }, async (request, reply) => {
+    reply.header('Cache-Control', 'no-store');
+    const actor = request.staff!.session;
+    if (!actor.roles.includes('publisher'))
+      return reply.code(403).send(errorBody(request, 'STAFF_FORBIDDEN', 'Publisher access required'));
+    const {code, fr, en} = (request.body ?? {}) as Record<string,unknown>;
+    if (typeof code !== 'string' || typeof fr !== 'string' || typeof en !== 'string' ||
+        !fr.trim() || !en.trim() || Math.max(fr.length,en.length)>100 || code.length>64 || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(code))
+      return reply.code(400).send(errorBody(request, 'INVALID_CATEGORY', 'Invalid category'));
+    const result = await store.addCategory(actor.memberId, code, fr.trim(), en.trim());
+    if (result === 'created') return reply.code(201).send({code, fr:fr.trim(), en:en.trim()});
+    return reply.code(result === 'forbidden' ? 403 : result === 'conflict' ? 409 : 400)
+      .send(errorBody(request, result, 'Category could not be added'));
+  });
   app.get('/staff/catalog', { schema: { hide: true }, preHandler: [authenticate, reviewer] }, async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
     const { q = '', kind = '', page = '1', status = 'all' } = request.query as { q?: unknown; kind?: unknown; page?: unknown; status?: unknown };

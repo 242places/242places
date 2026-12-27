@@ -15,6 +15,7 @@ test("catalogue creates an attached POI through the shared draft panel", async c
   const parent = { id:"05d80510-ca0a-4fee-ae4f-44f17e3a8173", kind:"arrondissement", name:"Bacongo", archived:false };
   let payload: Record<string,unknown> | undefined;
   context.mock.method(globalThis,"fetch",async (path:string, init:RequestInit) => {
+    if (path === "/staff/poi-categories") return Response.json({ items:[{code:"local-market",fr:"Marché local",en:"Local market"}] });
     if (path.startsWith("/staff/catalog?")) return Response.json({total:1,items:[parent]});
     assert.equal(path,"/staff/places/drafts");
     assert.equal(new Headers(init.headers).get("x-242places-csrf"),"test");
@@ -31,12 +32,12 @@ test("catalogue creates an attached POI through the shared draft panel", async c
   assert.equal(screen.queryByLabelText("Type de localité"),null);
   await user.type(screen.getByLabelText("Nom du lieu"),"Marché test");
   await user.click(screen.getByRole("combobox",{name:"Catégorie du lieu"}));
-  await user.click(await screen.findByRole("option",{name:"Marché"}));
+  await user.click(await screen.findByRole("option",{name:"Marché local"}));
   await user.type(screen.getByLabelText("Description"),"Marché couvert");
   await user.type(screen.getByLabelText("Source"),"Relevé test");
   await user.click(screen.getByRole("button",{name:"Créer le brouillon"}));
   await screen.findByText(/Lieu envoyé dans Contributions/);
-  assert.deepEqual({...payload,requestId:typeof payload?.requestId},{type:"new-poi",category:"market",
+  assert.deepEqual({...payload,requestId:typeof payload?.requestId},{type:"new-poi",category:"local-market",
     title:"Marché test",description:"Marché couvert",parentId:parent.id,source:"Relevé test",requestId:"string"});
 });
 
