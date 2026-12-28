@@ -445,6 +445,8 @@ test('moderation requires a live reviewer session, same origin and CSRF', async 
   const { app, db, store } = await setup(t, 'http://localhost:3000', {
     staffCatalog: {
       pois: async () => ({items:[],total:0}), categories: async () => [], addCategory: async () => 'created',
+      renameCategory: async () => 'updated',
+      deleteCategory: async (_, code) => code === 'hotel' ? 'in-use' : 'deleted',
       list: async () => ({ items: [], total: 0 }),
       source: async target => target === id ? { source: 'Synthetic evidence' } : undefined,
       setArchived: async () => 'forbidden',
@@ -468,6 +470,16 @@ test('moderation requires a live reviewer session, same origin and CSRF', async 
   assert.equal((await app.inject(listUrl)).statusCode, 401);
   const signedIn = await signIn(store, db, 'moderator@example.test', ['reviewer']);
   const sessionHeaders = { cookie: signedIn.cookie, origin: 'http://localhost:3000' };
+  const editor = await signIn(store, db, 'categories@example.test', ['publisher']);
+  const headersFor = async (cookie:string) => ({cookie, origin:sessionHeaders.origin,'x-242places-csrf':await csrf(app,cookie)});
+  const categories = '/staff/poi-categories';
+  const publisherHeaders = await headersFor(editor.cookie);
+  assert.equal((await app.inject({method:'DELETE',url:categories+'/hotel',headers:await headersFor(signedIn.cookie)})).statusCode,403);
+  assert.equal((await app.inject({method:'DELETE',url:categories+'/hotel',headers:publisherHeaders})).statusCode,409);
+  assert.equal((await app.inject({method:'DELETE',url:categories+'/other',headers:publisherHeaders})).statusCode,204);
+  assert.equal((await app.inject({method:'PATCH',url:categories+'/hotel',headers:publisherHeaders,payload:{locale:'fr',name:'Hôtel'}})).statusCode,204);
+  const created = await app.inject({method:'POST',url:categories,headers:publisherHeaders,payload:{code:'essai',name:'Essai'}});
+  assert.deepEqual(created.json(),{code:'essai',fr:'Essai',en:'Essai'});
   const record = await app.inject({ url: catalogDetail, headers: sessionHeaders });
   assert.equal(record.statusCode, 200);
   assert.equal(record.headers['cache-control'], 'no-store');

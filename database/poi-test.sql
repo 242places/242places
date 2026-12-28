@@ -48,6 +48,34 @@ BEGIN
         RAISE EXCEPTION 'A known commune, unknown address and absent point must be representable';
     END IF;
     INSERT INTO editorial.poi_secondary_category VALUES (clinic, 'market', 'clinic');
+    DECLARE
+        actor uuid := gen_random_uuid();
+    BEGIN
+        INSERT INTO editorial.staff_member(id,email,roles) VALUES(actor,'categories@example.test','{publisher}');
+        IF editorial.delete_poi_category(gen_random_uuid(),'market') <> 'forbidden'
+           OR editorial.delete_poi_category(actor,'clinic') <> 'in-use'
+           OR editorial.delete_poi_category(actor,'market') <> 'in-use'
+           OR NOT EXISTS (SELECT FROM editorial.poi_secondary_category WHERE poi_id=clinic) THEN
+            RAISE EXCEPTION 'Category deletion must preserve primary and secondary links';
+        END IF;
+        IF editorial.add_poi_category(actor,'local-fixture','Test','Test') <> 'created' THEN RAISE EXCEPTION 'Creation failed'; END IF;
+        IF editorial.rename_poi_category(actor,'local-fixture','fr','Essai') <> 'updated' THEN RAISE EXCEPTION 'Rename rejected'; END IF;
+        IF (SELECT label_fr FROM editorial.poi_category WHERE code='local-fixture') <> 'Essai' THEN
+            RAISE EXCEPTION 'Rename failed';
+        END IF;
+        INSERT INTO editorial.contribution(id,request_digest,payload_digest,tracking_digest,expires_at,proposal)
+        VALUES(gen_random_uuid(),repeat('a',64),repeat('b',64),repeat('c',64),now(),
+            '{"type":"new-poi","category":"local-fixture","secondaryCategories":["restaurant"]}');
+        IF editorial.delete_poi_category(actor,'local-fixture') <> 'in-use'
+           OR editorial.delete_poi_category(actor,'restaurant') <> 'in-use' THEN
+            RAISE EXCEPTION 'Pending proposal codes must remain available';
+        END IF;
+        DELETE FROM editorial.contribution WHERE request_digest=repeat('a',64);
+        IF editorial.delete_poi_category(actor,'local-fixture') <> 'deleted' THEN RAISE EXCEPTION 'Delete rejected'; END IF;
+        IF EXISTS (SELECT FROM editorial.poi_category WHERE code='local-fixture') THEN
+            RAISE EXCEPTION 'Unused category must be removable';
+        END IF;
+    END;
 
     INSERT INTO editorial.poi_evidence (poi_id, revision, fact, source_ref, private_notes)
         VALUES (clinic, 1, 'name', 'test register', 'internal only');

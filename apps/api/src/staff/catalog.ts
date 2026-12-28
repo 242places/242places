@@ -46,9 +46,21 @@ export function postgresStaffCatalog(db: Queryable) {
     return (await db.query<{result:string}>('SELECT editorial.add_poi_category($1,$2,$3,$4) AS result',
       [actor, code, fr, en])).rows[0]!.result;
   }
+  async function renameCategory(actor:string, code:string, locale:string, name:string) {
+    return (await db.query<{result:string}>('SELECT editorial.rename_poi_category($1,$2,$3,$4) AS result',
+      [actor,code,locale,name])).rows[0]!.result;
+  }
+  async function deleteCategory(actor:string, code:string) {
+    return (await db.query<{result:string}>('SELECT editorial.delete_poi_category($1,$2) AS result',
+      [actor,code])).rows[0]!.result;
+  }
   async function pois(query: string,page: number) {
     const {rows} = await db.query<{total:number}>(`
       SELECT p.id,p.name,p.revision,p.primary_category_code AS category,p.address,
+        ARRAY(SELECT json_build_object('id',ph.contribution_id,'slot',ph.slot)
+          FROM editorial.poi_revision rev JOIN editorial.contribution_photo ph ON ph.contribution_id=rev.contribution_id
+          WHERE rev.poi_id=p.id AND ph.size=384 AND ph.removed_at IS NULL
+          ORDER BY rev.revision DESC,ph.slot) AS photos,
         parent.id AS "parentId",parent.name AS parent,c.proposal->>'description' AS description,
         c.proposal->>'source' AS source,c.proposal->>'observationDate' AS "observationDate",
         ARRAY(SELECT category_code FROM editorial.poi_secondary_category WHERE poi_id=p.id ORDER BY category_code) AS "secondaryCategories",
@@ -63,7 +75,7 @@ export function postgresStaffCatalog(db: Queryable) {
       ORDER BY lower(p.name),p.id LIMIT 12 OFFSET $2`,[query,(page-1)*12]);
     return {items:rows.map(({total:_,...row})=>row),total:rows[0]?.total ?? 0};
   }
-  return { list, source, setArchived, categories, addCategory, pois };
+  return { list, source, setArchived, categories, addCategory, renameCategory, deleteCategory, pois };
 }
 
 export function registerStaffCatalog(app: FastifyInstance, store: ReturnType<typeof postgresStaffCatalog>,
@@ -84,7 +96,7 @@ export function registerStaffCatalog(app: FastifyInstance, store: ReturnType<typ
     const actor = request.staff!.session;
     if (!actor.roles.includes('publisher'))
       return reply.code(403).send(errorBody(request, 'STAFF_FORBIDDEN', 'Publisher access required'));
-    const {code, fr, en} = (request.body ?? {}) as Record<string,unknown>;
+    const {code, name, fr = name, en = name} = (request.body ?? {}) as Record<string,unknown>;
     if (typeof code !== 'string' || typeof fr !== 'string' || typeof en !== 'string' ||
         !fr.trim() || !en.trim() || Math.max(fr.length,en.length)>100 || code.length>64 || !/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(code))
       return reply.code(400).send(errorBody(request, 'INVALID_CATEGORY', 'Invalid category'));
@@ -92,6 +104,28 @@ export function registerStaffCatalog(app: FastifyInstance, store: ReturnType<typ
     if (result === 'created') return reply.code(201).send({code, fr:fr.trim(), en:en.trim()});
     return reply.code(result === 'forbidden' ? 403 : result === 'conflict' ? 409 : 400)
       .send(errorBody(request, result, 'Category could not be added'));
+  });
+  app.route({
+    method: ['PATCH','DELETE'], url: '/staff/poi-categories/:code',
+    schema: { hide: true }, bodyLimit: 2048, preHandler: [authenticate, protect],
+    async handler(request,reply) {
+      reply.header('Cache-Control','no-store');
+      const actor = request.staff!.session;
+      if (!actor.roles.includes('publisher'))
+        return reply.code(403).send(errorBody(request,'STAFF_FORBIDDEN','Publisher access required'));
+      const {code} = request.params as {code:string};
+      const {locale,name} = (request.body ?? {}) as Record<string,unknown>;
+      let result;
+      if (request.method === 'DELETE') result = await store.deleteCategory(actor.memberId,code);
+      else {
+        if ((locale !== 'fr' && locale !== 'en') || typeof name !== 'string' || !name.trim() || name.length > 100)
+          return reply.code(400).send(errorBody(request,'INVALID_CATEGORY','Invalid category'));
+        result = await store.renameCategory(actor.memberId,code,locale,name.trim());
+      }
+      if (result === 'deleted' || result === 'updated') return reply.code(204).send();
+      return reply.code(result === 'in-use' ? 409 : result === 'missing' ? 404 : result === 'forbidden' ? 403 : 400)
+        .send(errorBody(request,result,'Category could not be changed'));
+    },
   });
   app.get('/staff/catalog', { schema: { hide: true }, preHandler: [authenticate, reviewer] }, async (request, reply) => {
     reply.header('Cache-Control', 'no-store');
