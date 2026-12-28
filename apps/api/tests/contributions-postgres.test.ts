@@ -39,7 +39,7 @@ test('photo variants are stored only for the winning proposal and removal is rev
   const database = new PGlite();
   t.after(() => database.close());
   await database.exec("CREATE ROLE places_intake; CREATE ROLE places_editor; CREATE ROLE places_reader");
-  for (const filename of ['001_roles_and_schemas', '002_staff_access', '006_contributions', '007_contribution_review', '009_contribution_photos']) {
+  for (const filename of ['001_roles_and_schemas', '002_staff_access', '006_contributions', '007_contribution_review', '009_contribution_photos','011_staff_place_drafts']) {
     await database.exec(await readFile(new URL('../../../database/migrations/' + filename + '.sql', import.meta.url), 'utf8'));
   }
   const { postgresModeration } = await import('../src/contributions/moderation-store.ts');

@@ -499,7 +499,9 @@ test('moderation requires a live reviewer session, same origin and CSRF', async 
   assert.equal((await app.inject({ method: 'POST', url, payload, headers: sessionHeaders })).statusCode, 403);
   const headers = { ...sessionHeaders, 'x-242places-csrf': await csrf(app, signedIn.cookie) };
   assert.equal((await app.inject({ method: 'POST', url, payload, headers: { ...headers, origin: 'https://other.example' } })).statusCode, 403);
-  assert.equal((await app.inject({ method: 'POST', url, payload, headers })).statusCode, 204);
+  const optional = {decision:'approve',revision:1,requestId};
+  assert.equal((await app.inject({method:'POST',url,headers,payload:{...optional,decision:'reject'}})).statusCode,400);
+  assert.equal((await app.inject({ method: 'POST', url, payload:optional, headers })).statusCode, 204);
   assert.deepEqual(actions, [{ id, actor: signedIn.memberId, revision: 1 }]);
   assert.equal((await app.inject({ method: 'POST', url, payload: { ...payload, revision: 2 }, headers })).statusCode, 409);
   await store.endSession(digest(signedIn.token));
@@ -510,7 +512,7 @@ test('an external submission advances to approved only through private review', 
   const database = await createEditorialDatabase();
   t.after(() => database.close());
   await database.exec('CREATE ROLE places_intake NOLOGIN');
-  for (const file of ['006_contributions.sql', '007_contribution_review.sql', '009_contribution_photos.sql']) {
+  for (const file of ['006_contributions.sql', '007_contribution_review.sql', '009_contribution_photos.sql', '011_staff_place_drafts.sql']) {
     await database.exec(await readFile(new URL(`../../../database/migrations/${file}`, import.meta.url), 'utf8'));
   }
   const origin = 'http://localhost:3000';

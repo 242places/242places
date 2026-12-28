@@ -33,6 +33,8 @@ test('a disposable PostGIS pilot releases only a confirmed point and restores it
   for (const [,file] of (await read('./migrate.sql')).matchAll(/\\ir (migrations\/\w+\.sql)/g))
     await db.query(await read(file));
   await importEditorialReference(db,JSON.parse(await read('../reference/congo.json')),JSON.parse(await read('../reference/identities.json')));
+  const reviewer = randomUUID();
+  await db.query("INSERT INTO editorial.staff_member(id,email,roles) VALUES ($1,'review@example.test','{reviewer}')",[reviewer]);
   const actor = randomUUID();
   await db.query("INSERT INTO editorial.staff_member(id,email,roles) VALUES ($1,'pilot@example.test','{reviewer}')",[actor]);
   const parentId='05d80510-ca0a-4fee-ae4f-44f17e3a8173';
@@ -41,7 +43,8 @@ test('a disposable PostGIS pilot releases only a confirmed point and restores it
     const proposal={type:'new-poi',parentId,category:'market',title:'Test market',source:'private proof',...change};
     await db.query(`INSERT INTO editorial.contribution(id,request_digest,payload_digest,tracking_digest,expires_at,proposal,staff_author_id)
       VALUES ($1,repeat(md5($1::uuid::text),2),repeat('a',64),repeat('b',64),now(),$2,$3)`,[ticket,proposal,actor]);
-    await db.query("SELECT editorial.review_contribution($1,$2,'approve','Test',1,$3)",[ticket,actor,randomUUID()]);
+    const result = await db.query("SELECT editorial.review_contribution($1,$2,'approve','',1,$3) AS decision",[ticket,reviewer,randomUUID()]);
+    assert.equal(result.rows[0].decision,'accepted');
     await db.query("UPDATE editorial.poi_evidence SET reuse_decision='approved',public_credit='Test source' WHERE fact NOT IN ('position','address')");
   }
   const active = async () => JSON.parse((await db.query('SELECT payload FROM published.edition JOIN published.edition_pointer ON id=edition_id')).rows[0].payload);

@@ -14,6 +14,7 @@ export interface ReviewRequest {
   requestId: string;
 }
 interface ProposalRow {
+  author?: string;
   id: string;
   proposal: ContributionInput;
   status: ContributionStatus;
@@ -31,7 +32,7 @@ export function postgresModeration(pool: Pick<Pool, 'query'>) {
   return {
     async list(status: ContributionStatus | "resolved" | null, search = '', limit = 100, offset = 0) {
       const where = `WHERE ($1::text IS NULL OR status = $1 OR
-        ($1 = 'resolved' AND status IN ('approved', 'rejected', 'published')))
+        ($1 = 'resolved' AND status IN ('approved', 'rejected', 'published','superseded')))
         AND ($2 = '' OR strpos(lower(proposal->>'title'), lower($2)) > 0)`;
       const result = await pool.query<ProposalRow & { photoSlots: number[]; total: number }>(
         `SELECT ${projection}, count(*) OVER ()::int AS total, ARRAY(
@@ -49,7 +50,7 @@ export function postgresModeration(pool: Pick<Pool, 'query'>) {
     },
     async detail(id: string) {
       const result = await pool.query<ProposalRow & { history: DecisionRow[]; photos: { slot: number; removed: boolean }[] }>(
-        `SELECT ${projection}, coalesce((
+        `SELECT ${projection}, staff_author_id AS author, coalesce((
           SELECT jsonb_agg(jsonb_build_object(
             'decision', decision, 'reason', reason, 'createdAt', created_at) ORDER BY base_revision)
           FROM editorial.contribution_decision WHERE contribution_id = contribution.id

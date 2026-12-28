@@ -64,6 +64,7 @@ BEGIN
         RAISE EXCEPTION 'Exact duplicate was applied';
     EXCEPTION WHEN unique_violation THEN NULL;
     END;
+    PERFORM editorial.review_contribution(ticket,actor,'reject','Duplicate',1,gen_random_uuid());
     ticket := gen_random_uuid();
     PERFORM editorial.save_staff_proposal(actor,ticket,repeat('7',64),repeat('8',64),repeat('9',64),
         proposal || '{"type":"withdraw-poi","baseRevision":2}','[]');
@@ -71,6 +72,48 @@ BEGIN
     IF NOT EXISTS (SELECT FROM editorial.point_of_interest WHERE id=place AND withdrawn_at IS NOT NULL)
         OR (SELECT count(*) FROM editorial.poi_revision WHERE poi_id=place) <> 3
         THEN RAISE EXCEPTION 'Withdrawal lost history'; END IF;
+    IF editorial.delete_poi_category(actor,'market') <> 'deleted' THEN
+        RAISE EXCEPTION 'Withdrawn POI or stale drafts still block deletion';
+    END IF;
+    DECLARE
+        writer uuid;
+        pending uuid := gen_random_uuid();
+        overwrite text;
+        result text;
+    BEGIN
+        INSERT INTO editorial.staff_member(email,roles) VALUES('writer@example.test','{reviewer}') RETURNING id INTO writer;
+        proposal := jsonb_build_object('type','new-poi','parentId',city,'title','Direct','category','local-test','source','Test');
+        FOR i IN 1..2 LOOP
+            SELECT outcome INTO result FROM editorial.submit_staff_poi(actor,gen_random_uuid(),repeat('a1',32),repeat('b1',32),
+                repeat('c1',32),proposal,images,'');
+            IF result <> 'applied' THEN RAISE EXCEPTION 'Expected immediate create and replay, got %',result; END IF;
+        END LOOP;
+        SELECT id INTO STRICT place FROM editorial.point_of_interest WHERE name='Direct';
+        proposal := proposal || jsonb_build_object('type','edit-poi','poiId',place,'baseRevision',1,'description','First');
+        SELECT outcome INTO result FROM editorial.submit_staff_poi(writer,pending,repeat('a2',32),repeat('b2',32),
+            repeat('c2',32),proposal,'[]','');
+        IF result <> 'saved' OR (SELECT revision FROM editorial.point_of_interest WHERE id=place) <> 1 THEN
+            RAISE EXCEPTION 'Writer bypassed review'; END IF;
+        IF editorial.review_contribution(pending,writer,'approve','',1,gen_random_uuid()) <> 'forbidden'
+           OR editorial.review_contribution(pending,actor,'reject','',1,gen_random_uuid()) <> 'invalid' THEN
+            RAISE EXCEPTION 'Invalid decision accepted'; END IF;
+        overwrite := pending::text || ':1';
+        proposal := proposal || '{"description":"Second"}';
+        SELECT outcome INTO result FROM editorial.submit_staff_poi(actor,gen_random_uuid(),repeat('a3',32),repeat('b3',32),
+            repeat('c3',32),proposal,'[]','');
+        IF result <> 'conflict' THEN RAISE EXCEPTION 'Unconfirmed overwrite'; END IF;
+        SELECT outcome INTO result FROM editorial.submit_staff_poi(actor,gen_random_uuid(),repeat('a3',32),repeat('b3',32),
+            repeat('c3',32),proposal,images,overwrite);
+        IF result <> 'applied' OR (SELECT status FROM editorial.contribution WHERE id=pending) <> 'superseded'
+           OR (SELECT revision FROM editorial.point_of_interest WHERE id=place) <> 2 THEN RAISE EXCEPTION 'Replacement failed'; END IF;
+        SELECT outcome INTO result FROM editorial.submit_staff_poi(actor,gen_random_uuid(),repeat('a4',32),repeat('b4',32),
+            repeat('c4',32),proposal,'[]','');
+        IF result <> 'conflict' THEN RAISE EXCEPTION 'Stale update'; END IF;
+        SELECT outcome INTO result FROM editorial.submit_staff_poi(actor,gen_random_uuid(),repeat('a5',32),repeat('b5',32),
+            repeat('c5',32),proposal || '{"type":"withdraw-poi","baseRevision":2}','[]','');
+        IF result <> 'applied' THEN RAISE EXCEPTION 'Immediate withdrawal failed'; END IF;
+        IF editorial.delete_poi_category(actor,'local-test') <> 'deleted' THEN RAISE EXCEPTION 'Category held'; END IF;
+    END;
     IF EXISTS (SELECT FROM published.edition_pointer WHERE edition_id IS NOT NULL)
         THEN RAISE EXCEPTION 'Review published an edition'; END IF;
 END $$;

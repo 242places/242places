@@ -57,6 +57,9 @@ export function postgresStaffCatalog(db: Queryable) {
   async function pois(query: string,page: number) {
     const {rows} = await db.query<{total:number}>(`
       SELECT p.id,p.name,p.revision,p.primary_category_code AS category,p.address,
+        (SELECT string_agg(change.id::text||':'||change.revision,',' ORDER BY change.id)
+          FROM editorial.contribution change WHERE change.status IN ('pending','changes-requested')
+            AND change.proposal->>'type' IN ('edit-poi','withdraw-poi') AND change.proposal->>'poiId'=p.id::text) AS pending,
         ARRAY(SELECT json_build_object('id',ph.contribution_id,'slot',ph.slot)
           FROM editorial.poi_revision rev JOIN editorial.contribution_photo ph ON ph.contribution_id=rev.contribution_id
           WHERE rev.poi_id=p.id AND ph.size=384 AND ph.removed_at IS NULL

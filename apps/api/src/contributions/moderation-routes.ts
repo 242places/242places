@@ -16,11 +16,11 @@ function fail(request: FastifyRequest, reply: FastifyReply, status: number, code
 }
 
 function decisionInput(value: unknown): ReviewRequest | undefined {
-  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 4) return;
+  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key=>!['decision','reason','requestId','revision'].includes(key))) return;
   const data = value as Record<string, unknown>;
   const decision = reviewDecisions.find(item => item === data.decision);
   const reason = typeof data.reason === 'string' ? data.reason.trim() : '';
-  if (!decision || !reason || reason.length > 1000 || reason.includes('\0') ||
+  if (!decision || (data.reason !== undefined && typeof data.reason !== 'string') || (decision !== 'approve' && !reason) || reason.length > 1000 || reason.includes('\0') ||
     typeof data.revision !== 'number' || !Number.isSafeInteger(data.revision) || data.revision < 1 ||
     data.revision > 2147483647 || typeof data.requestId !== 'string' || !uuid.test(data.requestId)) return;
   return { decision, reason, revision: data.revision, requestId: data.requestId };
@@ -66,7 +66,9 @@ export function registerModeration(
       if (!row) return fail(request, reply, 404, 'NOT_FOUND', 'Contribution not found');
       const { placeId, removedPhotoIds } = row.proposal;
       const removedPhotos = placeId && removedPhotoIds?.length ? await publishedPhotosById(placeId, removedPhotoIds) : undefined;
-      return { ...summary(row), revision: row.revision, description: row.proposal.description, source: row.proposal.source,
+      return { ...summary(row), revision: row.revision,
+        ownSubmission: row.author === request.staff!.session.memberId && row.proposal.type.endsWith('-poi') &&
+          !request.staff!.session.roles.includes('publisher'), description: row.proposal.description, source: row.proposal.source,
         parentLabel: name(row.proposal.parentId), location: row.proposal.location, address:row.proposal.address,
         observationDate:row.proposal.observationDate, secondaryCategories:row.proposal.secondaryCategories,
         comparison: [{ label: 'name', current: name(row.proposal.placeId), proposed: row.proposal.title }],
