@@ -41,6 +41,7 @@ test("a publisher creates a category through the category panel", async context 
   render(<ModerationWorkspace locale="fr" initialSession={{member:{roles:["publisher"]},csrfToken:"test"}} />);
   const user=userEvent.setup();
   await user.click(screen.getByRole("button",{name:"Catégories de lieux"}));
+  assert.ok(screen.getByRole("heading",{name:"Catégories de lieux"}));
   await user.click(await screen.findByRole("button",{name:"Ajouter une catégorie"}));
   await user.type(screen.getByLabelText("Nom en français"),"Marché local");
   await user.type(screen.getByLabelText("Nom en anglais"),"Local market");

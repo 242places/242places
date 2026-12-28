@@ -32,8 +32,9 @@ export function Categories({ locale, session, onExpired }: { locale: Locale; ses
   },[failure,onExpired]);
   const filtered = (rows ?? []).filter(row => [row.code,row.fr,row.en].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
   return <section className="grid gap-4">
+    <h1 className="text-2xl font-semibold tracking-tight">{text(locale,"Catégories de lieux","Place categories")}</h1>
     <div className="overflow-hidden rounded-lg border border-border">
-      <div className="flex flex-wrap items-center justify-between gap-2 p-3">
+      <div className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between">
         <TableSearch label={text(locale,"Rechercher une catégorie","Search categories")} value={query}
           onChange={value => { setQuery(value); setPage(1); }} />
         {session.member.roles.includes("publisher") && rows && <Button onClick={() => { setEn(""); setError(""); setOpen(true); }}>
