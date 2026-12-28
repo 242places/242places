@@ -4,15 +4,18 @@ import { useState } from "react";
 import type { PublishedEdition } from "242places";
 import { text, type Locale } from "@/lib/i18n";
 import { Input } from "./ui/input";
+import type { PlacePhoto } from "@/lib/place-photo";
+import { PlaceGallery } from "./place-gallery";
 import { Button } from "./ui/button";
 
 const fold = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const pageSize = 10;
 
-export function PoiList({ locale, items, parent, categories = [], canAdd = true }: {
+export function PoiList({ locale, items, parent, photos = {}, categories = [], canAdd = true }: {
   locale: Locale;
   items: NonNullable<PublishedEdition["pois"]>;
   categories?: PublishedEdition["poiCategories"];
+  photos?: Record<string,PlacePhoto[]>;
   parent: string;
   canAdd?: boolean;
 }) {
@@ -53,6 +56,7 @@ export function PoiList({ locale, items, parent, categories = [], canAdd = true 
         }}>{item.name}
         <small className="ml-3 text-muted-foreground">{categories.find(c => c.code === item.category)?.[locale]}</small>
       </summary>
+      {photos[item.id]?.length ? <PlaceGallery photos={photos[item.id]!} locale={locale} placeName={item.name} /> : null}
       {item.position && <p className="text-sm">
         {item.position.role === "entrance" ? text(locale,"Entrée","Entrance") : text(locale,"Centre","Centre")}
         {" · "}{item.position.latitude}, {item.position.longitude} · {item.position.credit}

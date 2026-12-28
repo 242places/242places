@@ -105,7 +105,7 @@ test('the public edition applies an approved photo withdrawal and rollback resto
   // PGlite runs the non-spatial definition. PostGIS exercises the complete migration in test.sh.
   const sql = async name => readFile(new URL('./migrations/' + name + '.sql', import.meta.url), 'utf8');
   await db.exec((await sql('005_editorial_places')).split('CREATE TABLE editorial.geographic_observation')[0]);
-  for (const name of ['009_contribution_photos','013_staff_proposal_photos','015_poi_evidence','016_poi_review','017_poi_categories'])
+  for (const name of ['009_contribution_photos','013_staff_proposal_photos','015_poi_evidence','016_poi_review','017_poi_categories','018_poi_photos'])
     await db.exec(await sql(name));
   const [catalog, registry, photos] = await Promise.all(['reference/congo.json', 'reference/identities.json', 'media/photos.json']
     .map(file => readFile(new URL('../' + file, import.meta.url), 'utf8').then(JSON.parse)));

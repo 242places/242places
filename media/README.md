@@ -26,4 +26,6 @@ The form keeps files in the browser until final submission. PostgreSQL stores th
 
 A reviewer can undo removal while a proposal is pending or awaiting clarification. Schedule `database/purge-contribution-photos.sql` separately under the migration role to purge private variants removed or rejected for at least 30 days. This script does not delete R2 objects.
 
+Migration 018 enables the same staff photo workflow for points of interest. Each submission accepts up to three JPEG, PNG or WebP images totalling at most 6 MiB. Review each image and confirm rights before including an approved WebP in the manifest with the published POI UUID. The gallery shows up to three approved photos for that UUID. A photo attached to the parent locality is never inherited automatically.
+
 The public gallery still reads the reviewed photo manifest. R2 promotion and automatic linkage to a published place depend on the editorial revision application workflow.

@@ -9,6 +9,7 @@ DECLARE
     attempt uuid := gen_random_uuid();
     place uuid;
     proposal jsonb;
+    images jsonb := jsonb_build_array(jsonb_build_object('slot',1,'size',384,'width',1,'height',1,'digest',repeat('a',64),'image','YQ=='));
 BEGIN
     INSERT INTO editorial.staff_member(email,roles) VALUES ('poi@example.test',ARRAY['reviewer']) RETURNING id INTO actor;
     INSERT INTO editorial.place_identity VALUES (nation),(dept),(city);
@@ -27,8 +28,11 @@ BEGIN
     IF editorial.add_poi_category(actor,'local-test','Changed','Changed') <> 'conflict'
         THEN RAISE EXCEPTION 'Duplicate overwrote category'; END IF;
     proposal := jsonb_build_object('type','new-poi','parentId',city,'title','Test market','category','market','source','Test register');
-    IF (SELECT outcome FROM editorial.save_staff_proposal(actor,ticket,repeat('a',64),repeat('b',64),repeat('c',64),proposal,'[]')) <> 'saved'
-        THEN RAISE EXCEPTION 'Staff cannot propose a market'; END IF;
+    IF (SELECT outcome FROM editorial.save_staff_proposal(actor,ticket,repeat('a',64),repeat('b',64),repeat('c',64),proposal,images)) <> 'saved'
+        THEN RAISE EXCEPTION 'Staff cannot propose a market with a photo'; END IF;
+    PERFORM editorial.save_staff_proposal(actor,gen_random_uuid(),repeat('a',64),repeat('b',64),repeat('c',64),proposal,images);
+    IF (SELECT count(*) FROM editorial.contribution_photo WHERE contribution_id=ticket AND image=decode('YQ==','base64')) <> 1
+        THEN RAISE EXCEPTION 'Missing or duplicated photo on retry'; END IF;
     IF editorial.review_contribution(ticket,gen_random_uuid(),'approve','ok',1,attempt) <> 'forbidden'
        OR editorial.review_contribution(ticket,actor,'approve','ok',2,attempt) <> 'conflict'
         THEN RAISE EXCEPTION 'Invalid review accepted'; END IF;

@@ -58,7 +58,7 @@ export function registerPlaceDrafts(app: FastifyInstance, catalog: GeographicCat
     const { type, category, poiId, baseRevision } = fields;
     const edit = type === 'edit-poi' || type === 'withdraw-poi';
     const poi = edit || type === 'new-poi';
-    if ((type !== undefined && !poi) || (poi && (placeKind !== undefined || placeId !== undefined || photos !== undefined)) ||
+    if ((type !== undefined && !poi) || (poi && (placeKind !== undefined || placeId !== undefined || (type === 'withdraw-poi' && photos !== undefined))) ||
         (edit ? !idempotencyKey(poiId) || !Number.isSafeInteger(baseRevision) || Number(baseRevision) < 1 || Number(baseRevision) > 2147483647
               : poiId !== undefined || baseRevision !== undefined)) {
       return reply.code(400).send(errorBody(request, 'INVALID_PLACE_DRAFT', 'Invalid POI fields'));

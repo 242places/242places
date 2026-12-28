@@ -9,7 +9,7 @@ import { Explorer } from "@/components/explorer";
 import { ShareLink } from "@/components/share-link";
 import { Button } from "@/components/ui/button";
 import { PlaceGallery } from "@/components/place-gallery";
-import { placePhotos } from "@/lib/place-photos";
+import { placePhotos, poiPhotos } from "@/lib/place-photos";
 import { describePlace } from "@/lib/place-description";
 import { pageMetadata, siteOrigin, jsonLd } from "@/lib/seo";
 export async function generateMetadata({
@@ -137,7 +137,7 @@ export default async function PlacePage({
           <Suspense>
             <Explorer locale={locale} parent={id} direct />
           </Suspense>
-          <PoiList key={id} locale={locale} items={place.points.pois} categories={place.points.categories}
+          <PoiList key={id} photos={await poiPhotos(place.points.pois.map(item => item.id))} locale={locale} items={place.points.pois} categories={place.points.categories}
             parent={id} canAdd={!["countries","departments"].includes(place.resource)} />
         </div>
         <aside className="place-sidebar" data-reveal>

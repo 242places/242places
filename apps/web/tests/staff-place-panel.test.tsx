@@ -30,6 +30,7 @@ test("catalogue creates an attached POI through the shared draft panel", async c
   assert.ok(screen.getByRole("dialog",{name:"Ajouter un lieu"}));
   assert.equal((screen.getByLabelText("Territoire de rattachement") as HTMLInputElement).value,"Bacongo");
   assert.equal(screen.queryByLabelText("Type de localité"),null);
+  assert.ok(screen.getByText("Photos du lieu"));
   await user.type(screen.getByLabelText("Nom du lieu"),"Marché test");
   await user.click(screen.getByRole("combobox",{name:"Catégorie du lieu"}));
   await user.click(await screen.findByRole("option",{name:"Marché local"}));

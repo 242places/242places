@@ -54,7 +54,7 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
         "Choose a territory from the results and complete the other fields."));
       return;
     }
-    if (!poi && photos.length && !photoPermission) {
+    if (photos.length && !photoPermission) {
       setError(text(locale, "Confirmez l’autorisation de publier les photos.", "Confirm permission to publish the photos."));
       return;
     }
@@ -66,7 +66,7 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
         ...(existing ? { placeId: existing.id } : poi ? { parentId, type: "new-poi", category } : { parentId, placeKind: kind }),
         title, description, source,
         ...(markedPhotos.length ? { removedPhotoIds: [...markedPhotos].sort() } : {}),
-        ...(!poi && photos.length ? { photos: await Promise.all(photos.map(encodeContributionPhoto)), photoPermission: true } : {}),
+        ...(photos.length ? { photos: await Promise.all(photos.map(encodeContributionPhoto)), photoPermission: true } : {}),
       };
       const payload = JSON.stringify(input);
       if (attempt.current?.payload !== payload) attempt.current = { payload, id: crypto.randomUUID() };
@@ -194,8 +194,8 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
               </ul>
             </> : <p className="text-sm">{text(locale, "Aucune photo publiée pour cette fiche.", "No photos are published for this record.")}</p>}
           </section>}
-          {!poi && <ContributionPhotos locale={locale} files={photos} onChange={setPhotos} accepted={photoPermission}
-            onAccept={setPhotoPermission} readOnly={false} />}
+          <ContributionPhotos locale={locale} files={photos} onChange={setPhotos} accepted={photoPermission}
+            onAccept={setPhotoPermission} readOnly={false} />
         </fieldset>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {!formId && <div className="flex justify-end">

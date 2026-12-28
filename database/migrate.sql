@@ -122,4 +122,11 @@ SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '017') AS pendi
     INSERT INTO migration.applied (version) VALUES ('017');
 \endif
 
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '018') AS pending
+\gset
+\if :pending
+    \ir migrations/018_poi_photos.sql
+    INSERT INTO migration.applied (version) VALUES ('018');
+\endif
+
 COMMIT;

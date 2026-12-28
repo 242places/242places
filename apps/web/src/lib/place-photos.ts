@@ -1,8 +1,13 @@
 import "server-only";
 import photoRecords from "../../../../media/photos.json";
-import { selectPlacePhotos, type PhotoRecord } from "./photo-selection";
+import { selectPlacePhotos, selectPoiPhotos, type PhotoRecord } from "./photo-selection";
 import type { PhotoThumbnail } from "./place-photo";
 import { activePublishedEdition } from "./catalog";
+
+export async function poiPhotos(ids: string[]) {
+  const edition = await activePublishedEdition();
+  return selectPoiPhotos(photoRecords as PhotoRecord[],ids,edition?.photoExclusions);
+}
 
 export async function placePhotos(placeId: string) {
   const edition = await activePublishedEdition();

@@ -37,6 +37,13 @@ test('a reviewer can file an attributed place draft without a public receipt', a
   await store.openSession(reviewer, digest(token), 1800);
   await db.exec('SET ROLE places_editor');
   const drafts = postgresPlaceDrafts(db);
+  const save = drafts.save;
+  drafts.save = async (actor,key,input,photos) => {
+    if (input.type !== 'new-poi') return save(actor,key,input,photos);
+    assert.equal(photos?.length,1);
+    assert.equal((await sharp(photos![0]!.variants[0]!.data).metadata()).format,'webp');
+    return { status:'saved', id:randomUUID() };
+  };
   const app = await buildApp({ catalog, staff: { config, store, oidc: new OidcClient(config), placeDrafts: drafts } });
   t.after(() => app.close());
   const cookie = '242staff_session=' + token;
@@ -69,6 +76,10 @@ test('a reviewer can file an attributed place draft without a public receipt', a
   const { parentId: _parent, ...correction } = payload;
   const withPhoto = { ...correction, placeId: parentId, requestId: randomUUID(),
     photos: [jpeg.toString('base64')], photoPermission: true };
+  const poi = { ...payload, type:'new-poi', category:'hotel', photos:withPhoto.photos, photoPermission:true, requestId:randomUUID() };
+  assert.equal((await submit({...poi, photoPermission:false})).statusCode,400);
+  assert.equal((await submit({...poi, photos:Array(4).fill(poi.photos[0])})).statusCode,400);
+  assert.equal((await submit(poi)).statusCode,201);
   const corrected = await submit(withPhoto);
   assert.equal(corrected.statusCode, 201);
   assert.deepEqual((await submit(withPhoto)).json(), corrected.json());
