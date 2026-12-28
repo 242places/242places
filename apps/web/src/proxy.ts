@@ -16,6 +16,7 @@ export function proxy(request: NextRequest) {
   const policy = contentSecurityPolicy(
     nonce,
     process.env.NODE_ENV !== "production",
+    request.nextUrl.pathname,
   );
   const headers = new Headers(request.headers);
   headers.set(
