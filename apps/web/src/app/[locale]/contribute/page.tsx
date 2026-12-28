@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: PageProps) {
     locale,
     "/contribute",
     text(locale, "Contribuer", "Contribute"),
-    text(locale, "Proposez une correction ou un lieu.", "Suggest a correction or a place."),
+    text(locale, "Proposez une correction, une localité ou un lieu.", "Suggest a correction, a locality or a place."),
     false,
   );
 }
@@ -29,7 +29,7 @@ export default async function ContributePage({ params, searchParams }: PageProps
     <section className="container contribution-page">
       <div className="page-head contribution-intro">
         <h1>{text(locale, "Contribuer à 242Places", "Contribute to 242Places")}</h1>
-        <p>{text(locale, "Corrigez une fiche ou proposez une localité manquante.", "Correct a record or suggest a missing locality.")}</p>
+        <p>{text(locale, "Corrigez une localité ou proposez un lieu ou une localité.", "Correct a locality or suggest a missing place or locality.")}</p>
         <Link className="contribution-link" href={`/${locale}/contribute/status`}>
           {text(locale, "Suivre ma proposition", "Track my proposal")}
         </Link>

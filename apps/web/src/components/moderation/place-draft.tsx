@@ -231,7 +231,7 @@ export function StaffPlacePanel({ categoryOptions, onConflict, replacePending, r
               </ul>
             </> : <p className="text-sm">{text(locale, "Aucune photo publiée pour cette fiche.", "No photos are published for this record.")}</p>}
           </section>}
-          <ContributionPhotos locale={locale} files={photos} onChange={setPhotos} accepted={photoPermission}
+          <ContributionPhotos locality={!poi} locale={locale} files={photos} onChange={setPhotos} accepted={photoPermission}
             onAccept={setPhotoPermission} readOnly={false} />
         </fieldset>
         {error && <p role="alert" ref={node=>{node?.scrollIntoView?.({block:"nearest"});}} className="text-sm text-destructive">{error}</p>}

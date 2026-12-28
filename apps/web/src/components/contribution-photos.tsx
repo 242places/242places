@@ -19,8 +19,9 @@ function PhotoPreview({ file }: { file: File }) {
   return url && <img src={url} alt="" className="aspect-square w-full rounded-md object-cover" />;
 }
 
-export function ContributionPhotos({ locale, files, onChange, accepted, onAccept, readOnly }: {
+export function ContributionPhotos({ locale, locality = false, files, onChange, accepted, onAccept, readOnly }: {
   locale: Locale;
+  locality?: boolean;
   files: File[];
   onChange: (files: File[]) => void;
   accepted: boolean;
@@ -28,7 +29,7 @@ export function ContributionPhotos({ locale, files, onChange, accepted, onAccept
   readOnly: boolean;
 }) {
   const [error, setError] = useState(false);
-  const heading = text(locale, "Photos du lieu", "Place photos");
+  const heading = locality ? text(locale, "Photos de la localité", "Locality photos") : text(locale, "Photos du lieu", "Place photos");
 
   const fileInput = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);

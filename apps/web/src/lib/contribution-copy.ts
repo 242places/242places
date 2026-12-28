@@ -6,7 +6,7 @@ import {
 } from "./contribution-request";
 
 const typeLabels: Record<ContributionType, [string, string]> = {
-  correction: ["Corriger un lieu", "Correct a place"],
+  correction: ["Corriger une localité", "Correct a locality"],
   "new-poi": ["Ajouter un lieu", "Add a point of interest"],
   "new-place": ["Ajouter une localité", "Add a locality"],
   observation: ["Partager une observation", "Share an observation"],

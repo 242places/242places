@@ -111,14 +111,14 @@ test("an unselected autocomplete value cannot submit the previous place", async 
     </QueryClientProvider>,
   );
   const user = userEvent.setup();
-  await user.clear(screen.getByLabelText("Place concerned"));
+  await user.clear(screen.getByLabelText("Locality concerned"));
   await user.type(screen.getByLabelText("Proposed correction"), "A better name");
   await user.type(screen.getByLabelText("Source"), "Demonstration document");
   await user.type(screen.getByLabelText("Details"), "See page 12.");
   assert.ok(screen.getByRole("link", { name: /conditions de contribution|contribution terms/i }));
   await user.click(screen.getByRole("checkbox"));
   await user.click(screen.getByRole("button", { name: "Continue" }));
-  assert.match((await screen.findByRole("alert")).textContent!, /select a place/i);
+  assert.match((await screen.findByRole("alert")).textContent!, /select a locality/i);
   assert.equal(screen.queryByRole("button", { name: "Submit proposal" }), null);
 });
 
@@ -151,7 +151,7 @@ test("the add-place entry starts with a parent territory and links to the terms"
     </QueryClientProvider>,
   );
   assert.equal(screen.getByRole("combobox", { name: "Type de proposition" }).textContent, "Ajouter une localité");
-  assert.ok(screen.getByLabelText("Territoire de rattachement"));
+  assert.ok(screen.getByLabelText("Localité de rattachement"));
   assert.equal(screen.getByRole("link", { name: "conditions de contribution" }).getAttribute("href"), "/fr/contribute/terms");
 });
 
@@ -169,13 +169,13 @@ test("choosing and removing photos keeps the draft local", async () => {
   };
   function DraftPhotos() {
     const [files, setFiles] = useState<File[]>([]);
-    return <ContributionPhotos locale="fr" files={files} onChange={setFiles}
+    return <ContributionPhotos locality locale="fr" files={files} onChange={setFiles}
       accepted={false} onAccept={() => {}} readOnly={false} />;
   }
   try {
     render(<DraftPhotos />);
     const user = userEvent.setup();
-    await user.upload(screen.getByLabelText("Photos du lieu"), [
+    await user.upload(screen.getByLabelText("Photos de la localité"), [
       new File(["one"], "quartier.jpg", { type: "image/jpeg" }),
       new File(["two"], "rue.png", { type: "image/png" }),
     ]);
