@@ -20,6 +20,11 @@ export function postgresPlaceDrafts(db: Queryable): PlaceDraftStore {
   const digest = (value: string) => createHash('sha256').update(value).digest('hex');
   return {
     async save(actor, requestId, proposal, photos = []) {
+      const extra = proposal.secondaryCategories;
+      if (extra?.length) {
+        const {rows} = await db.query("SELECT code FROM editorial.poi_category WHERE code=ANY($1::text[])",[extra]);
+        if (rows.length !== extra.length) return {status:'invalid',id:null};
+      }
       const input = JSON.stringify(proposal);
       const variants = photos.flatMap((photo, index) => photo.variants.map(variant => ({
         slot: index + 1, size: variant.size, width: variant.width, height: variant.height,
@@ -55,7 +60,7 @@ export function registerPlaceDrafts(app: FastifyInstance, catalog: GeographicCat
       ? body as Record<string, unknown> : {};
     const { requestId, parentId, title, description, source, placeKind, placeId, photos, photoPermission, removedPhotoIds } = fields;
     const key = idempotencyKey(requestId);
-    const { type, category, poiId, baseRevision } = fields;
+    const { type, category, poiId, baseRevision, location, address, observationDate, secondaryCategories } = fields;
     const edit = type === 'edit-poi' || type === 'withdraw-poi';
     const poi = edit || type === 'new-poi';
     if ((type !== undefined && !poi) || (poi && (placeKind !== undefined || placeId !== undefined || (type === 'withdraw-poi' && photos !== undefined))) ||
@@ -63,8 +68,8 @@ export function registerPlaceDrafts(app: FastifyInstance, catalog: GeographicCat
               : poiId !== undefined || baseRevision !== undefined)) {
       return reply.code(400).send(errorBody(request, 'INVALID_PLACE_DRAFT', 'Invalid POI fields'));
     }
-    const proposal = contributionInput({ category, type: poi ? 'new-poi' : placeId === undefined ? 'new-place' : 'correction', permission: true, parentId, placeId, title, description, source }, catalog, true);
-    if (Object.keys(fields).some(field => !['type','category','poiId','baseRevision','requestId','parentId','title','description','source','placeKind','placeId','photos','photoPermission','removedPhotoIds'].includes(field)) ||
+    const proposal = contributionInput({ category, location, address, observationDate, secondaryCategories, type: poi ? 'new-poi' : placeId === undefined ? 'new-place' : 'correction', permission: true, parentId, placeId, title, description, source }, catalog, true);
+    if (Object.keys(fields).some(field => !['type','category','location','address','observationDate','secondaryCategories','poiId','baseRevision','requestId','parentId','title','description','source','placeKind','placeId','photos','photoPermission','removedPhotoIds'].includes(field)) ||
       !key || !proposal || (photos !== undefined ? photoPermission !== true : photoPermission !== undefined) ||
       (placeId !== undefined && placeKind !== undefined) || (placeKind !== undefined && !editorialKinds.some(kind => kind !== 'country' && kind === placeKind))) {
       return reply.code(400).send(errorBody(request, 'INVALID_PLACE_DRAFT', 'A valid parent, title, description, source and request identifier are required'));

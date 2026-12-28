@@ -24,6 +24,10 @@ test('POI intake accepts a commune without coordinates and rejects client decisi
   assert.equal((await send({})).statusCode, 201);
   assert.deepEqual([...records.values()][0]!.input, payload);
   assert.equal((await send({category:'hotel'})).statusCode,201);
+  const details = {address:'12 rue Test',secondaryCategories:['hotel'],location:{latitude:0,longitude:15.25,role:'centre'}};
+  assert.equal((await send(details)).statusCode,201);
+  assert.deepEqual([...records.values()].at(-1)!.input,{...payload,...details});
+  assert.equal((await send({location:{latitude:91,longitude:0,role:'centre'}})).statusCode,400);
   for (const bad of [{category:'other'}, {type:'new-place'}, {reuseDecision:'approved'},
     {parentId:'17f0f4ef-2dfc-4001-8ec0-b86921de6675'}]) assert.equal((await send(bad)).statusCode, 400);
 });

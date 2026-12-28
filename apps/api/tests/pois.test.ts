@@ -9,7 +9,7 @@ test('published POIs respect ancestry, categories, pagination and legacy rollbac
   const district = '05d80510-ca0a-4fee-ae4f-44f17e3a8173';
   const other = '46071a86-1951-4fcd-805b-456070a39791';
   const poi = { id:'11111111-1111-4111-8111-111111111111', name:'Marché test', category:'market',
-    administrativeId:district, revision:1, credits:['Fixture'] };
+    address:'12 rue Test',secondaryCategories:['hotel'],administrativeId:district, revision:1, credits:['Fixture'] };
   const make = (live:boolean) => {
     const id = live ? 'pilot' : 'previous';
     const entities = reference.entities.filter(e => [city,district,other,'bf82f843-df29-444b-ba2d-fc9df50f220f',reference.entities.find(e=>e.kind==='country')!.id].includes(e.id));
@@ -17,7 +17,7 @@ test('published POIs respect ancestry, categories, pagination and legacy rollbac
       sources:reference.metadata.sources.filter(s=>!s.license.includes('NOASSERTION'))}, entities,
       coverage:{status:'partial',completeGeographicInventory:false,reviewedAt:null,sourceDates:[],
         referenceCounts:{country:1,department:1,commune:2,arrondissement:1},...(live ? {poiCount:1}:{})},
-      ...(live ? {pois:[poi],poiCategories:[{code:'market',fr:'Marché',en:'Market'}]} : {})};
+      ...(live ? {pois:[poi],poiCategories:[{code:'market',fr:'Marché',en:'Market'},{code:'hotel',fr:'Hôtel',en:'Hotel'}]} : {})};
     const payload = JSON.stringify(edition);
     return {id,payload,sha256:editionDigest(payload),catalog:editionCatalog(edition)};
   };
@@ -28,6 +28,7 @@ test('published POIs respect ancestry, categories, pagination and legacy rollbac
   const first = await app.inject(list+city+'&scope=descendants&q=marche&category=market');
   assert.equal(first.statusCode,200);
   assert.deepEqual(first.json().data,[poi]);
+  assert.deepEqual((await app.inject(list+city+'&category=hotel')).json().data,[poi]);
   assert.deepEqual((await app.inject(list+city+'&scope=direct')).json().data,[]);
   assert.deepEqual((await app.inject(list+district+'&scope=direct')).json().data,[poi]);
   assert.deepEqual((await app.inject(list+other)).json().data,[]);

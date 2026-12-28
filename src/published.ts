@@ -6,7 +6,7 @@ import { canonicalJson } from './validation.ts';
 export interface PublishedEdition {
   metadata: SnapshotMetadata;
   entities: Entity[];
-  pois?: { id: string; administrativeId: string; name: string; category: string; revision: number; credits: string[];
+  pois?: { id: string; administrativeId: string; name: string; category: string; address?: string; secondaryCategories?: string[]; revision: number; credits: string[];
     position?: {longitude: number; latitude: number; role: 'centre'|'entrance'; credit: string} }[];
   poiCategories?: { code: string; fr: string; en: string }[];
   photoExclusions?: Record<string, string[]>;
@@ -69,9 +69,13 @@ export function editionCatalog(edition: PublishedEdition) {
       if (ids.has(poi.id) || !parents.has(poi.administrativeId) || !categories.has(poi.category) ||
           !poi.credits.length || poi.credits.some(credit => !credit.trim()) || !poi.name.trim() ||
           !Number.isSafeInteger(poi.revision) || poi.revision < 1 ||
-          Object.keys(poi).some(key => !['id','name','administrativeId','category','revision','credits','position'].includes(key))) {
+          Object.keys(poi).some(key => !['id','name','administrativeId','category','address','secondaryCategories','revision','credits','position'].includes(key))) {
         throw new Error('Invalid public POI');
       }
+      const extra = poi.secondaryCategories;
+      if ((poi.address !== undefined && (typeof poi.address !== 'string' || !poi.address.trim() || poi.address.length>300)) ||
+          (extra !== undefined && (!Array.isArray(extra) || new Set(extra).size !== extra.length ||
+            extra.some(code => code === poi.category || !categories.has(code))))) throw new Error('Invalid public POI details');
       const point = poi.position;
       if (point !== undefined && (!point || !Number.isFinite(point.longitude) || Math.abs(point.longitude)>180 ||
           !Number.isFinite(point.latitude) || Math.abs(point.latitude)>90 || !point.credit.trim() ||

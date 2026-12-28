@@ -6,6 +6,7 @@ import { errorResponses, idParams, listMetadata, metadata, noQuery, paginationPr
 import { meta } from './resources.ts';
 
 const poi = Type.Object({id:uuid, name:Type.String(), category:Type.String(), administrativeId:uuid,
+  address:Type.Optional(Type.String()),secondaryCategories:Type.Optional(Type.Array(Type.String())),
   revision:Type.Integer(), credits:Type.Array(Type.String()),
   position:Type.Optional(Type.Object({longitude:Type.Number(),latitude:Type.Number(),role:Type.String(),credit:Type.String()}))});
 const category = Type.Object({ code:Type.String(), fr:Type.String(), en:Type.String() });
@@ -18,7 +19,7 @@ export function poiPage(catalog:GeographicCatalog, options:Static<typeof query> 
   const {administrativeId,scope,category,q='',limit=50,offset=0} = options;
   const needle = fold(q);
   const rows = publishedPois(catalog, administrativeId, scope === 'direct').pois
-    .filter(row => (!category || row.category === category) && fold(row.name).includes(needle));
+    .filter(row => (!category || row.category === category || row.secondaryCategories?.includes(category)) && fold(row.name).includes(needle));
   return {data:rows.slice(offset,offset+limit), meta:{...meta(catalog),total:rows.length,limit,offset}};
 }
 

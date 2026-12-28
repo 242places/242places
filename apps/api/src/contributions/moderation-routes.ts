@@ -67,7 +67,8 @@ export function registerModeration(
       const { placeId, removedPhotoIds } = row.proposal;
       const removedPhotos = placeId && removedPhotoIds?.length ? await publishedPhotosById(placeId, removedPhotoIds) : undefined;
       return { ...summary(row), revision: row.revision, description: row.proposal.description, source: row.proposal.source,
-        parentLabel: name(row.proposal.parentId),
+        parentLabel: name(row.proposal.parentId), location: row.proposal.location, address:row.proposal.address,
+        observationDate:row.proposal.observationDate, secondaryCategories:row.proposal.secondaryCategories,
         comparison: [{ label: 'name', current: name(row.proposal.placeId), proposed: row.proposal.title }],
         placeKind: row.proposal.placeKind, category: row.proposal.category, poiId: row.proposal.poiId, baseRevision: row.proposal.baseRevision,
         history: row.history, photos: row.photos, removedPhotoIds, removedPhotos };

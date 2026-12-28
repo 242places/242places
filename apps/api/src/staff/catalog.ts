@@ -46,11 +46,35 @@ export function postgresStaffCatalog(db: Queryable) {
     return (await db.query<{result:string}>('SELECT editorial.add_poi_category($1,$2,$3,$4) AS result',
       [actor, code, fr, en])).rows[0]!.result;
   }
-  return { list, source, setArchived, categories, addCategory };
+  async function pois(query: string,page: number) {
+    const {rows} = await db.query<{total:number}>(`
+      SELECT p.id,p.name,p.revision,p.primary_category_code AS category,p.address,
+        parent.id AS "parentId",parent.name AS parent,c.proposal->>'description' AS description,
+        c.proposal->>'source' AS source,c.proposal->>'observationDate' AS "observationDate",
+        ARRAY(SELECT category_code FROM editorial.poi_secondary_category WHERE poi_id=p.id ORDER BY category_code) AS "secondaryCategories",
+        (SELECT json_build_object('latitude',public.ST_Y(point),'longitude',public.ST_X(point),'role',role)
+         FROM editorial.geographic_observation WHERE poi_id=p.id AND is_current AND point IS NOT NULL
+         ORDER BY role='entrance' DESC,id LIMIT 1) AS location, count(*) OVER()::int AS total
+      FROM editorial.point_of_interest p JOIN editorial.administrative_unit parent ON parent.id=p.administrative_id
+      JOIN editorial.poi_revision r ON r.poi_id=p.id AND r.revision=p.revision
+      JOIN editorial.contribution c ON c.id=r.contribution_id
+      WHERE p.withdrawn_at IS NULL AND p.status='approved' AND parent.archived_at IS NULL
+        AND strpos(lower(p.name || ' ' || parent.name),lower($1))>0
+      ORDER BY lower(p.name),p.id LIMIT 12 OFFSET $2`,[query,(page-1)*12]);
+    return {items:rows.map(({total:_,...row})=>row),total:rows[0]?.total ?? 0};
+  }
+  return { list, source, setArchived, categories, addCategory, pois };
 }
 
 export function registerStaffCatalog(app: FastifyInstance, store: ReturnType<typeof postgresStaffCatalog>,
   authenticate: preHandlerAsyncHookHandler, reviewer: preHandlerAsyncHookHandler, protect: preHandlerAsyncHookHandler) {
+  app.get('/staff/pois', {schema:{hide:true},preHandler:[authenticate,reviewer]}, async(request,reply) => {
+    reply.header('Cache-Control','no-store');
+    const {q='',page='1'} = request.query as {q?:unknown; page?:unknown};
+    if (typeof q!=='string' || q.length>100 || typeof page!=='string' || !/^[1-9]\d{0,5}$/.test(page))
+      return reply.code(400).send(errorBody(request,'INVALID_FILTER','Invalid place filter'));
+    return store.pois(q.trim(),Number(page));
+  });
   app.get('/staff/poi-categories', { schema: { hide: true }, preHandler: [authenticate, reviewer] }, async (_, reply) => {
     reply.header('Cache-Control', 'no-store');
     return { items: await store.categories() };

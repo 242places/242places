@@ -40,6 +40,8 @@ test('a reviewer can file an attributed place draft without a public receipt', a
   const save = drafts.save;
   drafts.save = async (actor,key,input,photos) => {
     if (input.type !== 'new-poi') return save(actor,key,input,photos);
+    assert.deepEqual(input.location,{latitude:-4.3,longitude:15.25,role:'entrance'});
+    assert.equal(input.observationDate,'2025-02-03');
     assert.equal(photos?.length,1);
     assert.equal((await sharp(photos![0]!.variants[0]!.data).metadata()).format,'webp');
     return { status:'saved', id:randomUUID() };
@@ -76,9 +78,12 @@ test('a reviewer can file an attributed place draft without a public receipt', a
   const { parentId: _parent, ...correction } = payload;
   const withPhoto = { ...correction, placeId: parentId, requestId: randomUUID(),
     photos: [jpeg.toString('base64')], photoPermission: true };
-  const poi = { ...payload, type:'new-poi', category:'hotel', photos:withPhoto.photos, photoPermission:true, requestId:randomUUID() };
+  const poi = { ...payload, type:'new-poi', category:'hotel', location:{latitude:-4.3,longitude:15.25,role:'entrance'}, observationDate:'2025-02-03', photos:withPhoto.photos, photoPermission:true, requestId:randomUUID() };
   assert.equal((await submit({...poi, photoPermission:false})).statusCode,400);
   assert.equal((await submit({...poi, photos:Array(4).fill(poi.photos[0])})).statusCode,400);
+  for (const location of [{latitude:0},{...poi.location,longitude:181},{...poi.location,role:'boundary'},{...poi.location,latitude:'0'}])
+    assert.equal((await submit({...poi,location})).statusCode,400);
+  assert.equal((await submit({...poi,secondaryCategories:['hotel']})).statusCode,400);
   assert.equal((await submit(poi)).statusCode,201);
   const corrected = await submit(withPhoto);
   assert.equal(corrected.statusCode, 201);

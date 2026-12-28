@@ -2,6 +2,8 @@
 
 ## Lieux et établissements
 
+Le filtre de catégorie recherche les catégories principales et secondaires. Les fiches peuvent comporter `secondaryCategories`, `address` et `position` (latitude, longitude, rôle et crédit). N’affichez aucun repère si la position manque. Le rôle désigne l’entrée (`entrance`) ou le centre (`centre`).
+
 `GET /v1/poi-categories` donne les catégories bilingues de l’édition. `GET /v1/pois?administrativeId=be83c679-2667-4935-9dad-0f63456298ad&category=market&scope=descendants` recherche les marchés de la commune de Brazzaville et de ses descendants. Choisissez `scope=direct` pour la seule unité. Filtrez par nom avec `q`. La pagination utilise `offset` et `limit` (50 par défaut, 100 au plus). Recommencez à zéro si `meta.datasetVersion` change. Utilisez `GET /v1/pois/{id}` pour une fiche. Les anciennes éditions ne contiennent aucun établissement. En l’absence de référentiel dans l’édition, l’API propose six catégories par défaut. La couverture reste partielle.
 
 [English](api.md) · [Accueil](../README.fr.md) · [Architecture](architecture.fr.md)

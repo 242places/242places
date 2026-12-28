@@ -113,6 +113,27 @@ async function attachPublicPois(client, edition) {
     HAVING count(DISTINCT e.fact)=3 AND bool_and(e.reuse_decision='approved')
     ORDER BY p.id`);
   edition.pois = rows.filter(row => parents.has(row.administrativeId));
+  // Secondary codes are part of the approved category set. Address has separate reuse clearance.
+  const {rows: details} = await client.query(`
+    SELECT p.id,p.address,c.proposal->>'address' AS submitted,
+      c.proposal->'secondaryCategories' AS categories,
+      ARRAY(SELECT category_code FROM editorial.poi_secondary_category WHERE poi_id=p.id ORDER BY category_code) AS codes,
+      (SELECT array_agg(public_credit) FROM editorial.poi_evidence
+       WHERE poi_id=p.id AND revision=p.revision AND fact='address' HAVING bool_and(reuse_decision='approved')) AS credits
+    FROM editorial.point_of_interest p JOIN editorial.poi_revision r ON r.poi_id=p.id AND r.revision=p.revision
+    JOIN editorial.contribution c ON c.id=r.contribution_id
+    WHERE p.address IS NOT NULL OR c.proposal ? 'secondaryCategories'`);
+  const visible = new Map(edition.pois.map(row => [row.id,row]));
+  for (const row of details) {
+    const poi = visible.get(row.id);
+    if (!poi) continue;
+    if (row.address && row.address === row.submitted && row.credits?.length) {
+      poi.address = row.address;
+      poi.credits = [...new Set([...poi.credits,...row.credits])].sort();
+    }
+    if (row.codes.length && row.codes.length === row.categories?.length && row.codes.every(code => row.categories.includes(code)))
+      poi.secondaryCategories = row.codes;
+  }
   edition.poiCategories = (await client.query(
     'SELECT code,label_fr AS fr,label_en AS en FROM editorial.poi_category ORDER BY code')).rows;
   edition.coverage.poiCount = edition.pois.length;
