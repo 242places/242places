@@ -12,7 +12,7 @@ export const metadata: Metadata = {
   icons: { icon: "/favicon.svg", apple: "/brand/apple-touch-icon.png" },
   title: { default: "242Places · Congo", template: "%s · 242Places" },
   description:
-    "Explore the places and administrative relationships of the Republic of the Congo.",
+    "Explore localities and points of interest in the Republic of the Congo.",
 };
 const themeScript = `try{let t=localStorage.getItem('242places-theme');if(!['light','dark'].includes(t)){t=typeof matchMedia==='function'?(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark'):'dark'}document.documentElement.dataset.theme=t}catch{document.documentElement.dataset.theme='dark'}`;
 export default async function RootLayout({
@@ -23,7 +23,7 @@ export default async function RootLayout({
   const h = await headers();
   const nonce = h.get("x-242places-csp-nonce") ?? undefined;
   return (
-    <html lang={h.get("x-242places-locale") ?? "en"} suppressHydrationWarning>
+    <html data-scroll-behavior="smooth" lang={h.get("x-242places-locale") ?? "en"} suppressHydrationWarning>
       <head>
         <script
           nonce={nonce}

@@ -295,10 +295,6 @@
     transition: none !important;
     scroll-behavior: auto !important;
   }
-  .reveal-ready {
-    opacity: 1;
-    transform: none;
-  }
   button:active {
     scale: 1;
   }
