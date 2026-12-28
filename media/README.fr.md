@@ -28,4 +28,12 @@ Pour la revue, ouvrez le dossier avec un compte habilité. Un retrait est réver
 
 La migration 018 ouvre le même circuit aux propositions d’établissements du back-office. Chaque envoi accepte jusqu’à trois images JPEG, PNG ou WebP pour un total de 6 Mio. Vérifiez chaque photo et ses droits avant d’inscrire le WebP approuvé dans le manifeste avec l’UUID du lieu publié. La galerie affiche jusqu’à trois photos approuvées pour cet UUID. Le lieu n’hérite pas automatiquement des images de sa localité.
 
-Pour retirer une photo déjà publique, marquez-la dans « Modifier la fiche », puis soumettez la proposition à la revue. Une nouvelle édition publiée exclut les photos dont le retrait a été approuvé, uniquement pour les localités concernées. Le retour à une édition antérieure restaure leurs associations. Les fichiers WebP restent disponibles pour ces éditions et les autres fiches qui les utilisent. Le transfert automatique des nouvelles photos validées vers R2 reste à intégrer.
+Pour retirer une photo déjà publique, marquez-la dans « Modifier la fiche », puis soumettez la proposition à la revue. Une nouvelle édition publiée exclut les photos dont le retrait a été approuvé, uniquement pour les localités concernées. Le retour à une édition antérieure restaure leurs associations. Les fichiers WebP restent disponibles pour ces éditions et les autres fiches qui les utilisent. Le retrait d’une association publique ne supprime pas l’objet privé.
+
+## Transfert automatique vers R2 privé
+
+Appliquez la migration 019 avant activation. Configurez les accès du back-office et les quatre paramètres serveur (`R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`) avec des [identifiants S3 Cloudflare](https://developers.cloudflare.com/r2/examples/aws/aws-sdk-js-v3/) limités au bucket média privé. Sans ces quatre paramètres le transfert est désactivé. Une configuration partielle bloque le démarrage.
+
+Au démarrage, l’API synchronise les WebP approuvés du manifeste du catalogue. L’approbation d’une contribution publique ou d’un brouillon interne, y compris un lieu, inscrit les variantes conservées dans la même transaction. La migration reprend les approbations antérieures documentées. Le traitement vérifie la file toutes les cinq secondes, réserve chaque variante pendant une minute et réessaie après un échec avec un délai croissant plafonné à 64 minutes. La clé `approved/<sha256-du-webp>.webp` et l’écriture conditionnelle évitent l’écrasement. Surveillez les lignes en attente (`uploaded_at IS NULL`), les tentatives et les clés dans `editorial.photo_transfer`. Un changement de bucket nécessite une reprise des transferts terminés.
+
+La galerie publique reste alimentée par le manifeste vérifié. Le transfert ne publie aucune fiche.

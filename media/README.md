@@ -28,4 +28,10 @@ A reviewer can undo removal while a proposal is pending or awaiting clarificatio
 
 Migration 018 enables the same staff photo workflow for points of interest. Each submission accepts up to three JPEG, PNG or WebP images totalling at most 6 MiB. Review each image and confirm rights before including an approved WebP in the manifest with the published POI UUID. The gallery shows up to three approved photos for that UUID. A photo attached to the parent locality is never inherited automatically.
 
-The public gallery still reads the reviewed photo manifest. R2 promotion and automatic linkage to a published place depend on the editorial revision application workflow.
+## Automatic private R2 transfers
+
+Apply migration 019 before enabling transfers. Configure staff access and all four API settings (`R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`). Use [Cloudflare S3 credentials](https://developers.cloudflare.com/r2/examples/aws/aws-sdk-js-v3/) restricted to the private media bucket. Omit all four to disable transfers. Partial configuration fails startup.
+
+On startup the API synchronizes approved catalogue WebPs from the bundled manifest. Approval of a submission or staff draft, including a POI, queues retained derivatives in the same transaction. The migration includes prior documented approvals. The worker polls every five seconds, leases each variant for a minute and retries failures with backoff up to 64 minutes. Conditional writes use `approved/<sha256-of-webp>.webp`. Monitor `editorial.photo_transfer` for pending rows (`uploaded_at IS NULL`), attempts and object keys. A bucket change requires a separate backfill of completed rows.
+
+The public gallery still reads the reviewed manifest. Private transfer does not publish a listing or delete objects when an association is withdrawn.
