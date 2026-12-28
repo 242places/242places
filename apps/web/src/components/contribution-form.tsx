@@ -16,6 +16,9 @@ import {
   contributionTypeLabel,
 } from "@/lib/contribution-copy";
 import { encodeContributionPhoto } from "@/lib/contribution-request";
+import { gpsError } from "./poi-details";
+import { useCategories } from "./poi-category";
+import { poiDetails } from "@/lib/poi-details";
 import { ContributionPhotos } from "./contribution-photos";
 import { ContributionFields, type EditableContribution as Draft } from "./contribution-fields";
 import { Button } from "./ui/button";
@@ -106,6 +109,7 @@ export function ContributionForm({ locale, initialPlace, initialType = "correcti
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
   const attempt = useRef<ReturnType<typeof nextSubmission>>(undefined);
+  const categories = useCategories(locale,false,draft.type==="new-poi");
   const isParent = draft.type === "new-place" || draft.type === "new-poi";
   const placeLabel = isParent
     ? text(locale, "Territoire de rattachement", "Parent territory")
@@ -121,6 +125,11 @@ export function ContributionForm({ locale, initialPlace, initialType = "correcti
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitted) return;
+    if (draft.type==="new-poi" && draft.details && !poiDetails(draft.details)) { setError(gpsError(locale)); return; }
+    if (draft.type==="new-poi" && ["countries","departments"].includes(place?.resource ?? "")) {
+      setError(text(locale,"Choisissez une commune ou une localité plus précise.","Choose a commune or a more specific locality."));
+      return;
+    }
     const payload = contributionPayload({ ...draft, place });
     if (!payload) {
       setError(text(locale, "Sélectionnez un lieu dans les résultats et complétez les champs requis.", "Select a place from the results and complete the required fields."));
@@ -164,6 +173,14 @@ export function ContributionForm({ locale, initialPlace, initialType = "correcti
               <dd>{place?.name}</dd>
               <dt>{titleLabel}</dt>
               <dd>{draft.title.trim()}</dd>
+              {draft.type==="new-poi" && <>
+                <dt>{text(locale,"Catégories","Categories")}</dt>
+                <dd>{[draft.category,...(draft.details?.secondaryCategories ?? [])].map(code=>
+                  categories.find(row=>row[0]===code)?.[locale==="fr"?1:2] ?? code).join(", ")}</dd>
+                {draft.details?.address && <><dt>{text(locale,"Adresse","Address")}</dt><dd>{draft.details.address}</dd></>}
+                {draft.details?.latitude && <><dt>GPS</dt><dd>{draft.details.latitude} · {draft.details.longitude} · {
+                  draft.details.role==="entrance"?text(locale,"Entrée","Entrance"):"Centre"}</dd></>}
+              </>}
               <dt>{text(locale, "Précisions", "Details")}</dt>
               <dd>{draft.description.trim()}</dd>
               <dt>Source</dt>
@@ -177,7 +194,7 @@ export function ContributionForm({ locale, initialPlace, initialType = "correcti
         ) : (
           <ContributionFields
             locale={locale}
-            draft={draft}
+            draft={draft} categories={categories}
             update={update}
             query={query}
             placeLabel={placeLabel}

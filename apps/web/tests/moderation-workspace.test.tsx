@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { cleanup, configure, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ModerationWorkspace } from "../src/components/moderation/workspace.tsx";
 import { ModerationSignIn } from "../src/components/moderation/sign-in.tsx";
 
@@ -23,6 +24,31 @@ afterEach(() => {
   window.history.replaceState(null, "", window.location.pathname);
 });
 configure({ asyncUtilTimeout: 7000 });
+
+test("a reviewer can reopen an existing POI to correct its GPS", async context => {
+  const previous=globalThis.FormData;
+  globalThis.FormData=window.FormData;
+  context.after(()=>{globalThis.FormData=previous;});
+  window.history.replaceState(null,"","?review=resolved&rp=4&rq=old");
+  context.mock.method(globalThis,"fetch",async (path:string) => {
+    if(path==="/staff/places/drafts") return Response.json({id:"new-draft"},{status:201});
+    if (path.startsWith("/staff/pois")) return Response.json({total:1,items:[{id:"xyz",name:"Hôtel test",parent:"Bacongo",
+      parentId:"parent",category:"hotel",revision:1,description:"Test",source:"Archives",location:{role:"entrance",latitude:-4.25,longitude:15.27}}]});
+    return Response.json({items:[]});
+  });
+  render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{gcTime:0}}})}>
+    <ModerationWorkspace locale="fr" initialSession={{member:{roles:["reviewer"]},csrfToken:"test"}} />
+  </QueryClientProvider>);
+  const user=userEvent.setup();
+  await user.click(screen.getByRole("button",{name:"Lieux"}));
+  await user.click(await screen.findByRole("button",{name:"Modifier Hôtel test"}));
+  assert.equal((await screen.findByLabelText("Latitude") as HTMLInputElement).value,"-4.25");
+  await user.click(screen.getByRole("button",{name:"Soumettre la modification"}));
+  await screen.findByText(/Modification envoyée/);
+  await user.click(screen.getByRole("button",{name:"Contributions"}));
+  assert.equal(screen.getByRole("button",{name:"À examiner"}).getAttribute("aria-pressed"),"true");
+  assert.equal(window.location.search,"?view=queue");
+});
 
 test("a publisher creates a category through the category panel", async context => {
   const previous = globalThis.FormData;

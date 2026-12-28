@@ -35,7 +35,10 @@ export type Proposal = ProposalSummary & {
   comparison: ReadonlyArray<{ label: string; current?: string | null; proposed?: string | null }>;
   history: ReadonlyArray<{ decision: DecisionAction; reason: string; createdAt: string }>;
   duplicates?: ReadonlyArray<{ id: string; label: string }>;
-  location?: { latitude: number; longitude: number };
+  observationDate?:string;
+  address?:string;
+  secondaryCategories?:string[];
+  location?: { latitude: number; longitude: number; role?:"entrance"|"centre" };
 };
 
 export type Decision = {

@@ -14,7 +14,16 @@ import { text, type Locale } from "@/lib/i18n";
 import type { PhotoThumbnail } from "@/lib/place-photo";
 import type { Session } from "./api";
 
-export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId, onBusy, existing, poi = false, parent }: {
+import { poiDetails, pointFields, type PoiDetails } from "@/lib/poi-details";
+import { gpsError, PoiFields } from "../poi-details";
+import { ContributionDate } from "../contribution-date";
+
+export type PoiRecord = PoiDetails & {
+  id:string; name:string; revision:number; parentId:string; parent:string;
+  category:string; source:string; description:string; observationDate?:string;
+};
+
+export function StaffPlacePanel({ record, locale, session, onExpired, onCreated, formId, onBusy, existing, poi = false, parent }: {
   locale: Locale;
   session: Session;
   onExpired: () => void;
@@ -22,6 +31,7 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
   formId?: string;
   onBusy?: (busy: boolean) => void;
   poi?: boolean;
+  record?: PoiRecord;
   parent?: { id: string; name: string };
   existing?: { id: string; name: string; source: string | null; photos?: PhotoThumbnail[] };
 }) {
@@ -31,9 +41,11 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
   const [kind, setKind] = useState<string>("neighborhood");
   const categories = useCategories(locale,true,poi);
   const [filter,setFilter] = useState("");
-  const [category, setCategory] = useState("");
-  const [parentName, setParentName] = useState(parent?.name ?? "");
-  const [parentId, setParentId] = useState(parent?.id ?? "");
+  const [category, setCategory] = useState(record?.category ?? "");
+  const [fields,setFields] = useState(()=>pointFields(record));
+  const [observationDate,setObservationDate] = useState(record?.observationDate ?? "");
+  const [parentName, setParentName] = useState(record?.parent ?? parent?.name ?? "");
+  const [parentId, setParentId] = useState(record?.parentId ?? parent?.id ?? "");
   const [status, setStatus] = useState<"ready" | "saving">("ready");
   const [error, setError] = useState("");
   const attempt = useRef<{ payload: string; id: string } | undefined>(undefined);
@@ -45,6 +57,8 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
     const title = String(form.get("title") ?? "").trim();
     const description = String(form.get("description") ?? "").trim();
     const source = String(form.get("source") ?? "").trim();
+    const details = poiDetails(fields);
+    if (poi && !details) { setError(gpsError(locale)); return; }
     if (poi && !category) {
       setError(text(locale,"Choisissez une catégorie pour ce lieu.","Choose a category for this place."));
       return;
@@ -63,7 +77,8 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
     onBusy?.(true);
     try {
       const input = {
-        ...(existing ? { placeId: existing.id } : poi ? { parentId, type: "new-poi", category } : { parentId, placeKind: kind }),
+        ...(existing ? { placeId: existing.id } : poi ? { parentId, category, ...details, ...(observationDate ? {observationDate} : {}),
+          ...(record ? {type:"edit-poi",poiId:record.id,baseRevision:record.revision} : {type:"new-poi"}) } : { parentId, placeKind: kind }),
         title, description, source,
         ...(markedPhotos.length ? { removedPhotoIds: [...markedPhotos].sort() } : {}),
         ...(photos.length ? { photos: await Promise.all(photos.map(encodeContributionPhoto)), photoPermission: true } : {}),
@@ -90,6 +105,10 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
       if (!response.ok) throw new Error("Could not save the draft");
       const body = await response.json() as { id?: unknown };
       if (typeof body.id !== "string" || !body.id) throw new Error("Invalid draft response");
+      // A newly submitted draft belongs to the pending queue, even after reviewing another record.
+      const url = new URL(window.location.href);
+      for (const key of ["review","rq","rp"]) url.searchParams.delete(key);
+      window.history.replaceState(window.history.state,"",url);
       onCreated(body.id);
     } catch {
       setError(text(locale, "Le brouillon n’a pas pu être enregistré. Tes champs sont conservés.",
@@ -106,7 +125,7 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
         <fieldset disabled={status === "saving"} className="min-w-0 space-y-5">
           <div className="grid gap-2">
             <label htmlFor="staff-place-title" className="text-sm font-medium">{poi ? text(locale,"Nom du lieu","Place name") : text(locale, "Nom de la localité", "Locality name")}</label>
-            <Input id="staff-place-title" name="title" defaultValue={existing?.name} required maxLength={contributionLimits.title} className="h-10" />
+            <Input id="staff-place-title" name="title" defaultValue={record?.name ?? existing?.name} required maxLength={contributionLimits.title} className="h-10" />
           </div>
           {!existing && <>
           {poi ? <div className="grid gap-2">
@@ -114,7 +133,10 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
             {categories.length > 12 && <Input type="search" aria-label={text(locale,"Filtrer les catégories","Filter categories")}
               placeholder={text(locale,"Rechercher une catégorie","Search categories")} value={filter}
               onChange={event => setFilter(event.target.value)} />}
-            <Select value={category} onValueChange={setCategory}>
+            <Select value={category} onValueChange={value=>{
+              setCategory(value);
+              setFields({...fields,secondaryCategories:fields.secondaryCategories.filter(code=>code!==value)});
+            }}>
               <SelectTrigger id="staff-poi-category" className="min-h-10 w-full">
                 <SelectValue placeholder={text(locale,"Choisir une catégorie","Choose a category")} />
               </SelectTrigger>
@@ -155,17 +177,22 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
               "Select the most specific known locality. A neighborhood is optional.")}</p>}
           </div>
           </>}
+          {poi && <PoiFields locale={locale} fields={fields} change={setFields} category={category} categories={categories} />}
           <div className="grid gap-2">
             <label htmlFor="staff-place-description" className="text-sm font-medium">Description</label>
-            <textarea id="staff-place-description" name="description" required rows={3}
+            <textarea id="staff-place-description" name="description" defaultValue={record?.description} required rows={3}
               maxLength={contributionLimits.description}
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" />
           </div>
           <div className="grid gap-2">
             <label htmlFor="staff-place-source" className="text-sm font-medium">Source</label>
-            <Input id="staff-place-source" name="source" defaultValue={existing?.source?.slice(0, contributionLimits.source) ?? ""} required maxLength={contributionLimits.source} className="h-10"
+            <Input id="staff-place-source" name="source" defaultValue={record?.source ?? existing?.source?.slice(0, contributionLimits.source) ?? ""} required maxLength={contributionLimits.source} className="h-10"
               placeholder={text(locale, "Lien ou référence", "Link or reference")} />
           </div>
+          {poi && <div className="grid gap-2">
+            <label htmlFor="staff-observed" className="text-sm font-medium">{text(locale,"Date d’observation","Observation date")}</label>
+            <ContributionDate id="staff-observed" locale={locale} value={observationDate} onChange={setObservationDate}/>
+          </div>}
           {existing && <section className="space-y-2">
             <h3 className="text-sm font-medium">{text(locale, "Photos déjà publiées", "Published photos")}</h3>
             {existing.photos?.length ? <>
@@ -200,7 +227,7 @@ export function StaffPlacePanel({ locale, session, onExpired, onCreated, formId,
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
         {!formId && <div className="flex justify-end">
           <Button type="submit" className="min-h-10" disabled={status === "saving"}>
-            {status === "saving" ? text(locale, "Enregistrement…", "Saving…") : existing
+            {status === "saving" ? text(locale, "Enregistrement…", "Saving…") : existing || record
               ? text(locale, "Soumettre la modification", "Submit changes") : text(locale, "Créer le brouillon", "Create draft")}
           </Button>
         </div>}

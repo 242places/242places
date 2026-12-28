@@ -1,6 +1,7 @@
 "use client";
 
-import { Archive, ArchiveRestore, ExternalLink, Pencil, Plus } from "lucide-react";
+import * as Menu from "@radix-ui/react-dropdown-menu";
+import { Ellipsis, Archive, ArchiveRestore, ExternalLink, Pencil, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -17,6 +18,50 @@ import { StaffPlacePanel } from "./place-draft";
 import { PhotoStack } from "./photo-stack";
 
 type Row = { id: string; name: string; kind: keyof typeof localityKinds; parent: string | null; archived: boolean };
+function CatalogActions({row,locale,publisher,onAction}:{
+  row:Row; locale:Locale; publisher:boolean;
+  onAction:(key:"edit"|"add"|"archive",button:HTMLButtonElement)=>void;
+}) {
+  const trigger = useRef<HTMLButtonElement>(null);
+  const actions: {key:"view"|"edit"|"add"|"archive"; label:string; icon:typeof ExternalLink; danger?:boolean}[] =
+    [{key:"view",label:text(locale,"Voir la fiche publique","View public record"),icon:ExternalLink}];
+  if (!row.archived) {
+    actions.push({key:"edit",label:text(locale,"Modifier","Edit"),icon:Pencil});
+    if (!["country","department"].includes(row.kind))
+      actions.push({key:"add",label:text(locale,"Ajouter un lieu","Add a point of interest"),icon:Plus});
+  }
+  if (publisher && row.kind!=="country")
+    actions.push({key:"archive",label:row.archived?text(locale,"Rétablir","Restore"):text(locale,"Archiver","Archive"),
+      icon:row.archived?ArchiveRestore:Archive,danger:!row.archived});
+  const href = `/${locale}/places/${row.id}`;
+  if (actions.length<=2) return <>{actions.map(({key,label,icon:Icon})=>key==="view"
+    ? <Button key={key} asChild variant="ghost" size="icon" className="size-10"><a href={href} target="_blank" rel="noopener"
+        title={label} aria-label={text(locale,"Fiche publique de ","Public record for ")+row.name}><Icon aria-hidden="true"/></a></Button>
+    : <Button key={key} type="button" variant="ghost" size="icon" className="size-10" aria-label={label+" "+row.name}
+        title={label} onClick={event=>onAction(key,event.currentTarget)}><Icon aria-hidden="true"/></Button>)}</>;
+  return <Menu.Root modal={false}>
+    <Menu.Trigger asChild><Button ref={trigger} type="button" size="icon" variant="ghost" className="size-10"
+      aria-label={text(locale,"Actions pour ","Actions for ")+row.name}><Ellipsis aria-hidden="true"/></Button></Menu.Trigger>
+    <Menu.Portal><Menu.Content align="end" sideOffset={4} collisionPadding={10}
+      className="z-50 min-w-48 rounded-lg border bg-background p-1 shadow-md">
+      {actions.map(({key,label,icon:Icon,danger})=>{
+        const style="flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-3 text-sm outline-none data-[highlighted]:bg-muted [&_svg]:size-4";
+        const content=<><Icon aria-hidden="true"/>{label}</>;
+        if(key==="view") return <Menu.Item key={key} asChild className={style}>
+          <a href={href} target="_blank" rel="noopener">{content}</a>
+        </Menu.Item>;
+        return <div key={key} role="none">
+          {danger && <Menu.Separator className="my-1 h-px bg-border"/>}
+          <Menu.Item className={style+(danger?" text-destructive":"")} onSelect={()=>{
+            const button=trigger.current;
+            if(button) requestAnimationFrame(()=>onAction(key,button));
+          }}>{content}</Menu.Item>
+        </div>;
+      })}
+    </Menu.Content></Menu.Portal>
+  </Menu.Root>;
+}
+
 export function StaffCatalog({ locale, session, onExpired, photos }: { locale: Locale; session: Session; onExpired: () => void; photos?: Record<string, PhotoThumbnail[]> }) {
   const [poiParent, setPoiParent] = useState<Row>();
   const [editing, setEditing] = useState<Row>();
@@ -152,28 +197,12 @@ export function StaffCatalog({ locale, session, onExpired, photos }: { locale: L
             <TableCell>{localityKinds[row.kind] ? localityKinds[row.kind][locale === "fr" ? 0 : 1] : row.kind}</TableCell>
             <TableCell className="hidden sm:table-cell">{row.parent ?? "—"}</TableCell>
             <TableCell className="text-right">
-              {!row.archived && row.kind !== "country" && row.kind !== "department" &&
-                <Button variant="ghost" size="icon" className="size-10"
-                  title={text(locale,"Ajouter un lieu","Add a point of interest")}
-                  aria-label={text(locale,"Ajouter un lieu à ","Add a point of interest in ") + row.name}
-                  onClick={event => { trigger.current = event.currentTarget; setNotice(""); setPoiParent(row); }}>
-                  <Plus aria-hidden="true" />
-                </Button>}
-              {!row.archived && <Button variant="ghost" size="icon" className="size-10"
-                onClick={event => { trigger.current = event.currentTarget; setSource(undefined); setEditing(row); }}
-                aria-label={text(locale, "Modifier ", "Edit ") + row.name} title={text(locale, "Modifier", "Edit")}>
-                <Pencil aria-hidden="true" />
-              </Button>}
-              {publisher && row.kind !== "country" && <Button type="button" variant="ghost" size="icon" className="size-10"
-                onClick={() => { setFailure(""); setTarget(row); }}
-                aria-label={text(locale, row.archived ? "Rétablir " : "Archiver ", row.archived ? "Restore " : "Archive ") + row.name}
-                title={text(locale, row.archived ? "Rétablir" : "Archiver", row.archived ? "Restore" : "Archive")}>
-                {row.archived ? <ArchiveRestore aria-hidden="true" /> : <Archive aria-hidden="true" />}
-              </Button>}
-              <Button asChild variant="ghost" size="icon" className="size-10">
-                <a href={`/${locale}/places/${row.id}`} target="_blank" rel="noopener" title={text(locale, "Voir la fiche publique si publiée", "View the public record if published")}
-                  aria-label={text(locale, "Fiche publique de ", "Public record for ") + row.name}><ExternalLink aria-hidden="true" /></a>
-              </Button>
+              <CatalogActions row={row} locale={locale} publisher={publisher} onAction={(action,button)=>{
+                trigger.current=button;
+                if(action==="add"){ setNotice(""); setPoiParent(row); }
+                if(action==="edit"){ setSource(undefined); setEditing(row); }
+                if(action==="archive"){ setFailure(""); setTarget(row); }
+              }}/>
             </TableCell>
           </tr>)}
           {state === "loading" && <tr><td colSpan={4} className="p-4" role="status">
@@ -232,7 +261,7 @@ export function StaffCatalog({ locale, session, onExpired, photos }: { locale: L
             "Changes submitted to Contributions, under Needs review."));
         }} />}
     </StaffPanel>
-    <StaffPanel open={Boolean(target)} onOpenChange={open => { if (!open && !saving) setTarget(undefined); }} locale={locale}
+    <StaffPanel returnFocus={()=>trigger.current?.focus()} open={Boolean(target)} onOpenChange={open => { if (!open && !saving) setTarget(undefined); }} locale={locale}
       title={target?.archived ? text(locale, "Rétablir la fiche", "Restore record") : text(locale, "Archiver la fiche", "Archive record")}
       description={target?.name ?? ""}>
       <p className="mb-4 text-sm text-muted-foreground">{text(locale,

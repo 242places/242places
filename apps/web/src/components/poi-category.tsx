@@ -25,8 +25,7 @@ export function useCategories(locale: Locale, staff: boolean, enabled = true) {
   return items;
 }
 
-export function PoiCategory({ locale, value, change }: { locale: Locale; value?: string; change?: (value: string) => void }) {
-  const categories = useCategories(locale,false);
+export function PoiCategory({ locale, value, change, categories }: { categories:ReturnType<typeof useCategories>; locale: Locale; value?: string; change?: (value: string) => void }) {
   return <label className="grid gap-2">{text(locale,"Catégorie du lieu","Place category")}
     <select name="category" required className="min-h-11 rounded-md border bg-background px-3"
       value={value} onChange={change && (event => change(event.target.value))}>

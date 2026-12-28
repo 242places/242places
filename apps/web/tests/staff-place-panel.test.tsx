@@ -8,6 +8,53 @@ import { StaffPlacePanel } from "../src/components/moderation/place-draft.tsx";
 
 afterEach(cleanup);
 
+test("GPS is optional, paired and editable before a place correction", async context => {
+  const previous = globalThis.FormData;
+  globalThis.FormData = window.FormData;
+  context.after(() => { globalThis.FormData = previous; });
+  const submissions:Record<string,unknown>[] = [];
+  context.mock.method(globalThis,"fetch",async (path:string,init:RequestInit) => {
+    if(path==="/staff/poi-categories") return Response.json({items:[{code:"hotel",fr:"Hôtel",en:"Hotel"}]});
+    submissions.push(JSON.parse(String(init.body)));
+    return Response.json({id:"draft"},{status:201});
+  });
+  const user=userEvent.setup();
+  render(<QueryClientProvider client={new QueryClient({defaultOptions:{queries:{gcTime:0}}})}><StaffPlacePanel locale="fr" poi
+    record={{id:"point",name:"Hôtel test",revision:3,category:"hotel",parentId:"test",parent:"Bacongo",description:"Test",source:"Archives"}}
+    session={{member:{roles:["reviewer"]},csrfToken:"test"}} onExpired={()=>assert.fail()} onCreated={()=>{}} /></QueryClientProvider>);
+  assert.ok(screen.getByRole("button",{name:"Ouvrir la carte"}));
+  await user.type(screen.getByLabelText("Latitude"),"-4,3");
+  await user.click(screen.getByRole("button",{name:"Soumettre la modification"}));
+  assert.ok(screen.getByRole("alert"));
+  assert.equal(submissions.length,0);
+  await user.type(screen.getByLabelText("Longitude"),"15.25");
+  await user.selectOptions(screen.getByLabelText("Type de position"),"entrance");
+  await user.type(screen.getByLabelText("Adresse"),"12 rue Test");
+  await user.click(screen.getByRole("button",{name:"Soumettre la modification"}));
+  const body = submissions[0];
+  assert.deepEqual(body?.location,{latitude:-4.3,longitude:15.25,role:"entrance"});
+  assert.equal(body?.type,"edit-poi");
+  assert.equal(body?.baseRevision,3);
+  assert.equal(body?.address,"12 rue Test");
+});
+
+test("a publisher sees archive in the menu, but only restores and views an archived row",async context=>{
+  context.mock.method(globalThis,"fetch",async()=>Response.json({total:2,items:[
+    {id:"city",name:"Ville",kind:"commune",archived:false},{id:"old",name:"Ancienne",kind:"commune",archived:true}
+  ]}));
+  render(<StaffCatalog locale="fr" session={{member:{roles:["publisher"]},csrfToken:"test"}} onExpired={()=>assert.fail()}/>);
+  const user=userEvent.setup();
+  const menu=await screen.findByRole("button",{name:"Actions pour Ville"});
+  assert.ok(screen.getByRole("button",{name:"Rétablir Ancienne"}));
+  assert.ok(screen.getByRole("link",{name:"Fiche publique de Ancienne"}));
+  assert.equal(screen.queryByRole("button",{name:"Actions pour Ancienne"}),null);
+  menu.focus();
+  await user.keyboard("{Enter}");
+  assert.ok(await screen.findByRole("menuitem",{name:"Archiver"}));
+  await user.keyboard("{Escape}");
+  assert.equal(document.activeElement,menu);
+});
+
 test("catalogue creates an attached POI through the shared draft panel", async context => {
   const previous = globalThis.FormData;
   globalThis.FormData = window.FormData;
@@ -26,7 +73,9 @@ test("catalogue creates an attached POI through the shared draft panel", async c
   const client = new QueryClient({defaultOptions:{queries:{retry:false,gcTime:0}}});
   render(<QueryClientProvider client={client}><StaffCatalog locale="fr" session={{member:{roles:["reviewer"]},csrfToken:"test"}}
     onExpired={() => assert.fail("Session expired")} /></QueryClientProvider>);
-  await user.click(await screen.findByRole("button",{name:"Ajouter un lieu à Bacongo"}));
+  await user.click(await screen.findByRole("button",{name:"Actions pour Bacongo"}));
+  assert.equal(screen.queryByRole("menuitem",{name:"Archiver"}),null);
+  await user.click(await screen.findByRole("menuitem",{name:"Ajouter un lieu"}));
   assert.ok(screen.getByRole("dialog",{name:"Ajouter un lieu"}));
   assert.equal((screen.getByLabelText("Territoire de rattachement") as HTMLInputElement).value,"Bacongo");
   assert.equal(screen.queryByLabelText("Type de localité"),null);

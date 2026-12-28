@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { BookOpen, Tags, ChevronRight, Globe2, Inbox, LogOut, Plus, PanelLeft, ShieldCheck } from "lucide-react";
+import { BookOpen, MapPin, Tags, ChevronRight, Globe2, Inbox, LogOut, Plus, PanelLeft, ShieldCheck } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -17,6 +17,7 @@ import { proposalType, statusLabels, statusTone } from "./copy";
 import { ModerationSignIn } from "./sign-in";
 import { StaffAccessPanel } from "./staff-access";
 import { Categories } from "./categories";
+import { StaffPois } from "./staff-pois";
 import { StaffCatalog } from "./staff-catalog";
 import { StaffPlacePanel } from "./place-draft";
 import {
@@ -24,7 +25,7 @@ import {
   type Proposal, type ProposalSummary, type Session,
 } from "./api";
 
-type Section = "queue" | "categories" | "catalog" | "access";
+type Section = "pois" | "queue" | "categories" | "catalog" | "access";
 type LoadState<T> = { type: "pending" } | { type: "failed" } | { type: "loaded"; value: T };
 const pending = { type: "pending" } as const;
 const contributionViews = ["pending", "changes-requested", "resolved"] as const;
@@ -225,6 +226,7 @@ function Queue({ locale, session, onExpired }: { locale: Locale; session: Sessio
           draft.current = undefined;
           opener.current = addButton.current ?? undefined;
           setSelected(id);
+          setFilter("pending"); setQuery(""); setPage(1);
           reload();
         } else addButton.current?.focus();
       }}>
@@ -265,7 +267,7 @@ export function ModerationWorkspace({ locale, initialSession, cataloguePhotos }:
   const [section, setSection] = useState<Section>("queue");
   useEffect(() => {
     const current = new URLSearchParams(window.location.search).get("view");
-    if (current === "categories" || current === "catalog" || current === "access") setSection(current);
+    if (current === "pois" || current === "categories" || current === "catalog" || current === "access") setSection(current);
   }, []);
   const [version, setVersion] = useState(0);
   const [signOutError, setSignOutError] = useState(false);
@@ -306,6 +308,7 @@ export function ModerationWorkspace({ locale, initialSession, cataloguePhotos }:
   const navigation: { key: Section; icon: typeof Inbox; label: string }[] = [];
   if (review) navigation.push(
     { key: "queue", icon: Inbox, label: text(locale, "Contributions", "Contributions") },
+    { key:"pois",icon:MapPin,label:text(locale,"Lieux","Points of interest") },
     { key: "categories", icon: Tags, label: text(locale,"Catégories de lieux","Place categories") },
     { key: "catalog", icon: BookOpen, label: text(locale, "Catalogue", "Catalogue") },
   );
@@ -332,6 +335,7 @@ export function ModerationWorkspace({ locale, initialSession, cataloguePhotos }:
   }
   let content: ReactNode;
   if (visible.key === "access") content = <StaffAccessPanel locale={locale} session={session.value} onExpired={expire} />;
+  else if (visible.key === "pois") content = <StaffPois locale={locale} session={session.value} onExpired={expire} />;
   else if (visible.key === "categories") content = <Categories locale={locale} session={session.value} onExpired={expire} />;
   else if (visible.key === "catalog") content = <StaffCatalog locale={locale} session={session.value} onExpired={expire} photos={cataloguePhotos} />;
   else content = <Queue locale={locale} session={session.value} onExpired={expire} />;

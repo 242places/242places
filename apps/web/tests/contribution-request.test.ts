@@ -22,6 +22,11 @@ test("POI submissions carry a category and a parent, never a correction target",
   const body = contributionPayload(input);
   assert.equal(body?.parentId, id);
   assert.equal(body?.category, "hospital");
+  const details={latitude:"-4,3",longitude:"15.25",role:"entrance" as const,address:" 12 rue Test ",secondaryCategories:["clinic"]};
+  assert.deepEqual(contributionPayload({...input,details}),{...body,address:"12 rue Test",secondaryCategories:["clinic"],
+    location:{latitude:-4.3,longitude:15.25,role:"entrance"}});
+  assert.equal(contributionPayload({...input,details:{...details,longitude:""}}),undefined);
+  assert.equal(contributionPayload({...input,place:{...draft.place!,resource:"countries"}}),undefined);
   assert.equal(body?.placeId, undefined);
   assert.equal(contributionPayload({ ...input, category: "" }), undefined);
 });

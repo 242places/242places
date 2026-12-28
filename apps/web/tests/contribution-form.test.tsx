@@ -29,6 +29,26 @@ const receipt = {
   trackingToken: "example-token-for-tests".padEnd(43, "0"),
 };
 
+test("public review shows the address, secondary category and optional point before sending",async()=>{
+  const client=new QueryClient({defaultOptions:{queries:{gcTime:0}}});
+  globalThis.fetch=async()=>Response.json({data:[{code:"hotel",fr:"Hôtel",en:"Hotel"},{code:"restaurant",fr:"Restaurant",en:"Restaurant"}]});
+  render(<QueryClientProvider client={client}><ContributionForm locale="fr" initialPlace={place} initialType="new-poi"/></QueryClientProvider>);
+  const user=userEvent.setup();
+  await user.selectOptions(screen.getByRole("combobox",{name:"Catégorie du lieu"}),"hotel");
+  await user.selectOptions(screen.getByRole("combobox",{name:"Catégories secondaires"}),"restaurant");
+  await user.type(screen.getByLabelText("Nom du lieu"),"Test");
+  await user.type(screen.getByLabelText("Source"),"Relevé");
+  await user.type(screen.getByLabelText("Précisions"),"Test");
+  await user.type(screen.getByLabelText("Adresse"),"Rue du test");
+  await user.type(screen.getByLabelText("Latitude"),"-4,3");
+  await user.type(screen.getByLabelText("Longitude"),"15.2");
+  await user.click(screen.getByRole("checkbox"));
+  await user.click(screen.getByRole("button",{name:"Continuer"}));
+  assert.ok(screen.getByText("Hôtel, Restaurant"));
+  assert.ok(screen.getByText("Rue du test"));
+  assert.ok(screen.getByText("-4,3 · 15.2 · Centre"));
+});
+
 test("the context distinguishes places in same-named territories", () => {
   const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } });
   render(

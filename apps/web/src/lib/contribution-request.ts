@@ -1,3 +1,5 @@
+import { poiDetails, type PointFields, type PoiDetails } from "./poi-details.ts";
+
 export type ContributionType = "correction" | "new-place" | "new-poi" | "observation" | "duplicate";
 
 export type ContributionPlace = {
@@ -8,6 +10,7 @@ export type ContributionPlace = {
 };
 
 export type ContributionDraft = {
+  details?: PointFields;
   type: ContributionType;
   category?: string;
   place?: ContributionPlace;
@@ -20,7 +23,7 @@ export type ContributionDraft = {
 
 type Submission = { body: string; key: string };
 
-type Payload = {
+type Payload = PoiDetails & {
   type: ContributionType;
   category?: string;
   placeId?: string;
@@ -41,11 +44,12 @@ export function contributionPayload(draft: ContributionDraft): Payload | undefin
   const title = draft.title.trim();
   const description = draft.description.trim();
   const source = draft.source.trim();
-  if (type === "new-poi" && !draft.category) return;
+  const details = type === "new-poi" && draft.details ? poiDetails(draft.details) : {};
+  if (type === "new-poi" && (!draft.category || !details || ["countries","departments"].includes(place?.resource ?? ""))) return;
   if (!place || !title || !description || !source || !permission) return;
   return {
     type,
-    ...(type === "new-poi" ? {category: draft.category} : {}),
+    ...(type === "new-poi" ? {category: draft.category,...details} : {}),
     ...(type === "new-place" || type === "new-poi" ? { parentId: place.id } : { placeId: place.id }),
     title,
     description,

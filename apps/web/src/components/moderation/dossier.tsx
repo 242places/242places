@@ -154,7 +154,7 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPh
         </span>
         <h1 className="mt-3 text-balance text-lg font-semibold tracking-tight">{proposal.title}</h1>
         {proposal.category && <p className="mt-2 text-sm text-muted-foreground">
-          {categories.find(([code]) => code === proposal.category)?.[locale === "fr" ? 1 : 2] ?? proposal.category}
+          {[proposal.category,...(proposal.secondaryCategories ?? [])].map(code=>categories.find(row=>row[0]===code)?.[locale==="fr"?1:2] ?? code).join(" · ")}
           {proposal.baseRevision && text(locale, " · Révision ", " · Revision ") + proposal.baseRevision}
         </p>}
         {proposal.placeKind && proposal.placeKind in localityKinds && <p className="mt-2 text-sm text-muted-foreground">
@@ -220,9 +220,13 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPh
           ) : <p className="wrap-anywhere">{proposal.source}</p>}
           <p className="text-muted-foreground">{license}</p>
         </section>
-        {map && (
+        {proposal.observationDate && <p>{text(locale,"Date d’observation","Observation date")} · {proposal.observationDate}</p>}
+        {proposal.address && <p className="wrap-anywhere">{text(locale,"Adresse","Address")} · {proposal.address}</p>}
+        {map && proposal.location && (
           <section className="space-y-1">
             <h3 className="font-semibold">{text(locale, "Localisation", "Location")}</h3>
+            <p>{proposal.location.latitude}, {proposal.location.longitude}
+              {proposal.location.role && " · "+(proposal.location.role==="entrance"?text(locale,"Entrée","Entrance"):"Centre")}</p>
             <a className="underline" href={map} rel="noreferrer" target="_blank">
               {text(locale, "Voir sur OpenStreetMap", "View on OpenStreetMap")}
             </a>

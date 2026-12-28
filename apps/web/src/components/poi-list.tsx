@@ -23,7 +23,7 @@ export function PoiList({ locale, items, parent, photos = {}, categories = [], c
   const [category, setCategory] = useState("");
   const [count, setCount] = useState(pageSize);
   const needle = fold(query.trim());
-  const results = items.filter(row => (!category || row.category === category) && fold(row.name).includes(needle));
+  const results = items.filter(row => (!category || row.category === category || row.secondaryCategories?.includes(category)) && fold(row.name).includes(needle));
   return <section className="mt-10 space-y-4 border-t pt-6" aria-labelledby="poi-title">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 id="poi-title">{text(locale, "Lieux et établissements", "Points of interest")}</h2>
@@ -54,9 +54,10 @@ export function PoiList({ locale, items, parent, photos = {}, categories = [], c
             if (!event.repeat) event.currentTarget.click();
           }
         }}>{item.name}
-        <small className="ml-3 text-muted-foreground">{categories.find(c => c.code === item.category)?.[locale]}</small>
+        <small className="ml-3 text-muted-foreground">{[item.category,...(item.secondaryCategories ?? [])].map(code=>categories.find(c=>c.code===code)?.[locale] ?? code).join(" · ")}</small>
       </summary>
       {photos[item.id]?.length ? <PlaceGallery photos={photos[item.id]!} locale={locale} placeName={item.name} /> : null}
+      {item.address && <p className="break-words text-sm">{item.address}</p>}
       {item.position && <p className="text-sm">
         {item.position.role === "entrance" ? text(locale,"Entrée","Entrance") : text(locale,"Centre","Centre")}
         {" · "}{item.position.latitude}, {item.position.longitude} · {item.position.credit}
