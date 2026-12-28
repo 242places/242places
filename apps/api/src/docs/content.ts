@@ -3,8 +3,8 @@ export type Locale = 'fr' | 'en';
 export interface Section { id: string; title: string; html: string }
 export interface Chapter { slug: string; title: string; description: string; sections: Section[]; api?: boolean }
 export const resources = [
-  ['pois', 'Points d’intérêt', 'Points of interest'], ['poi-categories', 'Catégories de lieux', 'POI categories'],
-  ['congo', 'République du Congo', 'Republic of the Congo'], ['discovery', 'Lieux du Congo', 'Congo places'],
+  ['pois', 'Lieux', 'Points of interest'], ['poi-categories', 'Catégories de lieux', 'POI categories'],
+  ['congo', 'République du Congo', 'Republic of the Congo'], ['discovery', 'Localités', 'Localities'],
   ['countries', 'Pays', 'Countries'], ['departments', 'Départements', 'Departments'],
   ['communes', 'Communes', 'Communes'], ['districts', 'Districts', 'Districts'],
   ['arrondissements', 'Arrondissements', 'Arrondissements'],
@@ -16,12 +16,12 @@ export const resources = [
 
 const section = (id: string, title: string, html: string): Section => ({ id, title, html });
 const usage: Record<string, [string, string]> = {
-  pois: ['Filtrez par administrativeId et category. Le périmètre descendants inclut le parent. direct se limite au parent.', 'Filter by administrativeId and category. The default descendants scope includes the parent. Use direct for that parent only.'],
+  pois: ['Recherchez un lieu par nom ou catégorie avec q. Utilisez l’UUID de la localité trouvé via /v1/search comme administrativeId. Le périmètre descendants inclut la localité et ses subdivisions. direct se limite à la localité.', 'Search by name or category with q. Use a locality UUID from /v1/search as administrativeId. The default descendants scope includes the locality and its subdivisions. Use direct for that locality only.'],
   'poi-categories': ['Codes et libellés bilingues de cette édition.', 'Codes and bilingual names in this edition.'],
-  congo: ['Point d’entrée du référentiel Congo-Brazzaville (CG / COG). Utilisez les collections de départements et la recherche de lieux sans sélectionner un autre pays.', 'Entry point for the Congo-Brazzaville reference (CG / COG). Use the departments and place search without selecting another country.'],
-  discovery: ['Recherchez par nom, catégorie ou territoire parent. Chaque résultat conserve son type et ses ancêtres ; les limites géographiques ne sont pas disponibles.', 'Search by name, category or parent territory. Each result retains its type and ancestors; geographic boundaries are unavailable.'],
+  congo: ['Point d’entrée du référentiel Congo-Brazzaville (CG / COG). Utilisez les collections de départements et la recherche de localités sans sélectionner un autre pays.', 'Entry point for the Congo-Brazzaville reference (CG / COG). Use the departments and locality search without selecting another country.'],
+  discovery: ['Recherchez une localité par nom, type ou parent. Utilisez /v1/pois pour les lieux. Chaque résultat conserve son type et ses ancêtres ; les limites géographiques ne sont pas disponibles.', 'Search localities by name, type or parent. Use /v1/pois for points of interest. Each result retains its type and ancestors; geographic boundaries are unavailable.'],
   countries: ['Le référentiel couvre un pays : la République du Congo, identifiée par les codes CG et COG. Retrouvez ses départements à partir de son UUID.', 'The reference covers one country: the Republic of the Congo, identified by CG and COG. Retrieve its departments using its UUID.'],
-  departments: ['Les départements sont rattachés au pays. Un département et une commune homonymes restent deux lieux distincts ; utilisez la catégorie adaptée à votre formulaire.', 'Departments belong to the country. A department and a commune sharing a name are distinct places; choose the category your form needs.'],
+  departments: ['Les départements sont rattachés au pays. Un département et une commune homonymes restent deux localités distinctes ; utilisez la catégorie adaptée à votre formulaire.', 'Departments belong to the country. A department and a commune sharing a name are distinct localities; choose the category your form needs.'],
   communes: ['Pour le champ « ville » de votre formulaire, commencez ici. À partir de l’UUID d’une commune, chargez ses arrondissements ou tous ses quartiers connus.', 'Start here for your form’s city field. Use a commune’s UUID to load its arrondissements or all its known neighborhoods.'],
   districts: ['Les districts sont rattachés à un département. Ils permettent de retrouver les communautés et les villages documentés sur leur territoire.', 'Districts belong to a department. Use them to retrieve documented communities and villages within their territory.'],
   arrondissements: ['Un arrondissement dépend d’une commune. Sélectionnez d’abord la ville, puis son arrondissement, pour retrouver les quartiers qui lui sont rattachés.', 'An arrondissement belongs to a commune. Select the city, then its arrondissement, to retrieve the neighborhoods attached to it.'],
@@ -65,11 +65,14 @@ const city = data.find(place =&gt; place.name === 'Brazzaville');</code></pre><p
 GET /v1/arrondissements/{id}/neighborhoods
 GET /v1/communes/{id}/neighborhoods</code></pre><p>${fr ? 'La dernière route inclut tous les quartiers connus de la commune, même ceux sans arrondissement documenté. Réinitialisez les sélections dépendantes lorsque la ville change.' : 'The last route includes all known neighborhoods in the commune, even those without a documented arrondissement. Reset dependent selections when the city changes.'}</p><p>${link('model', fr ? 'Comprendre les relations' : 'Understand the relationships')}</p>`),
     ] },
-    { slug: 'model', title: fr ? 'Lieux et relations' : 'Places and relationships', description: fr
-      ? 'Recherchez un lieu par son nom et utilisez son UUID pour retrouver sa fiche.' : 'Search for a place by name and use its UUID to retrieve its record.', sections: [
+    { slug: 'model', title: fr ? 'Localités et lieux' : 'Localities and points of interest', description: fr
+      ? 'Trouvez une localité, puis les lieux qui s’y trouvent.' : 'Find a locality and the points of interest within it.', sections: [
       section('identities', fr ? 'Identifiants stables' : 'Stable identifiers', fr
-        ? '<p>Chaque lieu possède un UUID stable et un nom lisible. Conservez cet UUID dans votre base. Un département et une commune peuvent porter le même nom tout en ayant deux identités distinctes.</p>'
-        : '<p>Each place has a stable UUID and a readable name. Store the UUID in your database. A department and a commune may share a name while remaining two distinct identities.</p>'),
+        ? '<p>Chaque localité possède un UUID stable et un nom lisible. Conservez cet UUID dans votre base. Un département et une commune peuvent porter le même nom tout en ayant deux identités distinctes.</p>'
+        : '<p>Each locality has a stable UUID and a readable name. Store the UUID in your database. A department and a commune may share a name while remaining two distinct identities.</p>'),
+      section('pois', fr ? 'Chercher un lieu dans une localité' : 'Find points of interest in a locality', fr
+        ? '<p>Pour trouver les hôtels de Brazzaville, cherchez la commune avec <code>/v1/search</code>. Sa fiche est disponible sur <code>/v1/places/{id}</code>. Utilisez son identifiant comme <code>administrativeId</code> pour inclure les arrondissements et quartiers de la commune.</p><pre><code>GET /v1/search?q=Brazzaville&amp;resource=communes\nGET /v1/pois?administrativeId=be83c679-2667-4935-9dad-0f63456298ad&amp;category=hotel</code></pre><p>Les codes proviennent de <code>/v1/poi-categories</code>. Chaque lieu a sa propre fiche <code>/v1/pois/{id}</code>. Une liste vide signifie qu’aucun lieu correspondant n’est publié dans cette édition.</p>'
+        : '<p>To find hotels in Brazzaville, look up the commune with <code>/v1/search</code>. Its record is available at <code>/v1/places/{id}</code>. Use its ID as <code>administrativeId</code> to include its arrondissements and neighborhoods.</p><pre><code>GET /v1/search?q=Brazzaville&amp;resource=communes\nGET /v1/pois?administrativeId=be83c679-2667-4935-9dad-0f63456298ad&amp;category=hotel</code></pre><p>Codes come from <code>/v1/poi-categories</code>. Each point of interest has its own record at <code>/v1/pois/{id}</code>. An empty list means this edition has no matching published points of interest.</p>'),
       section('parents', fr ? 'Un parent réel' : 'A documented parent', fr
         ? '<p>Les relations suivent les sources. Un quartier peut être rattaché directement à une commune, à un arrondissement ou à une communauté. Les autres champs de parent valent <code>null</code>. Un filtre de parent direct sélectionne cette relation exacte ; une route de relation peut inclure les descendants documentés.</p>'
         : '<p>Relationships follow the sources. A neighborhood may belong directly to a commune, an arrondissement or a community. Other parent fields are <code>null</code>. A direct-parent filter selects that exact relationship; a relationship route can include documented descendants.</p>'),

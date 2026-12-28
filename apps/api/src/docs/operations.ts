@@ -15,8 +15,8 @@ export interface ReferenceOperation {
 }
 
 const singular: Record<string, [string, string]> = {
-  pois: ['un point d’intérêt','a point of interest'], 'poi-categories': ['une catégorie','a category'],
-  discovery: ['un lieu', 'a place'],
+  pois: ['un lieu','a point of interest'], 'poi-categories': ['une catégorie','a category'],
+  discovery: ['une localité', 'a locality'],
   countries: ['un pays', 'a country'], departments: ['un département', 'a department'],
   communes: ['une commune', 'a commune'], districts: ['un district', 'a district'],
   arrondissements: ['un arrondissement', 'an arrondissement'],
@@ -62,7 +62,7 @@ function operationExample(catalog: GeographicCatalog, operation: ReferenceOperat
   if (operation.group === 'poi-categories') return { response: {data:publishedPois(catalog).categories, meta:meta(catalog)} };
   if (operation.group === 'pois') {
     if (operation.slug === 'list') return {response:poiPage(catalog)};
-    const data = publishedPois(catalog).pois[0];
+    const data = poiPage(catalog,{limit:1}).data[0];
     return data ? {id:data.id,response:{data,meta:meta(catalog)}} : {response:undefined};
   }
   if (operation.path === '/v1/congo') return { response: { data: catalog.resources.countries[0], meta: meta(catalog) } };

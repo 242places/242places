@@ -25,21 +25,48 @@ test('published POIs respect ancestry, categories, pagination and legacy rollbac
   const app = await buildApp({catalog:await loadCatalog(),editionSource:{async current(){return active},async get(){return active}}});
   t.after(()=>app.close());
   const list = '/v1/pois?administrativeId=';
+  const result = {...poi, locality:{name:'Bacongo',resource:'arrondissements'}, categoryLabel:{fr:'Marché',en:'Market'}};
   const first = await app.inject(list+city+'&scope=descendants&q=marche&category=market');
   assert.equal(first.statusCode,200);
-  assert.deepEqual(first.json().data,[poi]);
-  assert.deepEqual((await app.inject(list+city+'&category=hotel')).json().data,[poi]);
+  assert.deepEqual(first.json().data,[result]);
+  assert.deepEqual((await app.inject(list+city+'&category=hotel')).json().data,[result]);
   assert.deepEqual((await app.inject(list+city+'&scope=direct')).json().data,[]);
-  assert.deepEqual((await app.inject(list+district+'&scope=direct')).json().data,[poi]);
+  assert.deepEqual((await app.inject(list+district+'&scope=direct')).json().data,[result]);
   assert.deepEqual((await app.inject(list+other)).json().data,[]);
   assert.deepEqual((await app.inject(list+city+'&category=clinic')).json().data,[]);
   assert.deepEqual((await app.inject('/v1/pois?offset=1')).json().data,[]);
   assert.equal((await app.inject('/v1/pois?limit=101')).statusCode,400);
   assert.equal((await app.inject('/v1/poi-categories')).json().data[0].fr,'Marché');
-  assert.deepEqual((await app.inject('/v1/pois/'+poi.id)).json().data,poi);
+  assert.deepEqual((await app.inject('/v1/pois/'+poi.id)).json().data,result);
+  for (const q of ['HOTEL','hôtel','market']) {
+    assert.deepEqual((await app.inject(list+city+'&q='+encodeURIComponent(q))).json().data,[result]);
+    assert.deepEqual((await app.inject(list+other+'&q='+encodeURIComponent(q))).json().data,[]);
+  }
+  assert.equal((await app.inject('/v1/search?q=Marche%20test')).json().meta.total,0);
+  const example = (await app.inject('/docs/fr/pois/get/openapi.json')).json();
+  assert.deepEqual(example.paths['/v1/pois/{id}'].get.responses[200].content['application/json'].example.data,result);
   active=make(false);
   const empty = (await app.inject(list+city)).json();
   assert.deepEqual(empty.data,[]);
   assert.equal(empty.meta.datasetVersion,'previous');
   assert.equal((await app.inject('/v1/pois/'+poi.id)).statusCode,404);
+});
+
+test('API guides and OpenAPI distinguish administrative localities from places', async t => {
+  const app = await buildApp();
+  t.after(()=>app.close());
+  const paths = (await app.inject('/openapi.json')).json().paths;
+  assert.match(paths['/v1/search'].get.summary,/localities/i);
+  assert.match(paths['/v1/places/{id}'].get.summary,/locality/i);
+  for (const language of ['fr','en']) {
+    const guide = await app.inject('/docs/'+language+'/model');
+    assert.match(guide.body,/\/v1\/search\?q=Brazzaville/);
+    assert.match(guide.body,/\/v1\/pois\?administrativeId=/);
+    const spec = (await app.inject('/docs/'+language+'/pois/list/openapi.json')).json();
+    const params = Object.fromEntries(spec.paths['/v1/pois'].get.parameters.map((p:{name:string;description:string})=>[p.name,p.description]));
+    assert.match(params.scope,/direct/);
+    assert.match(params.category,/second/i);
+    assert.match(params.administrativeId,/localit/i);
+    assert.match(params.q,/cat.g/i);
+  }
 });

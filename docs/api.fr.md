@@ -1,10 +1,12 @@
 # API HTTP
 
-## Lieux et établissements
+## Localités et lieux
+
+Une **localité** est une unité administrative, par exemple une commune ou un quartier. Un **lieu** est un point d’intérêt, par exemple un hôtel ou un marché. Cherchez d’abord la commune avec `GET /v1/search?q=Brazzaville&resource=communes`, puis passez son `id` au filtre `administrativeId` de `/v1/pois`. Chaque résultat affiche sa localité directe dans `locality` (nom et type) et sa catégorie principale dans `categoryLabel` (fr et en).
 
 Le filtre de catégorie recherche les catégories principales et secondaires. Les fiches peuvent comporter `secondaryCategories`, `address` et `position` (latitude, longitude, rôle et crédit). N’affichez aucun repère si la position manque. Le rôle désigne l’entrée (`entrance`) ou le centre (`centre`).
 
-`GET /v1/poi-categories` donne les catégories bilingues de l’édition. `GET /v1/pois?administrativeId=be83c679-2667-4935-9dad-0f63456298ad&category=market&scope=descendants` recherche les marchés de la commune de Brazzaville et de ses descendants. Choisissez `scope=direct` pour la seule unité. Filtrez par nom avec `q`. La pagination utilise `offset` et `limit` (50 par défaut, 100 au plus). Recommencez à zéro si `meta.datasetVersion` change. Utilisez `GET /v1/pois/{id}` pour une fiche. Les anciennes éditions ne contiennent aucun établissement. En l’absence de référentiel dans l’édition, l’API propose six catégories par défaut. La couverture reste partielle.
+`GET /v1/poi-categories` donne les catégories bilingues de l’édition. `GET /v1/pois?administrativeId=be83c679-2667-4935-9dad-0f63456298ad&category=market&scope=descendants` recherche les marchés de la commune de Brazzaville et de ses descendants. Choisissez `scope=direct` pour la seule unité. Le paramètre `q` recherche le nom, le code ou le libellé français ou anglais des catégories, sans distinction de casse ni d’accents. La pagination utilise `offset` et `limit` (50 par défaut, 100 au plus). Recommencez à zéro si `meta.datasetVersion` change. Utilisez `GET /v1/pois/{id}` pour une fiche. Les anciennes éditions ne contiennent aucun établissement. En l’absence de référentiel dans l’édition, l’API propose six catégories par défaut. La couverture reste partielle.
 
 [English](api.md) · [Accueil](../README.fr.md) · [Architecture](architecture.fr.md)
 
@@ -50,7 +52,7 @@ Consultez l’[intégration Fastify officielle](https://scalar.com/products/api-
 
 ## Explorer le Congo
 
-L’entrée publique est `GET /v1/congo`, qui retourne la République du Congo (CG/COG). `GET /v1/search?q=Bacongo&resource=arrondissements` recherche dans les lieux répertoriés avec leurs ancêtres ordonnés. Le paramètre `parent` limite la recherche à un territoire ; `direct=true` sélectionne uniquement ses enfants immédiats. Utilisez `limit` et `offset` pour la pagination. `GET /v1/places/{id}` retourne un lieu typé et ses ancêtres.
+L’entrée publique est `GET /v1/congo`, qui retourne la République du Congo (CG/COG). `GET /v1/search?q=Bacongo&resource=arrondissements` recherche dans les localités répertoriées avec leurs ancêtres ordonnés. Le paramètre `parent` limite la recherche à un territoire ; `direct=true` sélectionne uniquement ses enfants immédiats. Utilisez `limit` et `offset` pour la pagination. `GET /v1/places/{id}` retourne une localité typée et ses ancêtres.
 
 Les collections, détails et relations depuis un pays restent des routes de compatibilité, dépréciées dans OpenAPI et absentes de la navigation principale. Elles ne proposent aucun autre pays. Pour une nouvelle intégration, préférez `/v1/congo` et la collection des départements. Voir [le guide du site](website.fr.md) pour l’explorateur public et le partage du référentiel.
 
