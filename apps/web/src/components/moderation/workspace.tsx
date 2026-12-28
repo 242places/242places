@@ -12,7 +12,7 @@ import { ContributionDossier } from "./dossier";
 import { ProposalPhotoStack } from "./photo-stack";
 import { StaffPanel, TablePagination, TableSearch, TableViews } from "./table-tools";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Loading, LoadError } from "./table-tools";
 import { proposalType, statusLabels, statusTone } from "./copy";
 import { ModerationSignIn } from "./sign-in";
 import { StaffAccessPanel } from "./staff-access";
@@ -31,19 +31,7 @@ const pending = { type: "pending" } as const;
 const contributionViews = ["pending", "changes-requested", "resolved"] as const;
 const isExpired = (error: unknown) => error instanceof ModerationError && error.status === 401;
 
-function Loading({ locale }: { locale: Locale }) {
-  return <div className="space-y-3 p-4" role="status">
-    <span className="sr-only">{text(locale, "Chargement…", "Loading…")}</span>
-    <Skeleton className="h-7 w-full" /><Skeleton className="h-7 w-3/4" /><Skeleton className="h-7 w-full" />
-  </div>;
-}
 
-function LoadError({ locale, retry }: { locale: Locale; retry: () => void }) {
-  return <div className="space-y-3 p-5">
-    <p role="alert" className="text-sm">{text(locale, "Impossible de charger les données.", "Could not load the data.")}</p>
-    <Button variant="outline" onClick={retry}>{text(locale, "Réessayer", "Try again")}</Button>
-  </div>;
-}
 
 function Dossier({ locale, id, session, onDecided, onExpired }: {
   locale: Locale;
@@ -182,7 +170,7 @@ function Queue({ locale, session, onExpired }: { locale: Locale; session: Sessio
           {items.map(item => <tr key={item.id} className="hover:bg-muted/40">
             <TableCell className="wrap-anywhere font-medium">
               <div className="flex items-center gap-2">
-                <ProposalPhotoStack id={item.id} slots={item.photoSlots} />
+                <ProposalPhotoStack locale={locale} name={item.title} id={item.id} slots={item.photoSlots} />
                 <div className="min-w-0">{item.title}<span className="mt-1 block text-xs font-normal text-muted-foreground md:hidden">{proposalType(locale, item.type)}</span></div>
               </div>
             </TableCell>
@@ -325,7 +313,7 @@ export function ModerationWorkspace({ locale, initialSession, cataloguePhotos }:
   function nav(mobile = false) {
     return <nav aria-label={text(locale, "Navigation du back-office", "Back office navigation")} className="grid gap-1">
       {navigation.map(({ key, icon: Icon, label }) => {
-        const button = <Button variant="ghost" className="min-h-10 w-full justify-start gap-2.5 whitespace-normal text-left aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
+        const button = <Button variant="ghost" className="h-auto min-h-10 w-full justify-start gap-2.5 whitespace-normal leading-5 text-left aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
           aria-current={key === visible.key ? "page" : undefined} onClick={() => select(key)}>
           <Icon aria-hidden="true" />{label}
         </Button>;
@@ -335,7 +323,7 @@ export function ModerationWorkspace({ locale, initialSession, cataloguePhotos }:
   }
   let content: ReactNode;
   if (visible.key === "access") content = <StaffAccessPanel locale={locale} session={session.value} onExpired={expire} />;
-  else if (visible.key === "pois") content = <StaffPois locale={locale} session={session.value} onExpired={expire} />;
+  else if (visible.key === "pois") content = <StaffPois photos={cataloguePhotos} locale={locale} session={session.value} onExpired={expire} />;
   else if (visible.key === "categories") content = <Categories locale={locale} session={session.value} onExpired={expire} />;
   else if (visible.key === "catalog") content = <StaffCatalog locale={locale} session={session.value} onExpired={expire} photos={cataloguePhotos} />;
   else content = <Queue locale={locale} session={session.value} onExpired={expire} />;

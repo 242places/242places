@@ -6,6 +6,7 @@ import { ImagePlus, ImageOff, ChevronLeft, ChevronRight, X } from "lucide-react"
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from "./ui/empty";
 import { Button } from "./ui/button";
 import type { PlacePhoto } from "../lib/place-photo";
+type GalleryPhoto = Pick<PlacePhoto,"id"|"src"|"caption"> & Partial<PlacePhoto>;
 type Locale = "fr" | "en";
 function Photo({
   photo,
@@ -14,7 +15,7 @@ function Photo({
   eager = false,
   sizes,
 }: {
-  photo: PlacePhoto;
+  photo: GalleryPhoto;
   locale: Locale;
   large?: boolean;
   eager?: boolean;
@@ -49,8 +50,10 @@ export function PlaceGallery({
   locale,
   placeName,
   contributionHref,
+  trigger,
 }: {
-  photos: PlacePhoto[];
+  photos: GalleryPhoto[];
+  trigger?: React.ReactNode;
   locale: Locale;
   placeName: string;
   contributionHref?: string;
@@ -115,7 +118,9 @@ export function PlaceGallery({
     );
   }
   return (
-    <section className="place-gallery" aria-label={title} data-reveal>
+    <>
+    {trigger ? <button type="button" className="shrink-0 rounded-md focus-visible:ring-2 focus-visible:ring-ring" aria-label={title}
+      onClick={event => open(0,event.currentTarget)}>{trigger}</button> : <section className="place-gallery" aria-label={title} data-reveal>
       <div className="gallery-mosaic" data-count={Math.min(photos.length, 4)}>
         {tile(0)}
         {photos.length > 1 && tile(1)}
@@ -152,6 +157,7 @@ export function PlaceGallery({
           </div>
         )}
       </div>
+    </section>}
       <Dialog.Root
         open={index !== null}
         onOpenChange={(open) => {
@@ -211,17 +217,17 @@ export function PlaceGallery({
               <p>{active.caption[locale]}</p>
               <div>
                 <span>{active.author}</span>
-                <a href={active.sourceUrl} target="_blank" rel="noreferrer">
+                {active.sourceUrl && <a href={active.sourceUrl} target="_blank" rel="noreferrer">
                   Source
-                </a>
-                <a href={active.licenseUrl} target="_blank" rel="noreferrer">
+                </a>}
+                {active.licenseUrl && <a href={active.licenseUrl} target="_blank" rel="noreferrer">
                   {active.license}
-                </a>
+                </a>}
               </div>
             </footer>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-    </section>
+    </>
   );
 }

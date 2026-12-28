@@ -37,7 +37,7 @@ export function PoiFields({locale,fields,change,category,categories}:{
       <Input maxLength={300} value={fields.address} onChange={e=>change({...fields,address:e.target.value})}
         placeholder={text(locale,"Rue, numéro ou repère (facultatif)","Street, number or landmark (optional)")}/>
     </label>
-    <fieldset className="grid min-w-0 gap-3 rounded-lg border p-3">
+    <fieldset className="grid min-w-0 gap-3 rounded-lg border border-border p-3">
       <legend className="px-1 font-medium">{text(locale,"Localisation GPS (facultative)","GPS location (optional)")}</legend>
       <div className="grid min-w-0 grid-cols-2 gap-3">
         {(["latitude","longitude"] as const).map(key=><label key={key} className="grid min-w-0 gap-1">

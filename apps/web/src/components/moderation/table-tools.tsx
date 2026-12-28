@@ -7,6 +7,50 @@ import { Input } from "@/components/ui/input";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { text, type Locale } from "@/lib/i18n";
 
+import { Skeleton } from "@/components/ui/skeleton";
+import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from "@/components/ui/empty";
+import { Table } from "@/components/ui/table";
+
+export function Loading({ locale }: { locale: Locale }) {
+  return <div className="space-y-3 p-4" role="status">
+    <span className="sr-only">{text(locale, "Chargement…", "Loading…")}</span>
+    <Skeleton className="h-7 w-full" /><Skeleton className="h-7 w-3/4" /><Skeleton className="h-7 w-full" />
+  </div>;
+}
+
+export function LoadError({ locale, retry }: { locale: Locale; retry: () => void }) {
+  return <div className="space-y-3 p-5">
+    <p role="alert" className="text-sm">{text(locale, "Impossible de charger les données.", "Could not load the data.")}</p>
+    <Button variant="outline" onClick={retry}>{text(locale, "Réessayer", "Try again")}</Button>
+  </div>;
+}
+
+export function StaffTable({ locale, title, toolbar, headings, columns, children, total, page,
+  onPage, empty, query, clear, failed, retry }: {
+  locale: Locale; title: string; toolbar: ReactNode; headings: ReactNode; columns: number;
+  children: ReactNode; total?: number; page: number; onPage: (page: number) => void;
+  empty: string; query: string; clear: () => void; failed: boolean; retry: () => void;
+}) {
+  return <div className="overflow-hidden rounded-lg border border-border">
+    <div className="flex flex-wrap items-center gap-2 p-3 max-sm:[&>label]:basis-full">{toolbar}</div>
+    <Table aria-label={title}>
+      <thead className="border-y border-border bg-muted/50"><tr>{headings}</tr></thead>
+      <tbody className="divide-y divide-border">
+        {total ? children : <tr><td colSpan={columns}>
+          {failed ? <LoadError locale={locale} retry={retry} /> : total === undefined ? <Loading locale={locale} /> :
+            <Empty className="p-7"><EmptyHeader>
+              <EmptyTitle>{query.trim() ? text(locale,"Aucun résultat","No results") : empty}</EmptyTitle>
+              {query.trim() && <EmptyDescription>{text(locale,"Essayez un autre mot ou effacez la recherche.","Try another term or clear the search.")}</EmptyDescription>}
+            </EmptyHeader>
+            {query.trim() && <Button variant="outline" onClick={clear}>{text(locale,"Effacer la recherche","Clear search")}</Button>}
+            </Empty>}
+        </td></tr>}
+      </tbody>
+    </Table>
+    {!!total && <TablePagination locale={locale} page={page} pageSize={12} total={total} onPage={onPage} />}
+  </div>;
+}
+
 export function TableViews<Value extends string>({ label, options, value, onChange }: {
   label: string; options: readonly { value: Value; label: string }[]; value: Value; onChange: (next: Value) => void;
 }) {

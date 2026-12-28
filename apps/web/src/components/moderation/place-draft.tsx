@@ -18,8 +18,16 @@ import { poiDetails, pointFields, type PoiDetails } from "@/lib/poi-details";
 import { gpsError, PoiFields } from "../poi-details";
 import { ContributionDate } from "../contribution-date";
 
+export function resetReviewFilters() {
+  // A newly submitted draft belongs to the pending queue, even after reviewing another record.
+  const url = new URL(window.location.href);
+  for (const key of ["review","rq","rp"]) url.searchParams.delete(key);
+  window.history.replaceState(window.history.state,"",url);
+}
+
 export type PoiRecord = PoiDetails & {
   id:string; name:string; revision:number; parentId:string; parent:string;
+  photos?: {id:string;slot:number}[];
   category:string; source:string; description:string; observationDate?:string;
 };
 
@@ -105,10 +113,7 @@ export function StaffPlacePanel({ record, locale, session, onExpired, onCreated,
       if (!response.ok) throw new Error("Could not save the draft");
       const body = await response.json() as { id?: unknown };
       if (typeof body.id !== "string" || !body.id) throw new Error("Invalid draft response");
-      // A newly submitted draft belongs to the pending queue, even after reviewing another record.
-      const url = new URL(window.location.href);
-      for (const key of ["review","rq","rp"]) url.searchParams.delete(key);
-      window.history.replaceState(window.history.state,"",url);
+      resetReviewFilters();
       onCreated(body.id);
     } catch {
       setError(text(locale, "Le brouillon n’a pas pu être enregistré. Tes champs sont conservés.",

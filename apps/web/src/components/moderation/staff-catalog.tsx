@@ -193,7 +193,7 @@ export function StaffCatalog({ locale, session, onExpired, photos }: { locale: L
         </tr></thead>
         <tbody className="divide-y divide-border">
           {typeof state === "object" && state.items.map(row => <tr key={row.id}>
-            <TableCell className="font-medium"><div className="flex items-center gap-2"><PhotoStack sources={photos?.[row.id]?.map(photo => photo.src)} />{row.name}{row.archived && <span className="ml-2 inline-flex rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-950 dark:bg-amber-950 dark:text-amber-100">{text(locale, "Archivée", "Archived")}</span>}</div></TableCell>
+            <TableCell className="font-medium"><div className="flex items-center gap-2"><PhotoStack locale={locale} name={row.name} photos={photos?.[row.id]} />{row.name}{row.archived && <span className="ml-2 inline-flex rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-950 dark:bg-amber-950 dark:text-amber-100">{text(locale, "Archivée", "Archived")}</span>}</div></TableCell>
             <TableCell>{localityKinds[row.kind] ? localityKinds[row.kind][locale === "fr" ? 0 : 1] : row.kind}</TableCell>
             <TableCell className="hidden sm:table-cell">{row.parent ?? "—"}</TableCell>
             <TableCell className="text-right">

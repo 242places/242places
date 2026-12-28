@@ -26,6 +26,6 @@ export async function catalogueThumbnails(): Promise<Record<string, PhotoThumbna
   const ids = new Set(records.filter(photo => photo.reviewStatus === "approved")
     .flatMap(photo => [photo.placeId, ...(photo.relatedPlaceIds ?? [])]));
   return Object.fromEntries([...ids].map(id => [
-    id, selectPlacePhotos(records, id, false, edition?.photoExclusions?.[id]).map(({ id, src }) => ({ id, src })),
+    id, selectPlacePhotos(records, id, false, edition?.photoExclusions?.[id]),
   ]));
 }

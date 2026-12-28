@@ -1,80 +1,134 @@
-import { useEffect, useState } from "react";
-import { Plus } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { text, type Locale } from "@/lib/i18n";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
-import { Table, TableHead, TableCell } from "../ui/table";
+import { TableHead, TableCell } from "../ui/table";
 import type { Category } from "../poi-category";
 import { request, ModerationError, type Session } from "./api";
-import { StaffPanel, TableSearch, TablePagination } from "./table-tools";
+import { StaffPanel, TableSearch, StaffTable } from "./table-tools";
+
+type Action = {kind:"create"} | {kind:"edit"|"delete"; row:Category};
 
 export function Categories({ locale, session, onExpired }: { locale: Locale; session: Session; onExpired: () => void }) {
   const [rows,setRows] = useState<Category[]>();
   const [page,setPage] = useState(1);
   const [query,setQuery] = useState("");
-  const [open,setOpen] = useState(false);
+  const [action,setAction] = useState<Action>();
   const [saving,setSaving] = useState(false);
   const [error,setError] = useState("");
-  const [en,setEn] = useState("");
-  const code = en.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
-  const add = text(locale,"Ajouter une catégorie","Add a category");
-  const failure = text(locale,"Opération impossible. Réessayez.","Unable to complete this action. Try again.");
+  const [failed,setFailed] = useState(false);
+  const [version,reload] = useState(0);
+  const [notice,setNotice] = useState("");
+  const [name,setName] = useState("");
+  const trigger=useRef<HTMLButtonElement>(null);
+  const publisher=session.member.roles.includes("publisher");
+  const code = action && action.kind!=="create" ? action.row.code :
+    name.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").slice(0,64).replace(/^-|-$/g,"");
+  const valid=/^[a-z][a-z0-9-]{0,63}$/.test(code);
+  const title=text(locale,"Catégories de lieux","Place categories");
+  const add=text(locale,"Ajouter une catégorie","Add a category");
+  const deleting=action?.kind==="delete";
+  const edit=action?.kind==="edit";
+  const endpoint="/staff/poi-categories";
   useEffect(() => {
     const controller = new AbortController();
-    request("/staff/poi-categories",{signal:controller.signal}).then(response => response.json())
-      .then(result => setRows(result.items)).catch(reason => {
+    setFailed(false);
+    request(endpoint,{signal:controller.signal}).then(response => response.json())
+      .then(result => {if(!controller.signal.aborted)setRows(result.items);}).catch(reason => {
         if (!controller.signal.aborted) {
           if (reason instanceof ModerationError && reason.status === 401) onExpired();
-          else setError(failure);
+          else setFailed(true);
         }
       });
     return () => controller.abort();
-  },[failure,onExpired]);
+  },[version,onExpired]);
+  function start(button:HTMLButtonElement,next:Action) {
+    trigger.current=button;
+    setNotice(""); setError(""); setAction(next);
+    setName(next.kind==="create"?"":next.row[locale]);
+  }
+  function search(value:string) {setQuery(value);setPage(1);}
   const filtered = (rows ?? []).filter(row => [row.code,row.fr,row.en].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
-  return <section className="grid gap-4">
-    <h1 className="text-2xl font-semibold tracking-tight">{text(locale,"Catégories de lieux","Place categories")}</h1>
-    <div className="overflow-hidden rounded-lg border border-border">
-      <div className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between">
-        <TableSearch label={text(locale,"Rechercher une catégorie","Search categories")} value={query}
-          onChange={value => { setQuery(value); setPage(1); }} />
-        {session.member.roles.includes("publisher") && rows && <Button onClick={() => { setEn(""); setError(""); setOpen(true); }}>
-          <Plus aria-hidden="true" />{add}</Button>}
-      </div>
-      {!open && error && <p role="alert" className="p-4 text-destructive">{error}</p>}
-      <div className="overflow-x-auto"><Table>
-        <thead className="border-y bg-muted/40"><tr><TableHead>Français</TableHead><TableHead>English</TableHead><TableHead>Code</TableHead></tr></thead>
-        <tbody className="divide-y">{filtered.slice((page-1)*12,page*12).map(row => <tr key={row.code}>
-          <TableCell>{row.fr}</TableCell><TableCell>{row.en}</TableCell><TableCell><code>{row.code}</code></TableCell>
-        </tr>)}</tbody>
-      </Table></div>
-      {rows && !filtered.length && <p className="p-4">{text(locale,"Aucune catégorie","No categories")}</p>}
-      {filtered.length > 0 && <TablePagination locale={locale} page={page} total={filtered.length} pageSize={12} onPage={setPage} />}
-    </div>
-    <StaffPanel open={open} onOpenChange={value => { if (!saving) { setOpen(value); setError(""); } }} locale={locale}
-      title={add} description={text(locale,"Le code permanent est généré à partir du nom anglais.","The English name determines the permanent code.")}>
-      <form className="grid gap-5 p-5" onSubmit={async event => {
-        event.preventDefault();
-        const fr = String(new FormData(event.currentTarget).get("fr")).trim();
-        setSaving(true);
-        try {
-          const response = await request("/staff/poi-categories",{method:"POST",
-            headers:{"Content-Type":"application/json","x-242places-csrf":session.csrfToken},
-            body:JSON.stringify({code,fr,en:en.trim()})});
-          const created = await response.json();
-          setRows(previous => [created,...(previous ?? [])]);
-          setPage(1); setQuery(""); setError(""); setOpen(false);
-        } catch (reason) {
-          if (reason instanceof ModerationError && reason.status === 401) onExpired();
-          else setError(reason instanceof ModerationError && reason.status === 409
-            ? text(locale,"Ce code existe déjà.","This code already exists.") : failure);
-        } finally { setSaving(false); }
-      }}>
-        <label>{text(locale,"Nom en français","French name")}<Input name="fr" required maxLength={100} /></label>
-        <label>{text(locale,"Nom en anglais","English name")}<Input value={en} required maxLength={100} onChange={event => setEn(event.target.value)} /></label>
-        <code className="break-all">{code}</code>
-        {error && <p role="alert" className="text-destructive">{error}</p>}
-        <Button type="submit" disabled={saving || !/^[a-z][a-z0-9-]{0,63}$/.test(code)}>{text(locale,"Créer la catégorie","Create category")}</Button>
+  const current=Math.min(page,Math.max(1,Math.ceil(filtered.length/12)));
+  async function save() {
+    setSaving(true);setError("");
+    const headers={"x-242places-csrf":session.csrfToken};
+    try {
+      if(deleting) {
+        await request(endpoint+"/"+code,{method:"DELETE",headers});
+        setRows(rows?.filter(row=>row.code!==code));
+        setPage(Math.max(1,Math.min(current,Math.ceil((filtered.length-1)/12))));
+        setNotice(text(locale,"Catégorie supprimée.","Category deleted."));
+      } else {
+        const response=await request(edit?endpoint+"/"+code:endpoint,{
+          method:edit?"PATCH":"POST",headers:{...headers,"Content-Type":"application/json"},
+          body:JSON.stringify(edit?{locale,name:name.trim()}:{code,name:name.trim()}),
+        });
+        if(edit) {
+          setRows(rows?.map(row=>row.code===code?{...row,[locale]:name.trim()}:row));
+          setNotice(text(locale,"Catégorie modifiée.","Category updated."));
+        } else {
+          const created=await response.json();
+          setRows([created,...(rows??[])]); search("");
+          setNotice(text(locale,"Catégorie créée.","Category created."));
+        }
+      }
+      setAction(undefined);
+    } catch(reason) {
+      const status=reason instanceof ModerationError?reason.status:0;
+      if(status===401)onExpired();
+      else if(status===409)setError(deleting
+        ?text(locale,"Cette catégorie est utilisée par un lieu ou une proposition en attente. Retirez ses liens avant de la supprimer.",
+          "This category is used by a place or pending proposal. Remove its links first.")
+        :text(locale,"Ce code existe déjà. Choisissez un autre nom.","This code already exists. Choose a different name."));
+      else setError(status===404?text(locale,"Cette catégorie n’existe plus.","This category no longer exists.")
+        :text(locale,"Opération impossible. Réessayez.","Unable to complete this action. Try again."));
+    } finally {setSaving(false);}
+  }
+  return <>
+    <h1 id="category-heading" tabIndex={-1} className="mb-5 text-2xl font-semibold tracking-tight">{title}</h1>
+    {notice && <p role="status" className="mb-4 rounded-md bg-muted/50 px-4 py-3 text-sm">{notice}</p>}
+    <StaffTable locale={locale} title={title} columns={publisher?3:2} query={query} clear={()=>search("")}
+      failed={failed} retry={()=>reload(v=>v+1)} empty={text(locale,"Aucune catégorie","No categories")}
+      total={rows && filtered.length} page={current} onPage={setPage}
+      toolbar={<>
+        <TableSearch label={text(locale,"Rechercher une catégorie","Search categories")} value={query} onChange={search}/>
+        {publisher && <Button className="ml-auto" disabled={!rows} onClick={e=>start(e.currentTarget,{kind:"create"})}>
+          <Plus aria-hidden="true"/>{add}</Button>}
+      </>}
+      headings={<><TableHead>{text(locale,"Nom","Name")}</TableHead><TableHead>Code</TableHead>
+        {publisher&&<TableHead className="w-px"><span className="sr-only">Actions</span></TableHead>}</>}>
+      {filtered.slice((current-1)*12,current*12).map(row=><tr key={row.code} className="hover:bg-muted/40">
+        <TableCell className="wrap-anywhere font-medium">{row[locale]}</TableCell>
+        <TableCell className="wrap-anywhere text-muted-foreground">{row.code}</TableCell>
+        {publisher&&<TableCell className="whitespace-nowrap px-1 text-right sm:px-4">
+          <Button variant="ghost" size="icon" className="size-10" title={text(locale,"Modifier","Edit")}
+            aria-label={text(locale,"Modifier ","Edit ")+row[locale]} onClick={e=>start(e.currentTarget,{kind:"edit",row})}>
+            <Pencil aria-hidden="true"/></Button>
+          <Button variant="ghost" size="icon" className="size-10" title={text(locale,"Supprimer","Delete")}
+            aria-label={text(locale,"Supprimer ","Delete ")+row[locale]} onClick={e=>start(e.currentTarget,{kind:"delete",row})}>
+            <Trash2 aria-hidden="true"/></Button>
+        </TableCell>}
+      </tr>)}
+    </StaffTable>
+    <StaffPanel open={!!action} onOpenChange={value=>{if(!saving&&!value)setAction(undefined);}} locale={locale}
+      returnFocus={()=>{if(trigger.current?.isConnected)trigger.current.focus();else document.getElementById("category-heading")?.focus();}}
+      title={deleting?text(locale,"Supprimer ","Delete ")+name:edit?text(locale,"Modifier la catégorie","Edit category"):add}
+      description={deleting?text(locale,"Cette action est définitive. Seules les catégories inutilisées peuvent être supprimées.","Only unused categories can be permanently deleted.")
+        :edit?text(locale,"Seul le nom français sera modifié. Le code reste identique.","Only the English name will change. The code stays the same.")
+        :text(locale,"Le nom sera utilisé dans les deux langues jusqu’à sa traduction. Le code est permanent.","Both languages will use this name until translated. The code is permanent.")}
+      footer={<><Button variant="ghost" disabled={saving} onClick={()=>setAction(undefined)}>{text(locale,"Annuler","Cancel")}</Button>
+        <Button form="category-form" type="submit" disabled={saving||!valid||!name.trim()} variant={deleting?"destructive":"default"}>
+          {deleting?text(locale,"Confirmer la suppression","Confirm deletion"):edit?text(locale,"Enregistrer","Save"):text(locale,"Créer la catégorie","Create category")}
+        </Button></>}>
+      <form id="category-form" className="grid gap-3" onSubmit={event=>{event.preventDefault();void save();}}>
+        {!deleting&&<label className="grid gap-2 text-sm font-medium">{text(locale,"Nom de la catégorie","Category name")}
+          <Input value={name} required maxLength={100} onChange={event=>setName(event.target.value)}/></label>}
+        {code&&<p className="break-all text-sm text-muted-foreground">Code · {code}</p>}
+        {!valid&&name.trim()&&<p role="alert">{text(locale,"Commencez le nom par une lettre latine.","Start the name with a Latin letter.")}</p>}
+        {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
       </form>
     </StaffPanel>
-  </section>;
+  </>;
 }
