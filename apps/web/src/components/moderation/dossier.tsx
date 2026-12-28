@@ -31,9 +31,9 @@ function DecisionForm({ proposal, locale, csrfToken, onSaved, onConflict, onExpi
   const actions = actionLabels(locale);
 
   async function submit() {
-    if (saving || !action || !reason.trim()) return;
+    if (saving || !action || (action!=="approve" && !reason.trim())) return;
     const previous = previousAttempt.current;
-    const cleanReason = reason.trim();
+    const cleanReason = action==="approve"?"":reason.trim();
     const requestId = previous?.decision === action && previous.reason === cleanReason
       ? previous.requestId : crypto.randomUUID();
     const attempt = { decision: action, reason: cleanReason, revision: proposal.revision, requestId };
@@ -53,7 +53,8 @@ function DecisionForm({ proposal, locale, csrfToken, onSaved, onConflict, onExpi
   }
 
   return <div className="flex flex-wrap items-center justify-end gap-2">
-    <Button onClick={() => setAction("approve")}>{actions.approve}</Button>
+    {proposal.ownSubmission?<p className="text-sm">{text(locale,"En attente d’un autre relecteur.","Awaiting another reviewer.")}</p>:
+      <Button onClick={() => setAction("approve")}>{actions.approve}</Button>}
     <Menu.Root modal={false}>
       <Menu.Trigger asChild><Button variant="outline">
         {text(locale, "Autres décisions", "Other decisions")} <ChevronDown aria-hidden="true" />
@@ -71,25 +72,25 @@ function DecisionForm({ proposal, locale, csrfToken, onSaved, onConflict, onExpi
         <Dialog.Content onOpenAutoFocus={focusOverlayHeading} className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-background p-6 shadow-xl">
           <Dialog.Title data-overlay-heading="" className="pr-8 text-lg font-semibold">{action && actions[action]}</Dialog.Title>
           <Dialog.Description className="mb-4 mt-1 text-sm text-muted-foreground">
-            {action === "approve" ? text(locale, "La proposition sera approuvée et restera en attente de publication.",
+            {action === "approve" ? text(locale, "La publication se fait séparément.",
               "The proposal will be approved and remain unpublished.")
               : text(locale, "Le motif sera conservé dans la décision de ce dossier.", "The reason will be kept with this decision.")}
           </Dialog.Description>
           <Dialog.Close asChild><Button variant="outline" size="icon" className="absolute right-3 top-3"
             disabled={saving} aria-label={text(locale, "Fermer", "Close")}><X aria-hidden="true" /></Button></Dialog.Close>
           <form onSubmit={event => { event.preventDefault(); void submit(); }}>
-            <label className="block text-sm font-medium" htmlFor="moderation-reason">
+            {action!=="approve" && <><label className="block text-sm font-medium" htmlFor="moderation-reason">
               {text(locale, "Motif de la décision", "Reason for the decision")}
             </label>
             <textarea id="moderation-reason" required maxLength={1000}
               className="mt-2 min-h-24 w-full rounded-md border border-input bg-background p-3 text-sm"
-              value={reason} onChange={event => setReason(event.target.value)} />
+              value={reason} onChange={event => setReason(event.target.value)} /></>}
             {error && <p className="mt-2 text-sm" role="alert">
               {text(locale, "La décision n’a pas été confirmée. Réessayez.", "The decision was not confirmed. Try again.")}
             </p>}
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <Dialog.Close asChild><Button type="button" variant="outline" disabled={saving}>{text(locale, "Annuler", "Cancel")}</Button></Dialog.Close>
-              <Button type="submit" variant={action === "reject" ? "destructive" : "default"} disabled={saving || !reason.trim()}>
+              <Button type="submit" variant={action === "reject" ? "destructive" : "default"} disabled={saving || (action!=="approve" && !reason.trim())}>
                 {saving ? text(locale, "Enregistrement…", "Saving…") : text(locale, "Confirmer la décision", "Confirm decision")}
               </Button>
             </div>

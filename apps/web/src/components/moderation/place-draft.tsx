@@ -13,7 +13,8 @@ import { contributionLimits, encodeContributionPhoto } from "@/lib/contribution-
 import { RequiredMark } from "@/components/ui/required-mark";
 import { text, type Locale } from "@/lib/i18n";
 import type { PhotoThumbnail } from "@/lib/place-photo";
-import type { Session } from "./api";
+import { contributionPhotoUrl, type Session } from "./api";
+import { PhotoStack } from "./photo-stack";
 
 import { poiDetails, pointFields, type PoiDetails } from "@/lib/poi-details";
 import { gpsError, PoiFields } from "../poi-details";
@@ -28,19 +29,23 @@ export function resetReviewFilters() {
 
 export type PoiRecord = PoiDetails & {
   id:string; name:string; revision:number; parentId:string; parent:string;
+  pending?: string;
   photos?: {id:string;slot:number}[];
   category:string; source:string; description:string; observationDate?:string;
 };
 
-export function StaffPlacePanel({ record, locale, session, onExpired, onCreated, formId, onBusy, existing, poi = false, parent }: {
+export function StaffPlacePanel({ categoryOptions, onConflict, replacePending, record, locale, session, onExpired, onCreated, formId, onBusy, existing, poi = false, parent }: {
   locale: Locale;
   session: Session;
   onExpired: () => void;
-  onCreated: (id: string) => void;
+  onCreated: (id: string, applied: boolean) => void;
   formId?: string;
   onBusy?: (busy: boolean) => void;
   poi?: boolean;
   record?: PoiRecord;
+  replacePending?:boolean;
+  onConflict?:()=>void;
+  categoryOptions?:ReturnType<typeof useCategories>;
   parent?: { id: string; name: string };
   existing?: { id: string; name: string; source: string | null; photos?: PhotoThumbnail[] };
 }) {
@@ -48,7 +53,8 @@ export function StaffPlacePanel({ record, locale, session, onExpired, onCreated,
   const [markedPhotos, setMarkedPhotos] = useState<string[]>([]);
   const [photoPermission, setPhotoPermission] = useState(false);
   const [kind, setKind] = useState<string>("neighborhood");
-  const categories = useCategories(locale,true,poi);
+  const fetchedCategories = useCategories(locale,true,poi&&!categoryOptions);
+  const categories = categoryOptions??fetchedCategories;
 
   const [category, setCategory] = useState(record?.category ?? "");
   const [fields,setFields] = useState(()=>pointFields(record));
@@ -78,6 +84,7 @@ export function StaffPlacePanel({ record, locale, session, onExpired, onCreated,
       return;
     }
     if (photos.length && !photoPermission) {
+      document.getElementById("own-contribution-photos")?.focus();
       setError(text(locale, "Confirmez l’autorisation de publier les photos.", "Confirm permission to publish the photos."));
       return;
     }
@@ -87,7 +94,8 @@ export function StaffPlacePanel({ record, locale, session, onExpired, onCreated,
     try {
       const input = {
         ...(existing ? { placeId: existing.id } : poi ? { parentId, category, ...details, ...(observationDate ? {observationDate} : {}),
-          ...(record ? {type:"edit-poi",poiId:record.id,baseRevision:record.revision} : {type:"new-poi"}) } : { parentId, placeKind: kind }),
+          ...(record ? {type:"edit-poi",poiId:record.id,baseRevision:record.revision,
+            ...(record.pending && replacePending ? {replacePending:record.pending} : {})} : {type:"new-poi"}) } : { parentId, placeKind: kind }),
         title, description, source,
         ...(markedPhotos.length ? { removedPhotoIds: [...markedPhotos].sort() } : {}),
         ...(photos.length ? { photos: await Promise.all(photos.map(encodeContributionPhoto)), photoPermission: true } : {}),
@@ -106,16 +114,17 @@ export function StaffPlacePanel({ record, locale, session, onExpired, onCreated,
         return;
       }
       if (response.status === 409) {
+        onConflict?.();
         attempt.current = undefined;
-        setError(text(locale, "Cette tentative correspond déjà à un autre brouillon. Réessaie pour créer un nouveau dossier.",
-          "This submission already belongs to another draft. Try again to create a new draft."));
+        setError(record?text(locale,"La fiche a changé. Rouvrez-la avant de réessayer.","The place changed. Reopen it before retrying."):
+          text(locale,"Vérifiez si cette fiche existe déjà.","Check whether this record already exists."));
         return;
       }
       if (!response.ok) throw new Error("Could not save the draft");
-      const body = await response.json() as { id?: unknown };
+      const body = await response.json() as { id?: unknown; applied?: boolean };
       if (typeof body.id !== "string" || !body.id) throw new Error("Invalid draft response");
-      resetReviewFilters();
-      onCreated(body.id);
+      if(!body.applied) resetReviewFilters();
+      onCreated(body.id,body.applied===true);
     } catch {
       setError(text(locale, "Le brouillon n’a pas pu être enregistré. Tes champs sont conservés.",
         "The draft could not be saved. Your fields are still here."));
@@ -129,7 +138,12 @@ export function StaffPlacePanel({ record, locale, session, onExpired, onCreated,
     <section className="min-w-0">
       <form id={formId} onSubmit={(event) => void submit(event)} className="space-y-4">
         <fieldset disabled={status === "saving"} className="min-w-0 space-y-4">
-          <p className="text-xs text-muted-foreground">{text(locale,"* Obligatoire. Les autres champs sont facultatifs.","* Required. Other fields are optional.")}</p>
+          {!!record?.photos?.length && <div className="flex items-center gap-3 text-sm">
+            <PhotoStack locale={locale} name={record.name} photos={record.photos.map(({id,slot})=>({
+              id:id+"-"+slot,src:contributionPhotoUrl(id,slot),
+            }))}/>
+            {text(locale,"Photos actuelles","Current photos")}
+          </div>}
           <div className="grid gap-2">
             <label htmlFor="staff-place-title" className="text-sm font-medium">{poi ? text(locale,"Nom du lieu","Place name") : text(locale, "Nom de la localité", "Locality name")}<RequiredMark /></label>
             <Input id="staff-place-title" name="title" defaultValue={record?.name ?? existing?.name} required maxLength={contributionLimits.title} className="h-10" />
@@ -220,7 +234,7 @@ export function StaffPlacePanel({ record, locale, session, onExpired, onCreated,
           <ContributionPhotos locale={locale} files={photos} onChange={setPhotos} accepted={photoPermission}
             onAccept={setPhotoPermission} readOnly={false} />
         </fieldset>
-        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        {error && <p role="alert" ref={node=>{node?.scrollIntoView?.({block:"nearest"});}} className="text-sm text-destructive">{error}</p>}
         {!formId && <div className="flex justify-end">
           <Button type="submit" className="min-h-10" disabled={status === "saving"}>
             {status === "saving" ? text(locale, "Enregistrement…", "Saving…") : existing || record

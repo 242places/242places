@@ -92,17 +92,17 @@ export function TablePagination({ locale, page, pageSize, total, onPage }: {
   </nav>;
 }
 
-export function StaffPanel({ open, onOpenChange, title, description, locale, children, returnFocus, footer }: {
-  open: boolean; onOpenChange: (open: boolean) => void; title: string; description: string;
+export function StaffPanel({ open, onOpenChange, title, description, alert, locale, children, returnFocus, footer }: {
+  open: boolean; onOpenChange: (open: boolean) => void; title: string; description: string; alert?: boolean;
   locale: Locale; children: ReactNode; returnFocus?: () => void; footer?: ReactNode;
 }) {
   return <Sheet open={open} onOpenChange={onOpenChange}>
     <SheetContent side="bottom" closeLabel={text(locale, "Fermer", "Close")}
       onCloseAutoFocus={returnFocus ? event => { event.preventDefault(); returnFocus(); } : undefined}
-      className="flex max-h-[90dvh] flex-col gap-0 overflow-hidden rounded-t-xl p-0 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[min(35rem,calc(100%-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl">
+      className="flex max-h-[90dvh] flex-col gap-0 overflow-clip rounded-t-xl p-0 sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:w-[min(35rem,calc(100%-2rem))] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-xl">
       <header className="shrink-0 px-5 py-4 pr-14">
         <SheetTitle className="text-lg font-semibold">{title}</SheetTitle>
-        <SheetDescription className="mt-1">{description}</SheetDescription>
+        <SheetDescription role={alert?"alert":undefined} className={alert?"mt-1 text-destructive":description?"mt-1":"sr-only"}>{description||title}</SheetDescription>
       </header>
       <div className="staff-scroll min-h-0 overflow-y-auto overscroll-contain px-5 pb-5">{children}</div>
       {footer && <footer className="flex shrink-0 flex-wrap justify-end gap-2 bg-muted/40 px-5 py-3">{footer}</footer>}

@@ -82,7 +82,7 @@ export function Categories({ locale, session, onExpired }: { locale: Locale; ses
       const status=reason instanceof ModerationError?reason.status:0;
       if(status===401)onExpired();
       else if(status===409)setError(deleting
-        ?text(locale,"Cette catégorie est utilisée par un lieu ou une proposition en attente. Retirez ses liens avant de la supprimer.",
+        ?text(locale,"Catégorie utilisée. Modifiez les lieux ou les propositions liés.",
           "This category is used by a place or pending proposal. Remove its links first.")
         :text(locale,"Ce code existe déjà. Choisissez un autre code.","This code already exists. Choose a different code."));
       else setError(status===404?text(locale,"Cette catégorie n’existe plus.","This category no longer exists.")
@@ -118,7 +118,7 @@ export function Categories({ locale, session, onExpired }: { locale: Locale; ses
     <StaffPanel open={!!action} onOpenChange={value=>{if(!saving&&!value)setAction(undefined);}} locale={locale}
       returnFocus={()=>{if(trigger.current?.isConnected)trigger.current.focus();else document.getElementById("category-heading")?.focus();}}
       title={deleting?text(locale,"Supprimer ","Delete ")+name:edit?text(locale,"Modifier la catégorie","Edit category"):add}
-      description={deleting?text(locale,"Cette action est définitive. Seules les catégories inutilisées peuvent être supprimées.","Only unused categories can be permanently deleted.")
+      alert={deleting&&!!error} description={deleting?(error||text(locale,"Cette action est définitive.","This action is permanent."))
         :edit?text(locale,"Seul le nom français sera modifié. Le code reste identique.","Only the English name will change. The code stays the same.")
         :text(locale,"Le nom sera utilisé dans les deux langues jusqu’à sa traduction. Le code est permanent.","Both languages will use this name until translated. The code is permanent.")}
       footer={<><Button variant="ghost" disabled={saving} onClick={()=>setAction(undefined)}>{text(locale,"Annuler","Cancel")}</Button>
@@ -126,16 +126,16 @@ export function Categories({ locale, session, onExpired }: { locale: Locale; ses
           {deleting?text(locale,"Confirmer la suppression","Confirm deletion"):edit?text(locale,"Enregistrer","Save"):text(locale,"Créer la catégorie","Create category")}
         </Button></>}>
       <form id="category-form" className="grid gap-3" onSubmit={event=>{event.preventDefault();void save();}}>
-        {!deleting&&<label className="grid gap-2 text-sm font-medium"><span >{text(locale,"Nom de la catégorie","Category name")}<RequiredMark /></span>
+        {!deleting&&<label className="grid gap-2 text-sm font-medium"><span>{text(locale,"Nom de la catégorie","Category name")}<RequiredMark /></span>
           <Input value={name} required maxLength={100} onChange={event=>setName(event.target.value)}/></label>}
         {action?.kind==="create"?<div className="grid gap-2">
           <label htmlFor="category-code" className="text-sm font-medium">Code<RequiredMark /></label>
           <Input id="category-code" value={code} required maxLength={64} onChange={e=>setCustom(e.target.value)}/>
           <p className="text-xs text-muted-foreground">{text(locale,"Modifiable avant la création uniquement.","Editable only before creation.")}</p>
           {custom!==undefined&&<Button type="button" variant="outline" onClick={()=>setCustom(undefined)}>{text(locale,"Régénérer le code","Regenerate code")}</Button>}
-        </div>:code&&<p className="break-all text-sm text-muted-foreground">Code · {code}</p>}
+        </div>:!deleting&&code&&<p className="break-all text-sm text-muted-foreground">Code · {code}</p>}
         {!valid&&name.trim()&&<p role="alert">{text(locale,"Utilisez des minuscules sans accents, des chiffres et des tirets. Commencez par une lettre.","Use lowercase letters, digits and hyphens. Start with a letter.")}</p>}
-        {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
+        {error&&!deleting&&<p role="alert" className="text-sm text-destructive">{error}</p>}
       </form>
     </StaffPanel>
   </>;

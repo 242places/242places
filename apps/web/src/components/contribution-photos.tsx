@@ -128,7 +128,7 @@ export function ContributionPhotos({ locale, files, onChange, accepted, onAccept
         </p>}
       </>}
       {!readOnly && !!files.length && <div className="contribution-permission">
-        <Checkbox id="own-contribution-photos" required checked={accepted}
+        <Checkbox id="own-contribution-photos" aria-required="true" checked={accepted}
           onCheckedChange={value => onAccept(value === true)} />
         <label htmlFor="own-contribution-photos"><RequiredMark />
           {text(locale, "J’ai pris ces photos et j’autorise leur publication selon les conditions de contribution.",

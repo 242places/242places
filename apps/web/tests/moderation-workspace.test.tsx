@@ -30,7 +30,9 @@ test("a reviewer can reopen an existing POI to correct its GPS", async context =
   globalThis.FormData=window.FormData;
   context.after(()=>{globalThis.FormData=previous;});
   window.history.replaceState(null,"","?review=resolved&rp=4&rq=old");
+  let categoryLoads=0;
   context.mock.method(globalThis,"fetch",async (path:string) => {
+    if(path==="/staff/poi-categories") categoryLoads++;
     if(path==="/staff/places/drafts") return Response.json({id:"new-draft"},{status:201});
     if (path.startsWith("/staff/pois")) return Response.json({total:1,items:[{id:"xyz",name:"Hôtel test",parent:"Bacongo",
       parentId:"parent",category:"hotel",revision:1,description:"Test",source:"Archives",location:{role:"entrance",latitude:-4.25,longitude:15.27}}]});
@@ -45,6 +47,7 @@ test("a reviewer can reopen an existing POI to correct its GPS", async context =
   assert.equal((await screen.findByLabelText("Latitude") as HTMLInputElement).value,"-4.25");
   await user.click(screen.getByRole("button",{name:"Soumettre la modification"}));
   await screen.findByText(/Modification envoyée/);
+  assert.equal(categoryLoads,1);
   await user.click(screen.getByRole("button",{name:"Contributions"}));
   assert.equal(screen.getByRole("button",{name:"À examiner"}).getAttribute("aria-pressed"),"true");
   assert.equal(window.location.search,"?view=queue");
@@ -96,7 +99,8 @@ test("an in-use category stays visible with instructions to unlink it",async con
   await user.click(screen.getByRole("button",{name:"Catégories de lieux"}));
   await user.click(await screen.findByRole("button",{name:"Supprimer Marché"}));
   await user.click(screen.getByRole("button",{name:"Confirmer la suppression"}));
-  assert.match((await screen.findByRole("alert")).textContent??"",/Retirez ses liens/);
+  assert.match((await screen.findByRole("alert")).textContent??"",/utilisée/);
+  assert.equal(screen.queryByText(/action est définitive/),null);
   await user.click(screen.getByRole("button",{name:"Annuler"}));
   assert.ok(screen.getByRole("cell",{name:"Marché"}));
 });
@@ -138,6 +142,30 @@ test("approved places expose a photo viewer and submit withdrawals for review",a
   assert.equal(draft.baseRevision,3);
   await user.click(screen.getByRole("button",{name:"Contributions"}));
   assert.equal(window.location.search,"?view=queue");
+});
+
+test("a publisher confirms a pending change before withdrawing without a reason",async context=>{
+  let body:Record<string,unknown>={};
+  context.mock.method(globalThis,"fetch",async(path:string,options:RequestInit)=>{
+    if(path==="/staff/places/drafts"){
+      body=JSON.parse(String(options.body));return Response.json({id:"draft",applied:true});
+    }
+    if(path.startsWith("/staff/pois")&&!body.type)return Response.json({total:1,items:[{id:"poi",name:"Café",category:"cafe",
+      revision:3,parent:"Bacongo",parentId:"parent",pending:"ticket:1"}]});
+    return Response.json({items:[],total:0});
+  });
+  render(<ModerationWorkspace locale="fr" initialSession={{member:{roles:["publisher"]},csrfToken:"test"}} />);
+  const user=userEvent.setup();
+  await user.click(screen.getByRole("button",{name:"Lieux"}));
+  await user.click(await screen.findByRole("button",{name:"Retirer Café"}));
+  assert.equal(screen.queryByLabelText("Motif du retrait"),null);
+  const button=screen.getByRole("button",{name:"Retirer le lieu"});
+  assert.ok((button as HTMLButtonElement).disabled);
+  await user.click(screen.getByRole("checkbox",{name:/Remplacer/}));
+  await user.click(button);
+  await screen.findByText("Lieu retiré.");
+  assert.equal(body.replacePending,"ticket:1");
+  await screen.findByText("Aucun lieu approuvé");
 });
 
 test("an anonymous visitor sees only the sign-in action", async (context) => {
@@ -203,8 +231,7 @@ test("displays evidence as text and approves the selected revision with CSRF pro
   assert.equal(screen.queryByText("Espace éditorial"), null);
   await user.click(screen.getByRole("button", { name: "Approuver" }));
   const confirm = screen.getByRole("button", { name: "Confirmer la décision" }) as HTMLButtonElement;
-  assert.equal(confirm.disabled, true);
-  await user.type(screen.getByLabelText("Motif de la décision"), "Source vérifiée.");
+  assert.equal(confirm.disabled, false);
   await user.click(confirm);
   await screen.findByText("Proposition approuvée. Elle est en attente de publication.");
   const processed = await screen.findByRole("table", { name: "Contributions" });
@@ -215,7 +242,7 @@ test("displays evidence as text and approves the selected revision with CSRF pro
   assert.equal(new Headers(post?.options?.headers).get("x-242places-csrf"), "fixture-csrf");
   const body = JSON.parse(String(post?.options?.body));
   assert.deepEqual({ ...body, requestId: typeof body.requestId }, {
-    decision: "approve", reason: "Source vérifiée.", revision: 3, requestId: "string",
+    decision: "approve", reason: "", revision: 3, requestId: "string",
   });
 });
 

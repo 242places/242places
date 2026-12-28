@@ -229,14 +229,14 @@ export function StaffCatalog({ locale, session, onExpired, photos }: { locale: L
     </div>
     <StaffPanel open={Boolean(poiParent)} onOpenChange={open => { if (!open && !savingEdit) setPoiParent(undefined); }}
       locale={locale} title={text(locale,"Ajouter un lieu","Add a point of interest")}
-      description={text(locale,"Le brouillon sera soumis à la revue éditoriale.","The draft will be submitted for editorial review.")}
+      description=""
       returnFocus={() => trigger.current?.focus()}
       footer={<><Button variant="ghost" disabled={savingEdit} onClick={() => setPoiParent(undefined)}>{text(locale,"Annuler","Cancel")}</Button>
-        <Button type="submit" form="staff-catalog-poi" disabled={savingEdit}>{text(locale,"Créer le brouillon","Create draft")}</Button></>}>
+        <Button type="submit" form="staff-catalog-poi" disabled={savingEdit}>{publisher?text(locale,"Ajouter","Add"):text(locale,"Créer le brouillon","Create draft")}</Button></>}>
       {poiParent && <StaffPlacePanel poi parent={poiParent} locale={locale} session={session} formId="staff-catalog-poi"
-        onExpired={onExpired} onBusy={setSavingEdit} onCreated={() => {
+        onExpired={onExpired} onBusy={setSavingEdit} onCreated={(_,applied) => {
           setPoiParent(undefined);
-          setNotice(text(locale,"Lieu envoyé dans Contributions, sous « À examiner ».","Place sent to Contributions under Needs review."));
+          setNotice(applied?text(locale,"Lieu ajouté.","Place added."):text(locale,"Lieu envoyé dans Contributions.","Sent for review."));
         }} />}
     </StaffPanel>
     <StaffPanel open={Boolean(editing)}  onOpenChange={open => { if (!open && !savingEdit) setEditing(undefined); }} locale={locale}

@@ -1,6 +1,6 @@
 import type { PhotoThumbnail } from "@/lib/place-photo";
 
-export type ProposalStatus = "pending" | "changes-requested" | "rejected" | "approved" | "published";
+export type ProposalStatus = "pending" | "changes-requested" | "rejected" | "superseded" | "approved" | "published";
 export type QueueFilter = ProposalStatus | "all" | "resolved";
 export type ProposalType = "correction" | "new-place" | "new-poi" | "edit-poi" | "withdraw-poi" | "observation" | "duplicate";
 export type DecisionAction = "request-changes" | "reject" | "approve";
@@ -21,6 +21,7 @@ export type ProposalSummary = {
 
 export type Proposal = ProposalSummary & {
   revision: number;
+  ownSubmission?: boolean;
   description: string;
   source: string;
   photos?: ReadonlyArray<{ slot: number; removed: boolean }>;

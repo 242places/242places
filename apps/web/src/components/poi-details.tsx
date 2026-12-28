@@ -46,13 +46,16 @@ export function PoiFields({locale,fields,change,category,categories}:{
         <legend className="mb-2 font-medium">{text(locale,"Type de position","Position type")}</legend>
         <div className="grid grid-cols-2 rounded-lg bg-muted p-1">
           {(["centre","entrance"] as const).map(role=><label key={role}
-            className={"cursor-pointer rounded-md py-2 text-center transition-colors focus-within:ring-2 focus-within:ring-ring "+
+            className={"relative cursor-pointer rounded-md py-2 text-center transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring "+
               (fields.role===role?"bg-background font-medium shadow-sm":"text-muted-foreground hover:text-foreground")}>
-            <input type="radio" name="position-role" className="sr-only" checked={fields.role===role} onChange={()=>change({...fields,role})}/>
+            <input type="radio" name="position-role" className="absolute inset-0 size-full cursor-pointer opacity-0" checked={fields.role===role} onChange={()=>change({...fields,role})}/>
             {role==="centre"?text(locale,"Centre","Centre"):text(locale,"Entrée","Entrance")}
           </label>)}
         </div>
       </fieldset>
+      <p className="text-xs text-muted-foreground">{fields.role==="centre"
+        ?text(locale,"Le repère indique le centre du lieu.","The pin marks the center of the place.")
+        :text(locale,"Le repère indique où entrer.","The pin marks the entrance.")}</p>
       <div className="flex flex-wrap gap-2">
         <Button type="button" variant="outline" aria-expanded={open} onClick={()=>{setMounted(true);setOpen(!open);}}>
           <MapPin aria-hidden="true"/>{open?text(locale,"Fermer la carte","Close map"):text(locale,"Ouvrir la carte","Open map")}
