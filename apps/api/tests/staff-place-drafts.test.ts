@@ -85,6 +85,8 @@ test('a reviewer can file an attributed place draft without a public receipt', a
     assert.equal((await submit({...poi,location})).statusCode,400);
   assert.equal((await submit({...poi,secondaryCategories:['hotel']})).statusCode,400);
   assert.equal((await submit(poi)).statusCode,201);
+  assert.equal((await submit({...poi,description:'',source:'',requestId:randomUUID()})).statusCode,201);
+  assert.equal((await submit({...poi,source:'x'.repeat(501)})).statusCode,400);
   const corrected = await submit(withPhoto);
   assert.equal(corrected.statusCode, 201);
   assert.deepEqual((await submit(withPhoto)).json(), corrected.json());

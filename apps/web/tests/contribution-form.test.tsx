@@ -34,8 +34,8 @@ test("public review shows the address, secondary category and optional point bef
   globalThis.fetch=async()=>Response.json({data:[{code:"hotel",fr:"Hôtel",en:"Hotel"},{code:"restaurant",fr:"Restaurant",en:"Restaurant"}]});
   render(<QueryClientProvider client={client}><ContributionForm locale="fr" initialPlace={place} initialType="new-poi"/></QueryClientProvider>);
   const user=userEvent.setup();
-  await user.selectOptions(screen.getByRole("combobox",{name:"Catégorie du lieu"}),"hotel");
-  await user.selectOptions(screen.getByRole("combobox",{name:"Catégories secondaires"}),"restaurant");
+  await user.type(screen.getByRole("combobox",{name:"Catégorie du lieu"}),"hotel{ArrowDown}{Enter}");
+  await user.type(screen.getByRole("combobox",{name:"Catégories secondaires"}),"restaurant{ArrowDown}{Enter}");
   await user.type(screen.getByLabelText("Nom du lieu"),"Test");
   await user.type(screen.getByLabelText("Source"),"Relevé");
   await user.type(screen.getByLabelText("Précisions"),"Test");

@@ -28,7 +28,7 @@ test("GPS is optional, paired and editable before a place correction", async con
   assert.ok(screen.getByRole("alert"));
   assert.equal(submissions.length,0);
   await user.type(screen.getByLabelText("Longitude"),"15.25");
-  await user.selectOptions(screen.getByLabelText("Type de position"),"entrance");
+  await user.click(screen.getByRole("radio",{name:"Entrée"}));
   await user.type(screen.getByLabelText("Adresse"),"12 rue Test");
   await user.click(screen.getByRole("button",{name:"Soumettre la modification"}));
   const body = submissions[0];
@@ -77,18 +77,17 @@ test("catalogue creates an attached POI through the shared draft panel", async c
   assert.equal(screen.queryByRole("menuitem",{name:"Archiver"}),null);
   await user.click(await screen.findByRole("menuitem",{name:"Ajouter un lieu"}));
   assert.ok(screen.getByRole("dialog",{name:"Ajouter un lieu"}));
-  assert.equal((screen.getByLabelText("Territoire de rattachement") as HTMLInputElement).value,"Bacongo");
+  assert.equal((screen.getByLabelText("Quartier ou village") as HTMLInputElement).value,"Bacongo");
   assert.equal(screen.queryByLabelText("Type de localité"),null);
   assert.ok(screen.getByText("Photos du lieu"));
   await user.type(screen.getByLabelText("Nom du lieu"),"Marché test");
-  await user.click(screen.getByRole("combobox",{name:"Catégorie du lieu"}));
+  await user.type(screen.getByRole("combobox",{name:"Catégorie du lieu"}),"marche");
   await user.click(await screen.findByRole("option",{name:"Marché local"}));
-  await user.type(screen.getByLabelText("Description"),"Marché couvert");
-  await user.type(screen.getByLabelText("Source"),"Relevé test");
+  assert.equal((screen.getByLabelText("Description") as HTMLTextAreaElement).required,false);
   await user.click(screen.getByRole("button",{name:"Créer le brouillon"}));
   await screen.findByText(/Lieu envoyé dans Contributions/);
   assert.deepEqual({...payload,requestId:typeof payload?.requestId},{type:"new-poi",category:"local-market",
-    title:"Marché test",description:"Marché couvert",parentId:parent.id,source:"Relevé test",requestId:"string"});
+    title:"Marché test",description:"",parentId:parent.id,source:"",requestId:"string"});
 });
 
 test("published photos are removable and restorable locally until the edit is submitted", async context => {

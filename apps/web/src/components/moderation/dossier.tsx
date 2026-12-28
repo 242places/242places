@@ -217,7 +217,7 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPh
             <a className="flex w-fit items-center gap-1 underline wrap-anywhere" href={source} rel="noreferrer" target="_blank">
               {proposal.source} <ArrowUpRight aria-hidden="true" size={14} className="shrink-0" />
             </a>
-          ) : <p className="wrap-anywhere">{proposal.source}</p>}
+          ) : <p className="wrap-anywhere">{proposal.source==="staff-entry:no-external-source"?text(locale,"Saisie interne sans source externe","Staff entry without external source"):proposal.source}</p>}
           <p className="text-muted-foreground">{license}</p>
         </section>
         {proposal.observationDate && <p>{text(locale,"Date d’observation","Observation date")} · {proposal.observationDate}</p>}

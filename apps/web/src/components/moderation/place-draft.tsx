@@ -2,7 +2,7 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { RotateCcw, X } from "lucide-react";
-import { useCategories } from "../poi-category";
+import { PoiCategory, useCategories } from "../poi-category";
 import { ContributionPhotos } from "@/components/contribution-photos";
 import { PlaceAutocomplete } from "@/components/place-autocomplete";
 import { Button } from "@/components/ui/button";
@@ -10,6 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { localityKinds } from "./locality-kinds";
 import { Input } from "@/components/ui/input";
 import { contributionLimits, encodeContributionPhoto } from "@/lib/contribution-request";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { text, type Locale } from "@/lib/i18n";
 import type { PhotoThumbnail } from "@/lib/place-photo";
 import type { Session } from "./api";
@@ -48,7 +49,7 @@ export function StaffPlacePanel({ record, locale, session, onExpired, onCreated,
   const [photoPermission, setPhotoPermission] = useState(false);
   const [kind, setKind] = useState<string>("neighborhood");
   const categories = useCategories(locale,true,poi);
-  const [filter,setFilter] = useState("");
+
   const [category, setCategory] = useState(record?.category ?? "");
   const [fields,setFields] = useState(()=>pointFields(record));
   const [observationDate,setObservationDate] = useState(record?.observationDate ?? "");
@@ -71,8 +72,8 @@ export function StaffPlacePanel({ record, locale, session, onExpired, onCreated,
       setError(text(locale,"Choisissez une catégorie pour ce lieu.","Choose a category for this place."));
       return;
     }
-    if ((!existing && !parentId) || !title || !description || !source) {
-      setError(text(locale, "Choisis un territoire dans les résultats et complète les autres champs.",
+    if ((!existing && !parentId) || !title || (!poi && (!description || !source))) {
+      setError(text(locale, "Sélectionnez une localité dans les résultats et complétez les champs obligatoires.",
         "Choose a territory from the results and complete the other fields."));
       return;
     }
@@ -127,30 +128,24 @@ export function StaffPlacePanel({ record, locale, session, onExpired, onCreated,
   return (
     <section className="min-w-0">
       <form id={formId} onSubmit={(event) => void submit(event)} className="space-y-4">
-        <fieldset disabled={status === "saving"} className="min-w-0 space-y-5">
+        <fieldset disabled={status === "saving"} className="min-w-0 space-y-4">
+          <p className="text-xs text-muted-foreground">{text(locale,"* Obligatoire. Les autres champs sont facultatifs.","* Required. Other fields are optional.")}</p>
           <div className="grid gap-2">
-            <label htmlFor="staff-place-title" className="text-sm font-medium">{poi ? text(locale,"Nom du lieu","Place name") : text(locale, "Nom de la localité", "Locality name")}</label>
+            <label htmlFor="staff-place-title" className="text-sm font-medium">{poi ? text(locale,"Nom du lieu","Place name") : text(locale, "Nom de la localité", "Locality name")}<RequiredMark /></label>
             <Input id="staff-place-title" name="title" defaultValue={record?.name ?? existing?.name} required maxLength={contributionLimits.title} className="h-10" />
           </div>
+          <div className="grid gap-2">
+            <label htmlFor="staff-place-description" className="text-sm font-medium">Description{!poi&&<RequiredMark />}</label>
+            <textarea id="staff-place-description" name="description" defaultValue={record?.description} required={!poi} rows={3}
+              maxLength={contributionLimits.description}
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" />
+          </div>
           {!existing && <>
-          {poi ? <div className="grid gap-2">
-            <label htmlFor="staff-poi-category" className="text-sm font-medium">{text(locale,"Catégorie du lieu","Place category")}</label>
-            {categories.length > 12 && <Input type="search" aria-label={text(locale,"Filtrer les catégories","Filter categories")}
-              placeholder={text(locale,"Rechercher une catégorie","Search categories")} value={filter}
-              onChange={event => setFilter(event.target.value)} />}
-            <Select value={category} onValueChange={value=>{
-              setCategory(value);
-              setFields({...fields,secondaryCategories:fields.secondaryCategories.filter(code=>code!==value)});
-            }}>
-              <SelectTrigger id="staff-poi-category" className="min-h-10 w-full">
-                <SelectValue placeholder={text(locale,"Choisir une catégorie","Choose a category")} />
-              </SelectTrigger>
-              <SelectContent>
-                {categories.filter(row => row[0] === category || row.join(" ").toLowerCase().includes(filter.trim().toLowerCase())).map(([code,fr,en]) => <SelectItem key={code} value={code}>{text(locale,fr,en)}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div> : <div className="grid gap-2">
-            <label htmlFor="staff-place-kind" className="text-sm font-medium">{text(locale, "Type de localité", "Locality type")}</label>
+          {poi ? <PoiCategory locale={locale} value={category} categories={categories} change={value=>{
+            setCategory(value);
+            setFields({...fields,secondaryCategories:fields.secondaryCategories.filter(code=>code!==value)});
+          }}/> : <div className="grid gap-2">
+            <label htmlFor="staff-place-kind" className="text-sm font-medium">{text(locale, "Type de localité", "Locality type")}<RequiredMark /></label>
             <Select value={kind} onValueChange={setKind}>
               <SelectTrigger id="staff-place-kind" className="min-h-10 w-full"><SelectValue /></SelectTrigger>
               <SelectContent>
@@ -160,9 +155,9 @@ export function StaffPlacePanel({ record, locale, session, onExpired, onCreated,
               </SelectContent>
             </Select>
           </div>}
-          <div className="contribution-field">
+          <div className="contribution-field grid gap-2">
             <label htmlFor="staff-place-parent" className="text-sm font-medium">
-              {text(locale, "Territoire de rattachement", "Parent territory")}
+              {poi ? text(locale,"Quartier ou village","Neighborhood or village") : text(locale, "Territoire de rattachement", "Parent territory")}<RequiredMark />
             </label>
             <PlaceAutocomplete locale={locale} resource="" inputId="staff-place-parent" selectionMode="choose"
               value={parentName} onChange={(value) => { setParentName(value); setParentId(""); }}
@@ -178,26 +173,22 @@ export function StaffPlacePanel({ record, locale, session, onExpired, onCreated,
                 setParentName(place.name);
               }} />
             {poi && <p className="text-xs text-muted-foreground">{text(locale,
-              "Sélectionnez la localité la plus précise connue. Le quartier est facultatif.",
-              "Select the most specific known locality. A neighborhood is optional.")}</p>}
+              "À défaut, choisissez l’arrondissement ou la commune.",
+              "Otherwise, choose the district or municipality.")}</p>}
           </div>
           </>}
           {poi && <PoiFields locale={locale} fields={fields} change={setFields} category={category} categories={categories} />}
           <div className="grid gap-2">
-            <label htmlFor="staff-place-description" className="text-sm font-medium">Description</label>
-            <textarea id="staff-place-description" name="description" defaultValue={record?.description} required rows={3}
-              maxLength={contributionLimits.description}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" />
-          </div>
-          <div className="grid gap-2">
-            <label htmlFor="staff-place-source" className="text-sm font-medium">Source</label>
-            <Input id="staff-place-source" name="source" defaultValue={record?.source ?? existing?.source?.slice(0, contributionLimits.source) ?? ""} required maxLength={contributionLimits.source} className="h-10"
+            <label htmlFor="staff-place-source" className="text-sm font-medium">Source{!poi&&<RequiredMark />}</label>
+            <Input id="staff-place-source" name="source" defaultValue={record?.source ?? existing?.source?.slice(0, contributionLimits.source) ?? ""} required={!poi} maxLength={contributionLimits.source} className="h-10"
               placeholder={text(locale, "Lien ou référence", "Link or reference")} />
           </div>
-          {poi && <div className="grid gap-2">
-            <label htmlFor="staff-observed" className="text-sm font-medium">{text(locale,"Date d’observation","Observation date")}</label>
+          {poi && <details className="text-sm">
+            <summary className="cursor-pointer py-1 font-medium">{text(locale,"Date de vérification (facultative)","Verification date (optional)")}</summary>
+            <div className="grid gap-2 pt-2">
+            <label htmlFor="staff-observed" className="text-sm font-medium">{text(locale,"Quand ces informations ont-elles été constatées sur place ?","When were these details observed on site?")}</label>
             <ContributionDate id="staff-observed" locale={locale} value={observationDate} onChange={setObservationDate}/>
-          </div>}
+          </div></details>}
           {existing && <section className="space-y-2">
             <h3 className="text-sm font-medium">{text(locale, "Photos déjà publiées", "Published photos")}</h3>
             {existing.photos?.length ? <>

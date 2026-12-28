@@ -5,6 +5,7 @@ import type { PublishedEdition } from "242places";
 import { text, type Locale } from "@/lib/i18n";
 import { Input } from "./ui/input";
 import type { PlacePhoto } from "@/lib/place-photo";
+import { PoiCategory } from "./poi-category";
 import { PlaceGallery } from "./place-gallery";
 import { Button } from "./ui/button";
 
@@ -24,7 +25,7 @@ export function PoiList({ locale, items, parent, photos = {}, categories = [], c
   const [count, setCount] = useState(pageSize);
   const needle = fold(query.trim());
   const results = items.filter(row => (!category || row.category === category || row.secondaryCategories?.includes(category)) && fold(row.name).includes(needle));
-  return <section className="mt-10 space-y-4 border-t pt-6" aria-labelledby="poi-title">
+  return <section className="mt-10 space-y-4 border-t border-border pt-6" aria-labelledby="poi-title">
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h2 id="poi-title">{text(locale, "Lieux et établissements", "Points of interest")}</h2>
       {canAdd && <a className="contribution-link" href={`/${locale}/contribute?type=new-poi&place=${parent}`}>
@@ -36,12 +37,8 @@ export function PoiList({ locale, items, parent, photos = {}, categories = [], c
         aria-label={text(locale,"Rechercher un établissement","Search points of interest")}
         placeholder={text(locale,"Nom du lieu","Place name")}
         onChange={event => { setQuery(event.target.value); setCount(pageSize); }} />
-      <select aria-label={text(locale,"Catégorie","Category")} value={category}
-        className="min-h-11 max-w-full rounded-md border bg-background px-3"
-        onChange={event => { setCategory(event.target.value); setCount(pageSize); }}>
-        <option value="">{text(locale,"Toutes les catégories","All categories")}</option>
-        {categories.map(item => <option key={item.code} value={item.code}>{item[locale]}</option>)}
-      </select>
+      <PoiCategory filter locale={locale} categories={categories.map(({code,fr,en})=>[code,fr,en])} value={category}
+        change={code=>{setCategory(code);setCount(pageSize);}}/>
     </div>}
     <p role="status" className="text-sm text-muted-foreground">{results.length
       ? text(locale, `${results.length} résultat(s) · Couverture partielle`, `${results.length} result(s) · Partial coverage`)

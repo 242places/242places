@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ImageIcon, UploadIcon, XIcon } from "lucide-react";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { text, type Locale } from "@/lib/i18n";
 
 const formats = new Set(["image/jpeg", "image/png", "image/webp"]);
@@ -129,7 +130,7 @@ export function ContributionPhotos({ locale, files, onChange, accepted, onAccept
       {!readOnly && !!files.length && <div className="contribution-permission">
         <Checkbox id="own-contribution-photos" required checked={accepted}
           onCheckedChange={value => onAccept(value === true)} />
-        <label htmlFor="own-contribution-photos">
+        <label htmlFor="own-contribution-photos"><RequiredMark />
           {text(locale, "J’ai pris ces photos et j’autorise leur publication selon les conditions de contribution.",
             "I took these photos and allow their publication under the contribution terms.")}
         </label>

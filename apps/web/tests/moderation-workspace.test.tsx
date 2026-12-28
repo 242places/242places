@@ -59,9 +59,9 @@ test("a publisher creates a category through the category panel", async context 
     if (path === "/staff/poi-categories" && options?.method === "POST") {
       body = JSON.parse(String(options.body));
       assert.equal(new Headers(options.headers).get("x-242places-csrf"),"test");
-      return Response.json({code:"marche-local",fr:"Marché local",en:"Marché local"},{status:201});
+      return Response.json({code:"market-test",fr:"Marché local",en:"Marché local"},{status:201});
     }
-    if(path==="/staff/poi-categories/marche-local" && options.method==="DELETE"){
+    if(path==="/staff/poi-categories/market-test" && options.method==="DELETE"){
       return new Response(null,{status:204});
     }
     if (path === "/staff/poi-categories") return Response.json({items:[]});
@@ -73,8 +73,12 @@ test("a publisher creates a category through the category panel", async context 
   assert.ok(screen.getByRole("heading",{name:"Catégories de lieux"}));
   await user.click(await screen.findByRole("button",{name:"Ajouter une catégorie"}));
   await user.type(screen.getByLabelText("Nom de la catégorie"),"Marché local");
+  const code=screen.getByRole("textbox",{name:"Code"});
+  assert.equal((code as HTMLInputElement).value,"marche-local");
+  await user.clear(code);
+  await user.type(code,"market-test");
   await user.click(screen.getByRole("button",{name:"Créer la catégorie"}));
-  assert.deepEqual(body,{code:"marche-local",name:"Marché local"});
+  assert.deepEqual(body,{code:"market-test",name:"Marché local"});
   await user.click(await screen.findByRole("button",{name:"Supprimer Marché local"}));
   await user.click(screen.getByRole("button",{name:"Confirmer la suppression"}));
   await screen.findByText(/Catégorie supprimée/);
@@ -106,7 +110,7 @@ test("the places table offers direct creation and a reversible empty search",asy
   await user.type(screen.getByRole("searchbox"),"x");
   await user.click(await screen.findByRole("button",{name:"Effacer la recherche"}));
   await user.click(screen.getByRole("button",{name:"Ajouter un lieu"}));
-  await screen.findByLabelText("Territoire de rattachement");
+  await screen.findByLabelText("Quartier ou village");
 });
 
 test("approved places expose a photo viewer and submit withdrawals for review",async context=>{

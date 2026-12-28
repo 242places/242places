@@ -62,7 +62,7 @@ export function postgresStaffCatalog(db: Queryable) {
           WHERE rev.poi_id=p.id AND ph.size=384 AND ph.removed_at IS NULL
           ORDER BY rev.revision DESC,ph.slot) AS photos,
         parent.id AS "parentId",parent.name AS parent,c.proposal->>'description' AS description,
-        c.proposal->>'source' AS source,c.proposal->>'observationDate' AS "observationDate",
+        coalesce(nullif(c.proposal->>'source','staff-entry:no-external-source'),'') AS source,c.proposal->>'observationDate' AS "observationDate",
         ARRAY(SELECT category_code FROM editorial.poi_secondary_category WHERE poi_id=p.id ORDER BY category_code) AS "secondaryCategories",
         (SELECT json_build_object('latitude',public.ST_Y(point),'longitude',public.ST_X(point),'role',role)
          FROM editorial.geographic_observation WHERE poi_id=p.id AND is_current AND point IS NOT NULL

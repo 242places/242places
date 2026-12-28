@@ -50,9 +50,11 @@ export function contributionInput(value: unknown, catalog: GeographicCatalog, ed
   if (!data || Object.keys(data).some(key => !inputFields.has(key)) || data.permission !== true) return;
   const type = types.find(candidate => candidate === data.type);
   const title = boundedText(data.title, 160);
-  const description = boundedText(data.description, 2000);
-  const source = boundedText(data.source, 500);
-  if (!type || !title || !description || !source) return;
+  const staffPoi = editorial && type === 'new-poi';
+  const empty = (value:unknown) => value === undefined || (typeof value === 'string' && !value.trim());
+  const description = staffPoi && empty(data.description) ? '' : boundedText(data.description, 2000);
+  const source = staffPoi && empty(data.source) ? 'staff-entry:no-external-source' : boundedText(data.source, 500);
+  if (!type || !title || description === undefined || !source) return;
   if (data.observationDate !== undefined && !date(data.observationDate)) return;
 
   const existingPlace = (id: unknown): id is string => typeof id === 'string' && uuid.test(id) &&

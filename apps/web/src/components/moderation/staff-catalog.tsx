@@ -43,7 +43,7 @@ function CatalogActions({row,locale,publisher,onAction}:{
     <Menu.Trigger asChild><Button ref={trigger} type="button" size="icon" variant="ghost" className="size-10"
       aria-label={text(locale,"Actions pour ","Actions for ")+row.name}><Ellipsis aria-hidden="true"/></Button></Menu.Trigger>
     <Menu.Portal><Menu.Content align="end" sideOffset={4} collisionPadding={10}
-      className="z-50 min-w-48 rounded-lg border bg-background p-1 shadow-md">
+      className="z-50 min-w-48 rounded-lg border border-border bg-background p-1 shadow-md">
       {actions.map(({key,label,icon:Icon,danger})=>{
         const style="flex min-h-10 cursor-pointer items-center gap-3 rounded-md px-3 text-sm outline-none data-[highlighted]:bg-muted [&_svg]:size-4";
         const content=<><Icon aria-hidden="true"/>{label}</>;

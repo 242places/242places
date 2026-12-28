@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Pencil, Plus, Trash2 } from "lucide-react";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { text, type Locale } from "@/lib/i18n";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
@@ -23,9 +24,10 @@ export function Categories({ locale, session, onExpired }: { locale: Locale; ses
   const [name,setName] = useState("");
   const trigger=useRef<HTMLButtonElement>(null);
   const publisher=session.member.roles.includes("publisher");
+  const [custom,setCustom]=useState<string>();
   const code = action && action.kind!=="create" ? action.row.code :
-    name.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").slice(0,64).replace(/^-|-$/g,"");
-  const valid=/^[a-z][a-z0-9-]{0,63}$/.test(code);
+    custom ?? name.normalize("NFD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]+/g,"-").slice(0,64).replace(/^-|-$/g,"");
+  const valid=/^[a-z][a-z0-9]*(-[a-z0-9]+)*$/.test(code);
   const title=text(locale,"Catégories de lieux","Place categories");
   const add=text(locale,"Ajouter une catégorie","Add a category");
   const deleting=action?.kind==="delete";
@@ -46,6 +48,7 @@ export function Categories({ locale, session, onExpired }: { locale: Locale; ses
   function start(button:HTMLButtonElement,next:Action) {
     trigger.current=button;
     setNotice(""); setError(""); setAction(next);
+    setCustom(undefined);
     setName(next.kind==="create"?"":next.row[locale]);
   }
   function search(value:string) {setQuery(value);setPage(1);}
@@ -81,7 +84,7 @@ export function Categories({ locale, session, onExpired }: { locale: Locale; ses
       else if(status===409)setError(deleting
         ?text(locale,"Cette catégorie est utilisée par un lieu ou une proposition en attente. Retirez ses liens avant de la supprimer.",
           "This category is used by a place or pending proposal. Remove its links first.")
-        :text(locale,"Ce code existe déjà. Choisissez un autre nom.","This code already exists. Choose a different name."));
+        :text(locale,"Ce code existe déjà. Choisissez un autre code.","This code already exists. Choose a different code."));
       else setError(status===404?text(locale,"Cette catégorie n’existe plus.","This category no longer exists.")
         :text(locale,"Opération impossible. Réessayez.","Unable to complete this action. Try again."));
     } finally {setSaving(false);}
@@ -123,10 +126,15 @@ export function Categories({ locale, session, onExpired }: { locale: Locale; ses
           {deleting?text(locale,"Confirmer la suppression","Confirm deletion"):edit?text(locale,"Enregistrer","Save"):text(locale,"Créer la catégorie","Create category")}
         </Button></>}>
       <form id="category-form" className="grid gap-3" onSubmit={event=>{event.preventDefault();void save();}}>
-        {!deleting&&<label className="grid gap-2 text-sm font-medium">{text(locale,"Nom de la catégorie","Category name")}
+        {!deleting&&<label className="grid gap-2 text-sm font-medium"><span >{text(locale,"Nom de la catégorie","Category name")}<RequiredMark /></span>
           <Input value={name} required maxLength={100} onChange={event=>setName(event.target.value)}/></label>}
-        {code&&<p className="break-all text-sm text-muted-foreground">Code · {code}</p>}
-        {!valid&&name.trim()&&<p role="alert">{text(locale,"Commencez le nom par une lettre latine.","Start the name with a Latin letter.")}</p>}
+        {action?.kind==="create"?<div className="grid gap-2">
+          <label htmlFor="category-code" className="text-sm font-medium">Code<RequiredMark /></label>
+          <Input id="category-code" value={code} required maxLength={64} onChange={e=>setCustom(e.target.value)}/>
+          <p className="text-xs text-muted-foreground">{text(locale,"Modifiable avant la création uniquement.","Editable only before creation.")}</p>
+          {custom!==undefined&&<Button type="button" variant="outline" onClick={()=>setCustom(undefined)}>{text(locale,"Régénérer le code","Regenerate code")}</Button>}
+        </div>:code&&<p className="break-all text-sm text-muted-foreground">Code · {code}</p>}
+        {!valid&&name.trim()&&<p role="alert">{text(locale,"Utilisez des minuscules sans accents, des chiffres et des tirets. Commencez par une lettre.","Use lowercase letters, digits and hyphens. Start with a letter.")}</p>}
         {error&&<p role="alert" className="text-sm text-destructive">{error}</p>}
       </form>
     </StaffPanel>

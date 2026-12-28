@@ -60,7 +60,7 @@ export function PoiMap({ locale, point, onPick }: {
     <p className="text-xs text-muted-foreground">{text(locale,
       "Cliquez sur la carte ou déplacez le repère. La vue initiale ne sélectionne aucun point.",
       "Click the map or drag the pin. The initial view does not select a point.")}</p>
-    <div ref={container} className="relative isolate z-0 h-64 w-full overflow-hidden rounded-md border"
+    <div ref={container} className="relative isolate z-0 h-64 w-full overflow-hidden rounded-md border border-border"
       role="region" aria-label={text(locale,"Carte interactive","Interactive map")} />
     {error && <p role="status" className="text-sm">{text(locale,"Fond de carte indisponible. Saisissez les coordonnées ci-dessus.",
       "Map tiles unavailable. Enter the coordinates above.")}</p>}
