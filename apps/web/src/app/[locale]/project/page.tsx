@@ -52,8 +52,8 @@ export default async function Project({
           <h1>
             {text(
               locale,
-              "Rendre les lieux du Congo plus faciles à retrouver.",
-              "Making the places of the Congo easier to find.",
+              "Retrouver les localités et les lieux du Congo.",
+              "Finding localities and places in the Congo.",
             )}
           </h1>
           <p>
@@ -91,8 +91,8 @@ export default async function Project({
           <p>
             {text(
               locale,
-              "Les lieux sont reliés à leur territoire : département, commune, arrondissement, quartier ou village.",
-              "Places are linked to their territory: department, commune, arrondissement, neighborhood or village.",
+              "Chaque lieu, comme un marché ou un hôtel, est rattaché à une localité. En explorant une commune, vous retrouvez aussi les lieux de ses quartiers.",
+              "Each place, such as a market or hotel, belongs to a locality. Exploring a commune also shows places in its neighborhoods.",
             )}
           </p>
           <p>
@@ -119,7 +119,7 @@ export default async function Project({
                 .reduce((a, b) => a + b, 0)
                 .toLocaleString(locale)}
             </strong>
-            {text(locale, "lieux répertoriés", "recorded places")}
+            {text(locale, "localités répertoriées", "recorded localities")}
           </span>
           <span>
             <strong>{c.coverage.counts.neighborhoods}</strong>

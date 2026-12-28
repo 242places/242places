@@ -1,4 +1,5 @@
 import "server-only";
+import { previewPoints } from "./poi-preview";
 import { cache } from "react";
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -6,7 +7,7 @@ import { createCatalogCache } from "./catalog-cache";
 import { featuredCities } from "./discovery-cities";
 import { createPublishedEditionReader } from "./published-edition-reader";
 // Load the local Node SDK natively: its file-relative catalog paths must not be rewritten by the web bundler.
-const { publishedPois, loadCatalog, placeSummary, placeAncestors, discoverPlaces, editionCatalog, editionDigest } =
+const { publishedPois, loadCatalog, placeSummary, placeAncestors, editionCatalog, editionDigest } =
   createRequire(join(process.cwd(), "package.json"))(
     "242places",
   ) as typeof import("242places");
@@ -30,18 +31,24 @@ export async function overview() {
   const c = await catalog();
   return {
     departments: c.resources.departments,
+    categories: publishedPois(c).categories,
     coverage: c.coverage,
     version: c.metadata.datasetVersion,
     featured: featuredCities(c),
   };
 }
-export async function details(id: string) {
+export const details = cache(async (id: string) => {
   const c = await catalog();
+  const points = publishedPois(c, id);
   return {
     ...placeSummary(c, id),
-    points: publishedPois(c, id),
+    points: {
+      categories: points.categories,
+      pois: previewPoints(points.pois).map(item => ({
+        ...item, locality: placeSummary(c,item.administrativeId).name,
+      })),
+    },
     ancestors: placeAncestors(c, id),
-    children: discoverPlaces(c, { parent: id, direct: true, limit: 20 }),
     descendantCounts: Object.fromEntries(
       Object.entries(c.resources).map(([key, rows]) => [
         key,
@@ -49,6 +56,19 @@ export async function details(id: string) {
       ]),
     ),
   };
+});
+
+export const publicPoint = cache(async (id: string) => {
+  const c = await catalog();
+  const {pois,categories} = publishedPois(c);
+  const item = pois.find(row => row.id === id);
+  if (!item) return;
+  const locality = placeSummary(c, item.administrativeId);
+  return {item, categories, locality, ancestors: placeAncestors(c, locality.id)};
+});
+
+export async function publishedPointIds() {
+  return publishedPois(await catalog()).pois.map(item => item.id);
 }
 
 export async function contributionPlace(id: string) {

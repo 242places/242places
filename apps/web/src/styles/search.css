@@ -92,36 +92,88 @@
   font-size: 0.65rem;
   padding-inline: 4px;
 }
-@media (max-width: 600px) {
-  .search-capsule {
-    column-gap: 0.5rem;
-  }
-  .search-capsule .home-category {
-    position: absolute;
-    top: calc(100% + 8px);
-    right: 0;
-    width: auto;
-    min-height: 34px;
-    padding: 4px 12px;
-    background: var(--surface);
-    border-radius: 99px;
-    font-size: 0.75rem;
-  }
-  .suggestion-panel {
-    inset: calc(100% + 54px) 0 auto;
-    width: 100%;
-  }
-  .search-dock[data-floating="true"] .home-category {
-    top: auto;
-    bottom: calc(100% + 8px);
-  }
-  .search-dock[data-floating="true"] .suggestion-panel {
-    bottom: calc(100% + 62px);
-  }
+.search-modes {
+  display: flex;
+  gap: 4px;
+  width: fit-content;
+  margin: 0 auto 12px;
+  background: var(--surface);
+  padding: 4px;
+  border-radius: 99px;
 }
-
-.suggestion-panel[data-side='above'] { top: auto; bottom: calc(100% + 12px); }
-@media (max-width: 600px) { .search-dock[data-floating='true'] .suggestion-panel { bottom: calc(100% + 54px); } }
-
+.search-modes button,
+.search-area,
+.search-area > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.search-modes button {
+  background: transparent;
+  color: var(--muted);
+  font-size: .88rem;
+  font-weight: 500;
+  border-radius: 99px;
+  padding-inline: 18px;
+  min-height: 36px;
+  transition: background-color .16s, color .16s;
+}
+.search-modes button:hover { color: var(--foreground); }
+.search-modes button[aria-selected="true"] {
+  color: var(--foreground);
+  background: var(--background);
+  box-shadow: 0 1px 4px rgb(0 0 0 / .1);
+}
+.search-modes button[aria-selected="true"] svg { color: var(--pin-text); }
+.search-area {
+  width: 38%;
+  min-width: 0;
+  color: var(--muted);
+  padding-left: 16px;
+  box-shadow: inset 1px 0 var(--border);
+}
+.search-area > button { justify-content: center; width: 34px; height: 36px; }
+.search-area input { font-size: .88rem; padding-inline: 0; color: var(--foreground); text-overflow: ellipsis; }
+.search-area input[aria-invalid="true"] { color: var(--pin-text); }
+.search-validation { color: var(--pin-text); font-size: .85rem; margin-top: .65rem; }
+.search-capsule input:focus-visible { outline: none; box-shadow: none; }
+.search-capsule:focus-within { box-shadow: 0 0 0 2px var(--pin), 0 4px 20px rgb(0 0 0 / .08); }
+.suggestion-panel[data-side="above"] { top: auto; bottom: calc(100% + 12px); }
 .explorer .search-capsule { margin-inline: 0; background: var(--surface); }
-.search-capsule:focus-within { box-shadow: 0 4px 20px rgb(0 0 0 / .12); }
+.explorer .search-modes { margin-inline: 0; }
+.search-dock[data-floating="true"] .search-modes {
+  margin-inline: auto;
+  box-shadow: 0 1px 10px rgb(0 0 0 / .1);
+}
+.search-dock[data-floating="true"] .suggestion-panel { bottom: calc(100% + 62px); }
+.hero-intro > p:not(.eyebrow) { margin-bottom: 1.5rem; }
+.explorer-body > *, .result-row > div { min-width: 0; overflow-wrap: anywhere; }
+.result-row > svg { flex-shrink: 0; }
+.category-filter { grid-column: 1 / -1; min-width: 0; }
+.category-filter [role="listbox"] { background: var(--background); }
+.category-filter [role="option"]:hover, .category-filter [role="option"][class~="bg-muted"] { background: var(--surface); }
+@media (max-width: 600px) {
+  .search-capsule:has(.home-category), .search-capsule[data-pois="true"] {
+    display: grid;
+    grid-template-columns: 20px minmax(0,1fr) 40px;
+    border-radius: 24px;
+    padding: 8px 12px 8px 16px;
+    gap: 0 8px;
+  }
+  .search-capsule .home-category, .search-area {
+    grid-row: 2;
+    grid-column: 1 / 3;
+    width: 100%;
+    min-height: 38px;
+    padding: 3px 0 0;
+    box-shadow: inset 0 1px var(--border);
+    border-radius: 0;
+    font-size: .8rem;
+  }
+  .search-capsule .round-button { grid-column: 3; grid-row: 1 / 3; }
+  .search-capsule > .place-autocomplete input { padding-inline: 0; }
+  .search-area input { padding-left: 4px; }
+  .search-modes button { min-height: 38px; }
+  .search-dock[data-floating="true"] .suggestion-panel { max-height: min(45svh, 280px); }
+  .suggestion-panel .suggestion-hint { display: none; }
+}

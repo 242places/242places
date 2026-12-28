@@ -117,35 +117,22 @@ export default async function PlacePage({
         placeName={place.name}
         locale={locale}
       />
+      <PoiList key={id} name={place.name} parent={id} locale={locale}
+        items={place.points.pois} categories={place.points.categories}
+        photos={await poiPhotos(place.points.pois.map(item => item.id))}
+        canAdd={!["countries","departments"].includes(place.resource)} />
       <div className="place-detail-grid">
         <div>
-          <h2>
-            {text(
-              locale,
-              "Localités rattachées",
-              "Localities within this territory",
-            )}
-          </h2>
-          <p>
-            {place.children.total}{" "}
-            {text(
-              locale,
-              "lieux directement rattachés répertoriés.",
-              "recorded places directly attached.",
-            )}
-          </p>
           <Suspense>
-            <Explorer locale={locale} parent={id} direct />
+            <Explorer locale={locale} parent={id} parentName={place.name} direct />
           </Suspense>
-          <PoiList key={id} photos={await poiPhotos(place.points.pois.map(item => item.id))} locale={locale} items={place.points.pois} categories={place.points.categories}
-            parent={id} canAdd={!["countries","departments"].includes(place.resource)} />
         </div>
         <aside className="place-sidebar" data-reveal>
           <h2>
             {text(
               locale,
-              "Où se situe ce lieu ?",
-              "Where does this place belong?",
+              "Où se situe cette localité ?",
+              "Where is this locality?",
             )}
           </h2>
           <ol className="ancestry">
@@ -176,8 +163,8 @@ export default async function PlacePage({
           <Link href={"/" + locale + "/explore?parent=" + id}>
             {text(
               locale,
-              "Explorer tous les descendants",
-              "Explore all descendants",
+              "Explorer les subdivisions",
+              "Explore subdivisions",
             )}{" "}
           </Link>
         </aside>

@@ -1,71 +1,175 @@
 "use client";
 
-import { useState } from "react";
-import type { PublishedEdition } from "242places";
-import { text, type Locale } from "@/lib/i18n";
-import { Input } from "./ui/input";
+import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import {
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Hospital,
+  Hotel,
+  Mail,
+  MapPin,
+  MapPinOff,
+  Plus,
+  Store,
+  Utensils,
+  type LucideIcon,
+} from "lucide-react";
+import type { PublishedPoi } from "@/lib/poi-preview";
 import type { PlacePhoto } from "@/lib/place-photo";
-import { PoiCategory } from "./poi-category";
-import { PlaceGallery } from "./place-gallery";
+import { text, type Locale } from "@/lib/i18n";
+import type { Category } from "./poi-category";
 import { Button } from "./ui/button";
 
-const fold = (value: string) => value.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
-const pageSize = 10;
+const icons: Record<string, LucideIcon> = {
+  market: Store,
+  restaurant: Utensils,
+  hotel: Hotel,
+  clinic: Hospital,
+  hospital: Hospital,
+  "post-office": Mail,
+};
 
-export function PoiList({ locale, items, parent, photos = {}, categories = [], canAdd = true }: {
+function Cover({
+  category,
+  photo,
+  locale,
+}: {
+  category: string;
+  photo?: PlacePhoto;
   locale: Locale;
-  items: NonNullable<PublishedEdition["pois"]>;
-  categories?: PublishedEdition["poiCategories"];
-  photos?: Record<string,PlacePhoto[]>;
+}) {
+  const [failed, setFailed] = useState(false);
+  const Icon = icons[category] ?? MapPin;
+  if (!photo || failed)
+    return (
+      <div className="point-placeholder" data-category={category}>
+        <Icon aria-hidden size={38} strokeWidth={1.4} />
+      </div>
+    );
+  return (
+    <img
+      src={photo.src}
+      srcSet={photo.srcSet}
+      sizes="280px"
+      loading="lazy"
+      alt={photo.caption[locale]}
+      width={photo.width}
+      height={photo.height}
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
+export function PoiList({
+  locale,
+  items,
+  parent,
+  name,
+  photos = {},
+  categories = [],
+  canAdd = true,
+}: {
+  locale: Locale;
+  items: (PublishedPoi & { locality: string })[];
+  categories?: Category[];
+  photos?: Record<string, PlacePhoto[]>;
   parent: string;
+  name: string;
   canAdd?: boolean;
 }) {
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("");
-  const [count, setCount] = useState(pageSize);
-  const needle = fold(query.trim());
-  const results = items.filter(row => (!category || row.category === category || row.secondaryCategories?.includes(category)) && fold(row.name).includes(needle));
-  return <section className="mt-10 space-y-4 border-t border-border pt-6" aria-labelledby="poi-title">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      <h2 id="poi-title">{text(locale, "Lieux et établissements", "Points of interest")}</h2>
-      {canAdd && <a className="contribution-link" href={`/${locale}/contribute?type=new-poi&place=${parent}`}>
-        {text(locale, "Ajouter un lieu", "Add a point of interest")}
-      </a>}
-    </div>
-    {items.length > 0 && <div className="flex flex-wrap gap-3">
-      <Input type="search" maxLength={100} value={query} className="min-h-11 min-w-0 flex-1 basis-48"
-        aria-label={text(locale,"Rechercher un établissement","Search points of interest")}
-        placeholder={text(locale,"Nom du lieu","Place name")}
-        onChange={event => { setQuery(event.target.value); setCount(pageSize); }} />
-      <PoiCategory filter locale={locale} categories={categories.map(({code,fr,en})=>[code,fr,en])} value={category}
-        change={code=>{setCategory(code);setCount(pageSize);}}/>
-    </div>}
-    <p role="status" className="text-sm text-muted-foreground">{results.length
-      ? text(locale, `${results.length} résultat(s) · Couverture partielle`, `${results.length} result(s) · Partial coverage`)
-      : text(locale,"Aucun lieu publié pour cette sélection.","No points of interest published for this selection.")}</p>
-    {results.slice(0,count).map(item => <details key={item.id} className="border-b pb-3">
-      <summary className="cursor-pointer py-2 font-medium" tabIndex={0}
-        onKeyDown={event => {
-          if (event.key === "Enter" || event.key === " ") {
-            event.preventDefault();
-            if (!event.repeat) event.currentTarget.click();
-          }
-        }}>{item.name}
-        <small className="ml-3 text-muted-foreground">{[item.category,...(item.secondaryCategories ?? [])].map(code=>categories.find(c=>c.code===code)?.[locale] ?? code).join(" · ")}</small>
-      </summary>
-      {photos[item.id]?.length ? <PlaceGallery photos={photos[item.id]!} locale={locale} placeName={item.name} /> : null}
-      {item.address && <p className="break-words text-sm">{item.address}</p>}
-      {item.position && <p className="text-sm">
-        {item.position.role === "entrance" ? text(locale,"Entrée","Entrance") : text(locale,"Centre","Centre")}
-        {" · "}{item.position.latitude}, {item.position.longitude} · {item.position.credit}
-      </p>}
-      <p className="break-words text-sm">{item.credits.join(" · ")}</p>
-      <a className="underline" href={`/${locale}/places/${item.administrativeId}`}>
-        {text(locale,"Voir la localité de rattachement","View parent locality")}
-      </a>
-    </details>)}
-    {results.length > count && <Button variant="outline" onClick={() => setCount(count + pageSize)}>
-      {text(locale,"Voir plus","Show more")}
-    </Button>}
-  </section>;
+  const track = useRef<HTMLDivElement>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+  useEffect(() => {
+    const row = track.current;
+    if (!row) return;
+    const measure = () =>
+      setEdges({
+        left: row.scrollLeft > 1,
+        right: row.scrollLeft + row.clientWidth < row.scrollWidth - 1,
+      });
+    measure();
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(measure);
+    observer?.observe(row);
+    row.addEventListener("scroll", measure, { passive: true });
+    return () => {
+      row.removeEventListener("scroll", measure);
+      observer?.disconnect();
+    };
+  }, [items]);
+  function move(direction: number) {
+    const row = track.current;
+    if (row) row.scrollBy({ left: direction * row.clientWidth * 0.85 });
+  }
+  return (
+    <section className="nearby" aria-labelledby="poi-title">
+      <div className="nearby-heading">
+        <h2 id="poi-title">{text(locale, `Lieux à ${name}`, `Places in ${name}`)}</h2>
+        <div>
+          {canAdd && (
+            <Button asChild variant="outline" className="rounded-full">
+              <Link href={`/${locale}/contribute?type=new-poi&place=${parent}`}>
+                <Plus aria-hidden />
+                {text(locale, "Ajouter un lieu", "Add a place")}
+              </Link>
+            </Button>
+          )}
+          {items.length > 0 && (
+            <Link className="all-points" href={`/${locale}/explore?mode=pois&parent=${parent}`}>
+              {text(locale, "Voir tout", "View all")} <ArrowRight size={16} aria-hidden />
+            </Link>
+          )}
+        </div>
+      </div>
+      {items.length === 0 ? (
+        <p className="no-points">
+          <MapPinOff size={18} aria-hidden />
+          {text(locale, "Aucun lieu publié pour le moment.", "No places published yet.")}
+        </p>
+      ) : (
+        <>
+          <div ref={track} className="point-track">
+            {items.map((item) => (
+              <Link key={item.id} href={`/${locale}/pois/${item.id}`} className="place-preview">
+                <Cover category={item.category} photo={photos[item.id]?.[0]} locale={locale} />
+                <div>
+                  <small>
+                    {categories.find((c) => c.code === item.category)?.[locale] ?? item.category}
+                  </small>
+                  <h3>{item.name}</h3>
+                  <span>
+                    {item.locality}
+                    <ArrowRight size={17} aria-hidden />
+                  </span>
+                </div>
+              </Link>
+            ))}
+          </div>
+          {(edges.left || edges.right) && (
+            <div className="point-controls">
+              <Button
+                size="icon"
+                variant="outline"
+                disabled={!edges.left}
+                onClick={() => move(-1)}
+                aria-label={text(locale, "Lieux précédents", "Previous places")}
+              >
+                <ChevronLeft />
+              </Button>
+              <Button
+                size="icon"
+                variant="outline"
+                disabled={!edges.right}
+                onClick={() => move(1)}
+                aria-label={text(locale, "Lieux suivants", "Next places")}
+              >
+                <ChevronRight />
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
 }
