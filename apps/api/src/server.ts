@@ -47,7 +47,11 @@ if (pool) {
   app.addHook('onClose', async () => { await connections.end(); });
 }
 if (intake.invalid) app.log.warn('Invalid contribution database or receipt secret configuration');
-if (intake.close) app.addHook('onClose', intake.close);
+const stopPhotoWorker = intake.startPhotoWorker?.(() => app.log.warn('Contribution photo worker could not complete an upload'));
+if (intake.close) app.addHook('onClose', async () => {
+  await stopPhotoWorker?.();
+  await intake.close?.();
+});
 const dispose = installShutdown(app);
 app.addHook('onClose', async () => { dispose(); });
 try {

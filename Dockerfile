@@ -1,4 +1,4 @@
-FROM node:24.18.0-bookworm-slim AS build
+FROM node:24.18.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d AS build
 WORKDIR /app
 
 COPY package.json package-lock.json ./
@@ -11,7 +11,7 @@ ARG PUBLIC_SITE_URL=https://242places.com
 ENV PUBLIC_SITE_URL=${PUBLIC_SITE_URL}
 RUN npm run build:site && npm prune --omit=dev --ignore-scripts
 
-FROM node:24.18.0-bookworm-slim AS runtime
+FROM node:24.18.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d AS runtime
 WORKDIR /app
 ARG PUBLIC_SITE_URL=https://242places.com
 ENV NODE_ENV=production \
@@ -19,7 +19,8 @@ ENV NODE_ENV=production \
     API_RATE_LIMIT_MAX=600 \
     PUBLIC_SITE_URL=${PUBLIC_SITE_URL}
 
-COPY --from=build --chown=node:node /app /app
+COPY --from=build /app /app
+RUN mkdir -p apps/web/.next/cache && chown -R node:node apps/web/.next/cache
 USER node
 EXPOSE 3000
 

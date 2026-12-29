@@ -15,7 +15,7 @@ docker build --build-arg PUBLIC_SITE_URL=http://127.0.0.1:3000 -t 242places:loca
 docker run --rm -p 127.0.0.1:3000:3000 242places:local
 ```
 
-For a Dokploy application, use the root build context (`.`), the `Dockerfile` build type and the repository release branch. Route HTTPS traffic to container port `3000`. Configure `PUBLIC_SITE_URL=https://242places.com` as a build argument and keep the same value at runtime. The image defaults to `API_RATE_LIMIT_MAX=600`. The database and staff authentication settings are runtime environment variables only. For PostGIS-backed published content and staff tools, configure the appropriate database roles and secrets using the runtime settings. See [staff access](staff-access.md). Keep the repository's CI and reviewed release workflow in place when connecting automatic deployments.
+For continuous delivery, Dokploy uses the GHCR image selected by digest by the workflow. Only use the Dockerfile build type with the root context for manual builds outside that workflow. Route HTTPS traffic to container port `3000`. Configure `PUBLIC_SITE_URL=https://242places.com` as a build argument and keep the same value at runtime. The image defaults to `API_RATE_LIMIT_MAX=600`. The database and staff authentication settings are runtime environment variables only. For PostGIS-backed published content and staff tools, configure the appropriate database roles and secrets using the runtime settings. See [staff access](staff-access.md). Keep the repository's CI and reviewed release workflow in place when connecting automatic deployments.
 
 ### Continuous delivery with GitHub Actions
 
