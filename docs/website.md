@@ -73,3 +73,22 @@ Place profiles use the approved photo mosaic below their introduction. One or tw
 The same search component is used on the home page, explorer and place details. From a detail page it searches all Congo places and opens the selected place or global results, without a hidden descendant restriction. The attached-place list is independent and retains URL pagination. Once scrolled out of view, the search docks at the bottom on desktop and mobile; suggestions open above it.
 
 The full-screen gallery keeps the page visible behind a translucent black scrim, with no opaque container around the photograph. Floating arrows, Escape and focus restoration remain available. Page transitions follow the full pathname (including navigation between two place UUIDs); scroll reveals also register streamed sections. Animations respect reduced-motion preferences.
+
+## Accessibility and performance checks
+
+Both checks run against the built site. Build it once, then run either check:
+
+```sh
+npm run build:site
+npx playwright install chromium   # first run only
+npm run test:a11y
+npm run test:lighthouse
+```
+
+`npm run test:a11y` starts the combined server on port 3100 (`A11Y_PORT` overrides it; `SITE_URL` scans a server that is already running) and runs [axe](https://github.com/dequelabs/axe-core-npm/tree/develop/packages/playwright) with the WCAG 2.0, 2.1 and 2.2 A/AA rules. It scans the home, Congo, project, explorer and Bacongo place pages in French and English, each in desktop light, desktop dark and mobile light. Serious and critical violations fail the check. Moderate, minor and unrated findings are reported as advisory: in the Playwright HTML report (`playwright-report/`), and in the job summary on CI. Reduced motion is emulated so the scan reads settled pages rather than mid-transition opacity.
+
+A known false positive or third-party finding goes in `tests/a11y/allowlist.json`, one entry per page, rule and target: `{ "rule", "target", "path", "reason", "issue" }`, with an optional `projects` list to limit it to some viewports or themes. The reason and the tracking issue are required, and an entry that no longer matches any finding fails the check, so the list stays short and current. Add an entry only through a reviewed pull request. axe catches a useful subset of barriers; it does not prove WCAG 2.2 conformance, and manual keyboard and screen reader checks remain necessary.
+
+`npm run test:lighthouse` runs [Lighthouse CI](https://github.com/GoogleChrome/lighthouse-ci) on the French home page and the Bacongo place page with the default mobile emulation, three runs each, and asserts the median run: Largest Contentful Paint ≤ 2,500 ms, Cumulative Layout Shift ≤ 0.1 and Total Blocking Time ≤ 200 ms. Both pages currently exceed the LCP budget and the place page exceeds the CLS budget, a regression that predates these checks and is tracked in [#102](https://github.com/242places/242places/issues/102). Until it is fixed, LCP and CLS are reported as warnings and only TBT fails the check; the pull request that closes #102 sets them back to errors. It starts the server on port 3000 and writes reports to `.lighthouseci/`. These are lab metrics. Interaction to Next Paint (INP) is a field metric measured on real visits; Lighthouse does not measure it and uses Total Blocking Time as its lab proxy. Field INP needs real-user monitoring or the [Chrome UX Report](https://developer.chrome.com/docs/crux), which this project does not collect yet.
+
+On GitHub Actions, the `Accessibility` workflow runs on every pull request to `dev` or `main` and on pushes to those branches. The `Lighthouse` workflow runs on pull requests that change `apps/web`, the site server, `lighthouserc.json` or the lockfile, nightly on the default branch, and on demand. Both run on Ubuntu only, cache the Playwright Chromium, measure with that pinned browser and upload their HTML reports as workflow artifacts for 14 days. Neither is a required check. Re-measure the Lighthouse baseline once the published catalog edition (#54) is enabled, and adjust a budget only in a reviewed pull request that records the measured median.

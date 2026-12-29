@@ -73,3 +73,19 @@ test("system light is resolved visibly and follows changes until an explicit ove
   await act(async () => change(false));
   assert.equal(document.documentElement.dataset.theme, "light");
 });
+test("the language link name starts with its visible text, so voice control can target it", () => {
+  media(false);
+  for (const [locale, name] of [
+    ["fr", "FR / EN, passer en anglais"],
+    ["en", "EN / FR, switch to French"],
+  ] as const) {
+    render(
+      <ThemeProvider>
+        <Preferences locale={locale} />
+      </ThemeProvider>,
+    );
+    const link = screen.getByRole("link", { name });
+    assert.ok(name.startsWith(link.textContent!.replace(/\s+/g, " ").trim()));
+    cleanup();
+  }
+});

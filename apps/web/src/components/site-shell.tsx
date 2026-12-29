@@ -24,7 +24,8 @@ export function Header({ locale }: { locale: Locale }) {
   ];
   return (
     <header className="site-header container">
-      <Link href={"/" + locale} aria-label="242Places">
+      {/* The link takes its name, 242Places, from the Brand image role. */}
+      <Link href={"/" + locale}>
         <Brand />
       </Link>
       <nav
