@@ -13,6 +13,10 @@ test('both stages use the same immutable Node base', () => {
 
 test('runtime owns only the Next cache, not application files', () => {
   const runtime = dockerfile.split(' AS runtime')[1]!;
-  assert.match(runtime, /^COPY --from=build \/app \/app$/m);
+  assert.doesNotMatch(runtime, /^COPY --from=build \/app \/app$/m);
+  assert.match(runtime, /COPY --from=build .*standalone/);
+  assert.match(runtime, /apps\/web\/\.next\/static/);
+  assert.match(runtime, /apps\/web\/public/);
+  assert.doesNotMatch(runtime, /COPY --from=build \/app\/node_modules/);
   assert.match(runtime, /chown -R node:node apps\/web\/\.next\/cache\s+USER node/);
 });
