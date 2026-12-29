@@ -136,10 +136,10 @@
 .search-area input { font-size: .88rem; padding-inline: 0; color: var(--foreground); text-overflow: ellipsis; }
 .search-area input[aria-invalid="true"] { color: var(--pin-text); }
 .search-validation { color: var(--pin-text); font-size: .85rem; margin-top: .65rem; }
-.search-capsule input:focus-visible { outline: none; box-shadow: none; }
+.search-capsule input:focus-visible { background: transparent; outline: none; box-shadow: none; }
 .search-capsule:focus-within { box-shadow: 0 0 0 2px var(--pin), 0 4px 20px rgb(0 0 0 / .08); }
 .suggestion-panel[data-side="above"] { top: auto; bottom: calc(100% + 12px); }
-.explorer .search-capsule { margin-inline: 0; background: var(--surface); }
+.explorer .search-capsule { margin-inline: 0; }
 .explorer .search-modes { margin-inline: 0; }
 .search-dock[data-floating="true"] .search-modes {
   margin-inline: auto;
