@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { label, text, type Locale } from "@/lib/i18n";
 import {
   contributionPayload,
@@ -71,9 +71,10 @@ function PlaceContext({ locale, place, isParent }: {
   );
 }
 
-function ProposalReceipt({ locale, receipt }: {
+function ProposalReceipt({ locale, receipt, hasPhotos }: {
   locale: Locale;
   receipt: ContributionReceipt;
+  hasPhotos: boolean;
 }) {
   return (
     <section className="contribution-context contribution-receipt" aria-labelledby="receipt-heading">
@@ -81,6 +82,8 @@ function ProposalReceipt({ locale, receipt }: {
         {text(locale, "Proposition envoyée", "Proposal submitted")}
       </h2>
       <p>{text(locale, "Conservez ces deux valeurs pour suivre votre proposition. Gardez le code privé.", "Save these two values to track your proposal. Keep the code private.")}</p>
+      {hasPhotos && <p>{text(locale, "Les photos seront traitées avant la revue. Vous pouvez vérifier le résultat dans le suivi.",
+        "Your photos will be processed before review. You can check the result in proposal tracking.")}</p>}
       <dl>
         <dt>{text(locale, "Référence de la proposition", "Proposal reference")}</dt>
         <dd><code>{receipt.id}</code></dd>
@@ -97,7 +100,7 @@ function ProposalReceipt({ locale, receipt }: {
 export function ContributionForm({ locale, initialPlace, initialType = "correction" }: {
   locale: Locale;
   initialPlace?: ContributionPlace;
-  initialType?: "correction" | "new-place" | "new-poi";
+  initialType?: "correction" | "new-place" | "new-poi" | "photos";
 }) {
   const [draft, setDraft] = useState(() => ({ ...initialDraft, type: initialType } as Draft));
   const [place, setPlace] = useState(initialPlace);
@@ -111,6 +114,12 @@ export function ContributionForm({ locale, initialPlace, initialType = "correcti
   const attempt = useRef<ReturnType<typeof nextSubmission>>(undefined);
   const categories = useCategories(locale,false,draft.type==="new-poi");
   const isParent = draft.type === "new-place" || draft.type === "new-poi";
+  const photosOnly = draft.type === "photos";
+  useEffect(() => {
+    if (initialType === "correction" && initialPlace && window.location.hash === "#contribution-photos") {
+      setDraft(current => ({ ...current, type: "photos" }));
+    }
+  }, [initialPlace, initialType]);
   const placeLabel = isParent
     ? text(locale, "Localité de rattachement", "Parent locality")
     : text(locale, "Localité concernée", "Locality concerned");
@@ -128,6 +137,10 @@ export function ContributionForm({ locale, initialPlace, initialType = "correcti
     if (draft.type==="new-poi" && draft.details && !poiDetails(draft.details)) { setError(gpsError(locale)); return; }
     if (draft.type==="new-poi" && ["countries","departments"].includes(place?.resource ?? "")) {
       setError(text(locale,"Choisissez une commune ou une localité plus précise.","Choose a commune or a more specific locality."));
+      return;
+    }
+    if (photosOnly && !photos.length) {
+      setError(text(locale, "Ajoutez au moins une photo.", "Add at least one photo."));
       return;
     }
     const payload = contributionPayload({ ...draft, place });
@@ -158,7 +171,7 @@ export function ContributionForm({ locale, initialPlace, initialType = "correcti
     }
   }
 
-  if (receipt) return <ProposalReceipt locale={locale} receipt={receipt} />;
+  if (receipt) return <ProposalReceipt locale={locale} receipt={receipt} hasPhotos={photos.length > 0} />;
 
   return (
     <div className="contribution-grid">
@@ -171,6 +184,7 @@ export function ContributionForm({ locale, initialPlace, initialType = "correcti
               <dd>{contributionTypeLabel(locale, draft.type)}</dd>
               <dt>{placeLabel}</dt>
               <dd>{place?.name}</dd>
+              {!photosOnly && <>
               <dt>{titleLabel}</dt>
               <dd>{draft.title.trim()}</dd>
               {draft.type==="new-poi" && <>
@@ -188,6 +202,7 @@ export function ContributionForm({ locale, initialPlace, initialType = "correcti
               {draft.observationDate && <>
                 <dt>{text(locale, "Date d’observation", "Observation date")}</dt>
                 <dd>{draft.observationDate}</dd>
+              </>}
               </>}
             </dl>
           </>

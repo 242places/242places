@@ -34,8 +34,9 @@ export function registerModeration(
   const name = (id?: string) => id
     ? RESOURCE_NAMES.map(resource => catalog.find(resource, id)).find(row => row !== undefined)?.name
     : undefined;
-  const summary = ({ id, proposal, status, createdAt }: Awaited<ReturnType<ModerationStore['list']>>['rows'][number] | NonNullable<Awaited<ReturnType<ModerationStore['detail']>>>) =>
-    ({ id, title: proposal.title, type: proposal.type, status, createdAt: createdAt.toISOString() });
+  const summary = ({ id, proposal, status, createdAt, photoStatus }: Awaited<ReturnType<ModerationStore['list']>>['rows'][number] | NonNullable<Awaited<ReturnType<ModerationStore['detail']>>>) =>
+    ({ id, title: proposal.title, type: proposal.type, status, createdAt: createdAt.toISOString(),
+      ...(photoStatus !== 'ready' && { photoStatus }) });
   const unavailable = (request: FastifyRequest, reply: FastifyReply) => {
     request.log.warn('Contribution moderation database unavailable');
     return fail(request, reply, 503, 'MODERATION_UNAVAILABLE', 'Please retry later');
@@ -71,7 +72,7 @@ export function registerModeration(
           !request.staff!.session.roles.includes('publisher'), description: row.proposal.description, source: row.proposal.source,
         parentLabel: name(row.proposal.parentId), location: row.proposal.location, address:row.proposal.address,
         observationDate:row.proposal.observationDate, secondaryCategories:row.proposal.secondaryCategories,
-        comparison: [{ label: 'name', current: name(row.proposal.placeId), proposed: row.proposal.title }],
+        comparison: row.proposal.type === 'photos' ? [] : [{ label: 'name', current: name(row.proposal.placeId), proposed: row.proposal.title }],
         placeKind: row.proposal.placeKind, category: row.proposal.category, poiId: row.proposal.poiId, baseRevision: row.proposal.baseRevision,
         history: row.history, photos: row.photos, removedPhotoIds, removedPhotos };
     } catch {
@@ -121,6 +122,7 @@ export function registerModeration(
         case 'not-found': return fail(request, reply, 404, 'NOT_FOUND', 'Contribution not found');
         case 'forbidden': return fail(request, reply, 403, 'STAFF_FORBIDDEN', 'Reviewer access required');
         case 'conflict': return fail(request, reply, 409, 'MODERATION_CONFLICT', 'Reload the contribution before deciding');
+        case 'photos-not-ready': return fail(request, reply, 409, 'CONTRIBUTION_PHOTOS_NOT_READY', 'The photos are not ready for approval');
         case 'invalid': return fail(request, reply, 400, 'INVALID_DECISION', 'Invalid decision');
       }
     } catch {

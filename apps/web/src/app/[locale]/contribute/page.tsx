@@ -24,12 +24,14 @@ export default async function ContributePage({ params, searchParams }: PageProps
   const { locale } = await params;
   const { place, type } = await searchParams;
   const initialPlace = typeof place === "string" ? await contributionPlace(place) : undefined;
-  const initialType = type === "new-poi" ? "new-poi" : type === "new-place" ? "new-place" : "correction";
+  const initialType = type === "new-place" || type === "photos" || type === "new-poi" ? type : "correction";
   return (
     <section className="container contribution-page">
       <div className="page-head contribution-intro">
         <h1>{text(locale, "Contribuer à 242Places", "Contribute to 242Places")}</h1>
-        <p>{text(locale, "Corrigez une localité ou proposez un lieu ou une localité.", "Correct a locality or suggest a missing place or locality.")}</p>
+        <p>{initialType === "photos"
+          ? text(locale, "Proposez des photos pour cette fiche.", "Suggest photos for this place.")
+          : text(locale, "Corrigez une localité ou proposez un lieu ou une localité.", "Correct a locality or suggest a missing place or locality.")}</p>
         <Link className="contribution-link" href={`/${locale}/contribute/status`}>
           {text(locale, "Suivre ma proposition", "Track my proposal")}
         </Link>

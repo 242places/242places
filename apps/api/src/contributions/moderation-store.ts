@@ -20,6 +20,7 @@ interface ProposalRow {
   status: ContributionStatus;
   createdAt: Date;
   revision: number;
+  photoStatus: 'ready' | 'processing' | 'failed';
 }
 interface DecisionRow {
   decision: Decision;
@@ -28,7 +29,7 @@ interface DecisionRow {
 }
 
 export function postgresModeration(pool: Pick<Pool, 'query'>) {
-  const projection = 'id, proposal, status, created_at AS "createdAt", revision';
+  const projection = 'id, proposal, status, created_at AS "createdAt", revision, photo_status AS "photoStatus"';
   return {
     async list(status: ContributionStatus | "resolved" | null, search = '', limit = 100, offset = 0) {
       const where = `WHERE ($1::text IS NULL OR status = $1 OR
@@ -82,6 +83,7 @@ export function postgresModeration(pool: Pick<Pool, 'query'>) {
         'SELECT editorial.review_contribution($1,$2,$3,$4,$5,$6) AS result',
         [id, memberId, input.decision, input.reason, input.revision, input.requestId],
       ).catch((error: unknown) => {
+        if ((error as { constraint?: string }).constraint === 'contribution_photos_not_ready') return { rows: [{ result: 'photos-not-ready' as const }] };
         if (error instanceof Error && 'code' in error && ['23514','23505'].includes(String(error.code)))
           return { rows: [{ result: 'conflict' as const }] };
         throw error;
