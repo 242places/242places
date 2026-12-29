@@ -205,9 +205,9 @@ function Queue({ locale, session, onExpired }: { locale: Locale; session: Sessio
     <StaffPanel open={adding} onOpenChange={open => { if (!savingDraft) setAdding(open); }} locale={locale}
       footer={<><Button variant="ghost" disabled={savingDraft} onClick={() => setAdding(false)}>{text(locale, "Annuler", "Cancel")}</Button>
         <Button type="submit" form="staff-new-place" disabled={savingDraft}>{savingDraft
-          ? text(locale, "Enregistrement…", "Saving…") : poi && session.member.roles.includes("publisher") ? text(locale,"Ajouter","Add") : text(locale, "Créer le brouillon", "Create draft")}</Button></>}
+          ? text(locale, "Enregistrement…", "Saving…") : session.member.roles.includes("publisher") ? text(locale,"Ajouter","Add") : text(locale, "Créer le brouillon", "Create draft")}</Button></>}
       title={poi ? text(locale,"Ajouter un lieu","Add a point of interest") : text(locale, "Ajouter une localité", "Add a locality")}
-      description={poi ? "" : text(locale, "La localité sera enregistrée comme brouillon.", "The locality will be saved as a draft.")}
+      description={poi || session.member.roles.includes("publisher") ? "" : text(locale, "La localité sera enregistrée comme brouillon.", "The locality will be saved as a draft.")}
       returnFocus={() => {
         if (draft.current) {
           const id = draft.current;
@@ -219,7 +219,7 @@ function Queue({ locale, session, onExpired }: { locale: Locale; session: Sessio
         } else addButton.current?.focus();
       }}>
       <StaffPlacePanel poi={poi} locale={locale} session={session} onExpired={onExpired} formId="staff-new-place" onBusy={setSavingDraft}
-        onCreated={(id,applied) => { if(applied)setNotice(text(locale,"Lieu ajouté.","Place added."));else draft.current=id;setAdding(false); }} />
+        onCreated={(id,applied) => { if(applied)setNotice(poi ? text(locale,"Lieu ajouté.","Place added.") : text(locale,"Localité ajoutée.","Locality added."));else draft.current=id;setAdding(false); }} />
     </StaffPanel>
     <Sheet open={Boolean(selected)} onOpenChange={open => { if (!open) setSelected(undefined); }}>
       <SheetContent side="right" closeLabel={text(locale, "Fermer", "Close")}

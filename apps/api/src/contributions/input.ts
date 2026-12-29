@@ -58,7 +58,7 @@ export function contributionInput(value: unknown, catalog: GeographicCatalog, ed
   if (data.observationDate !== undefined && !date(data.observationDate)) return;
 
   const existingPlace = (id: unknown): id is string => typeof id === 'string' && uuid.test(id) &&
-    RESOURCE_NAMES.some(resource => catalog.find(resource, id.toLowerCase()) !== undefined);
+    ((editorial && type === 'correction') || RESOURCE_NAMES.some(resource => catalog.find(resource, id.toLowerCase()) !== undefined));
   if (data.placeId !== undefined && !existingPlace(data.placeId)) return;
   if (data.parentId !== undefined && !existingPlace(data.parentId)) return;
   const placeId = typeof data.placeId === 'string' ? data.placeId.toLowerCase() : undefined;

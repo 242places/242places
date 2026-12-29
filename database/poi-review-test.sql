@@ -82,6 +82,30 @@ BEGIN
         result text;
     BEGIN
         INSERT INTO editorial.staff_member(email,roles) VALUES('writer@example.test','{reviewer}') RETURNING id INTO writer;
+        proposal := jsonb_build_object('type','correction','placeId',city,'title','Updated','description','Details','source','Test','baseRevision',1);
+        SELECT outcome INTO result FROM editorial.submit_staff_locality(writer,pending,repeat('f1',32),repeat('12',32),repeat('13',32),proposal,'[]','');
+        IF result IS DISTINCT FROM 'saved' OR editorial.review_contribution(pending,writer,'approve','',1,gen_random_uuid()) <> 'forbidden'
+            THEN RAISE EXCEPTION 'Reviewer must wait for another reviewer'; END IF;
+        SELECT outcome INTO result FROM editorial.submit_staff_locality(actor,gen_random_uuid(),repeat('14',32),repeat('15',32),repeat('16',32),proposal,'[]','');
+        IF result <> 'conflict' THEN RAISE EXCEPTION 'Unconfirmed replacement'; END IF;
+        SELECT outcome INTO result FROM editorial.submit_staff_locality(actor,gen_random_uuid(),repeat('14',32),repeat('15',32),repeat('16',32),proposal,'[]',pending::text||':1');
+        IF result <> 'applied' OR NOT EXISTS (SELECT FROM editorial.administrative_unit WHERE id=city AND name='Updated' AND staff_description='Details')
+            OR NOT EXISTS (SELECT FROM editorial.contribution WHERE id=pending AND status='superseded')
+            THEN RAISE EXCEPTION 'Expected immediate locality correction'; END IF;
+        proposal := jsonb_build_object('type','new-place','parentId',city,'placeKind','neighborhood','title','New area','description','Details','source','Test');
+        SELECT outcome INTO result FROM editorial.submit_staff_locality(actor,gen_random_uuid(),repeat('17',32),repeat('18',32),repeat('19',32),proposal,'[]','');
+        IF result <> 'applied' OR NOT EXISTS (SELECT FROM editorial.administrative_unit WHERE parent_id=city AND name='New area')
+            THEN RAISE EXCEPTION 'Expected immediate locality creation'; END IF;
+        pending := gen_random_uuid();
+        proposal := jsonb_build_object('type','correction','placeId',city,'title','Reviewed','description','Second','source','Archive','baseRevision',2);
+        SELECT outcome INTO result FROM editorial.submit_staff_locality(writer,pending,repeat('21',32),repeat('22',32),repeat('23',32),proposal,'[]','');
+        IF result IS DISTINCT FROM 'saved' OR editorial.review_contribution(pending,actor,'reject','',1,gen_random_uuid()) <> 'invalid'
+            THEN RAISE EXCEPTION 'Rejecting a locality requires a reason'; END IF;
+        IF editorial.review_contribution(pending,actor,'approve','',1,gen_random_uuid()) <> 'accepted'
+            THEN RAISE EXCEPTION 'A different reviewer can approve without a reason'; END IF;
+        IF NOT EXISTS (SELECT FROM editorial.administrative_unit WHERE id=city AND name='Reviewed' AND staff_revision=3 AND staff_source='Archive')
+            THEN RAISE EXCEPTION 'Review did not apply the locality change'; END IF;
+        pending := gen_random_uuid();
         proposal := jsonb_build_object('type','new-poi','parentId',city,'title','Direct','category','local-test','source','Test');
         FOR i IN 1..2 LOOP
             SELECT outcome INTO result FROM editorial.submit_staff_poi(actor,gen_random_uuid(),repeat('a1',32),repeat('b1',32),

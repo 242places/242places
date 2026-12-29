@@ -67,7 +67,7 @@ export function registerModeration(
       const { placeId, removedPhotoIds } = row.proposal;
       const removedPhotos = placeId && removedPhotoIds?.length ? await publishedPhotosById(placeId, removedPhotoIds) : undefined;
       return { ...summary(row), revision: row.revision,
-        ownSubmission: row.author === request.staff!.session.memberId && row.proposal.type.endsWith('-poi') &&
+        ownSubmission: row.author === request.staff!.session.memberId &&
           !request.staff!.session.roles.includes('publisher'), description: row.proposal.description, source: row.proposal.source,
         parentLabel: name(row.proposal.parentId), location: row.proposal.location, address:row.proposal.address,
         observationDate:row.proposal.observationDate, secondaryCategories:row.proposal.secondaryCategories,

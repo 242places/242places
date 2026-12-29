@@ -12,7 +12,12 @@ export function postgresStaffCatalog(db: Queryable) {
     const filter = `WHERE ($1 = '' OR strpos(lower(unit.name), lower($1)) > 0)
       AND ($2 = '' OR unit.kind = $2)
       AND ($3 = 'all' OR (unit.archived_at IS NOT NULL) = ($3 = 'archived'))`;
-    const result = await db.query<CatalogRow>(`SELECT unit.id, unit.name, unit.kind, parent.name AS parent, (unit.archived_at IS NOT NULL) AS archived,
+    const result = await db.query<CatalogRow>(`SELECT unit.id, unit.name, unit.kind, unit.staff_revision AS revision,
+      unit.staff_description AS description,
+      (SELECT string_agg(c.id::text||':'||c.revision,',' ORDER BY c.id)
+       FROM editorial.contribution c WHERE c.staff_author_id IS NOT NULL AND c.status IN ('pending','changes-requested')
+       AND c.proposal->>'type'='correction' AND c.proposal->>'placeId'=unit.id::text) AS pending,
+      parent.name AS parent, (unit.archived_at IS NOT NULL) AS archived,
       count(*) OVER ()::int AS total FROM editorial.administrative_unit AS unit
       LEFT JOIN editorial.administrative_unit AS parent ON parent.id = unit.parent_id
       ${filter} ORDER BY lower(unit.name), unit.id LIMIT 12 OFFSET $4`, [query, kind, status, (page - 1) * 12]);
@@ -23,7 +28,7 @@ export function postgresStaffCatalog(db: Queryable) {
   }
   async function source(id: string) {
     return (await db.query<{ source: string | null }>(`
-      SELECT proof.source FROM editorial.administrative_unit AS unit
+      SELECT coalesce(unit.staff_source,proof.source) AS source FROM editorial.administrative_unit AS unit
       LEFT JOIN LATERAL (
         SELECT coalesce(nullif(s.detail->>'url', ''), nullif(s.detail->>'name', ''), s.id) AS source
         FROM editorial.administrative_evidence AS e

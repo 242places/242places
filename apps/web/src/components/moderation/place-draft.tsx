@@ -47,7 +47,7 @@ export function StaffPlacePanel({ categoryOptions, onConflict, replacePending, r
   onConflict?:()=>void;
   categoryOptions?:ReturnType<typeof useCategories>;
   parent?: { id: string; name: string };
-  existing?: { id: string; name: string; source: string | null; photos?: PhotoThumbnail[] };
+  existing?: { revision?: number; description?: string; pending?: string; id: string; name: string; source: string | null; photos?: PhotoThumbnail[] };
 }) {
   const [photos, setPhotos] = useState<File[]>([]);
   const [markedPhotos, setMarkedPhotos] = useState<string[]>([]);
@@ -93,7 +93,8 @@ export function StaffPlacePanel({ categoryOptions, onConflict, replacePending, r
     onBusy?.(true);
     try {
       const input = {
-        ...(existing ? { placeId: existing.id } : poi ? { parentId, category, ...details, ...(observationDate ? {observationDate} : {}),
+        ...(existing ? { placeId: existing.id, baseRevision: existing.revision,
+          ...(existing.pending && replacePending ? {replacePending:existing.pending} : {}) } : poi ? { parentId, category, ...details, ...(observationDate ? {observationDate} : {}),
           ...(record ? {type:"edit-poi",poiId:record.id,baseRevision:record.revision,
             ...(record.pending && replacePending ? {replacePending:record.pending} : {})} : {type:"new-poi"}) } : { parentId, placeKind: kind }),
         title, description, source,
@@ -116,7 +117,7 @@ export function StaffPlacePanel({ categoryOptions, onConflict, replacePending, r
       if (response.status === 409) {
         onConflict?.();
         attempt.current = undefined;
-        setError(record?text(locale,"La fiche a changé. Rouvrez-la avant de réessayer.","The place changed. Reopen it before retrying."):
+        setError(record || existing ? text(locale,"La fiche a changé. Rouvrez-la avant de réessayer.","The place changed. Reopen it before retrying."):
           text(locale,"Vérifiez si cette fiche existe déjà.","Check whether this record already exists."));
         return;
       }
@@ -150,7 +151,7 @@ export function StaffPlacePanel({ categoryOptions, onConflict, replacePending, r
           </div>
           <div className="grid gap-2">
             <label htmlFor="staff-place-description" className="text-sm font-medium">Description{!poi&&<RequiredMark />}</label>
-            <textarea id="staff-place-description" name="description" defaultValue={record?.description} required={!poi} rows={3}
+            <textarea id="staff-place-description" name="description" defaultValue={record?.description ?? existing?.description} required={!poi} rows={3}
               maxLength={contributionLimits.description}
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring" />
           </div>

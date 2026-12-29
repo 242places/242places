@@ -13,6 +13,19 @@ export async function createEditorialDatabase(): Promise<PGlite> {
   return db;
 }
 
+// Locality subset for PGlite, which lacks the spatial POI migrations.
+export async function installLocalityWorkflow(db: PGlite) {
+  const sql = (name: string) => readFileSync(new URL('../../../../database/migrations/' + name + '.sql', import.meta.url), 'utf8');
+  await db.exec('CREATE ROLE places_intake NOLOGIN');
+  for (const name of ['006_contributions','007_contribution_review','009_contribution_photos','011_staff_place_drafts','013_staff_proposal_photos'])
+    await db.exec(sql(name));
+  await db.exec('ALTER FUNCTION editorial.save_staff_proposal(uuid,uuid,text,text,text,jsonb,jsonb) RENAME TO save_locality_proposal');
+  await db.exec(sql('018_poi_photos'));
+  const review = sql('022_staff_poi_workflow');
+  await db.exec(review.slice(review.indexOf('ALTER TABLE editorial.contribution'), review.indexOf('CREATE FUNCTION editorial.retire_poi_links')));
+  await db.exec(sql('023_staff_locality_workflow'));
+}
+
 /** Runs one statement as another database role, then restores the administrator. */
 export async function asRole<T>(db: PGlite, role: string, work: () => Promise<T>): Promise<T> {
   await db.exec(`SET ROLE ${role}`);

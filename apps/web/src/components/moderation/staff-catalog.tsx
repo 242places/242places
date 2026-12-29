@@ -17,7 +17,7 @@ import { localityKinds } from "./locality-kinds";
 import { StaffPlacePanel } from "./place-draft";
 import { PhotoStack } from "./photo-stack";
 
-type Row = { id: string; name: string; kind: keyof typeof localityKinds; parent: string | null; archived: boolean };
+type Row = { pending?: string; revision: number; description?: string; id: string; name: string; kind: keyof typeof localityKinds; parent: string | null; archived: boolean };
 function CatalogActions({row,locale,publisher,onAction}:{
   row:Row; locale:Locale; publisher:boolean;
   onAction:(key:"edit"|"add"|"archive",button:HTMLButtonElement)=>void;
@@ -64,6 +64,7 @@ function CatalogActions({row,locale,publisher,onAction}:{
 
 export function StaffCatalog({ locale, session, onExpired, photos }: { locale: Locale; session: Session; onExpired: () => void; photos?: Record<string, PhotoThumbnail[]> }) {
   const [poiParent, setPoiParent] = useState<Row>();
+  const [replace, setReplace] = useState(false);
   const [editing, setEditing] = useState<Row>();
   const [source, setSource] = useState<{ id: string; value: string | null; failed?: boolean }>();
   const [savingEdit, setSavingEdit] = useState(false);
@@ -193,14 +194,14 @@ export function StaffCatalog({ locale, session, onExpired, photos }: { locale: L
         </tr></thead>
         <tbody className="divide-y divide-border">
           {typeof state === "object" && state.items.map(row => <tr key={row.id}>
-            <TableCell className="font-medium"><div className="flex items-center gap-2"><PhotoStack locale={locale} name={row.name} photos={photos?.[row.id]} />{row.name}{row.archived && <span className="ml-2 inline-flex rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-950 dark:bg-amber-950 dark:text-amber-100">{text(locale, "Archivée", "Archived")}</span>}</div></TableCell>
+            <TableCell className="font-medium"><div className="flex items-center gap-2"><PhotoStack locale={locale} name={row.name} photos={photos?.[row.id]} />{row.name}{row.pending && <span className="rounded-full bg-muted px-2 py-1 text-xs">{text(locale,"En attente","Pending")}</span>}{row.archived && <span className="ml-2 inline-flex rounded-full bg-amber-100 px-2 py-1 text-xs font-medium text-amber-950 dark:bg-amber-950 dark:text-amber-100">{text(locale, "Archivée", "Archived")}</span>}</div></TableCell>
             <TableCell>{localityKinds[row.kind] ? localityKinds[row.kind][locale === "fr" ? 0 : 1] : row.kind}</TableCell>
             <TableCell className="hidden sm:table-cell">{row.parent ?? "—"}</TableCell>
             <TableCell className="text-right">
               <CatalogActions row={row} locale={locale} publisher={publisher} onAction={(action,button)=>{
                 trigger.current=button;
                 if(action==="add"){ setNotice(""); setPoiParent(row); }
-                if(action==="edit"){ setSource(undefined); setEditing(row); }
+                if(action==="edit"){ setReplace(false); setSource(undefined); setEditing(row); }
                 if(action==="archive"){ setFailure(""); setTarget(row); }
               }}/>
             </TableCell>
@@ -241,10 +242,10 @@ export function StaffCatalog({ locale, session, onExpired, photos }: { locale: L
     </StaffPanel>
     <StaffPanel open={Boolean(editing)}  onOpenChange={open => { if (!open && !savingEdit) setEditing(undefined); }} locale={locale}
       title={text(locale, "Modifier la fiche", "Edit record")}
-      description={text(locale, "Les modifications sont soumises à la revue éditoriale.", "Changes are submitted for editorial review.")}
+      description={publisher ? "" : text(locale, "Les modifications sont soumises à la revue éditoriale.", "Changes are submitted for editorial review.")}
       returnFocus={() => trigger.current?.focus()}
       footer={<><Button variant="ghost" disabled={savingEdit} onClick={() => setEditing(undefined)}>{text(locale, "Annuler", "Cancel")}</Button>
-        <Button type="submit" form="staff-edit-place" disabled={savingEdit || !editReady}>{text(locale, "Soumettre la modification", "Submit changes")}</Button></>}>
+        <Button type="submit" form="staff-edit-place" disabled={savingEdit || !editReady || Boolean(editing?.pending && !replace)}>{publisher ? text(locale,"Enregistrer","Save") : text(locale, "Soumettre la modification", "Submit changes")}</Button></>}>
       {editing && !editReady && <div role="status" className="space-y-3">
         <span className="sr-only">{text(locale, "Chargement de la fiche…", "Loading record…")}</span>
         <Skeleton className="h-10" /><Skeleton className="h-10" />
@@ -252,12 +253,20 @@ export function StaffCatalog({ locale, session, onExpired, photos }: { locale: L
       {editReady && source.failed && <p role="alert" className="mb-4 text-sm text-muted-foreground">
         {text(locale, "Impossible de charger la source de cette fiche. Vous pouvez saisir une référence.", "Could not load this record’s source. You can enter a reference.")}
       </p>}
-      {editReady && <StaffPlacePanel key={editing.id} locale={locale}
+      {editing?.pending && <div className="mb-4 rounded-md bg-muted p-3 text-sm">
+        <p>{text(locale,"Une demande est en attente dans Contributions.","A request is pending in Contributions.")}</p>
+        {publisher && <label className="mt-2 flex items-center gap-2 font-medium">
+          <input type="checkbox" className="size-4" checked={replace} onChange={e=>setReplace(e.target.checked)}/>
+          {text(locale,"Remplacer la demande en attente","Replace pending request")}
+        </label>}
+      </div>}
+      {editReady && <StaffPlacePanel key={editing.id} locale={locale} replacePending={replace} onConflict={()=>setVersion(v=>v+1)}
         existing={{...editing, source: source.value, photos: photos?.[editing.id] }} session={session}
         onExpired={onExpired} formId="staff-edit-place" onBusy={setSavingEdit}
-        onCreated={() => {
+        onCreated={(_,applied) => {
           setEditing(undefined);
-          setNotice(text(locale, "Modification envoyée dans Contributions, sous « À examiner ».",
+          setVersion(v=>v+1);
+          setNotice(applied ? text(locale,"Localité modifiée.","Locality updated.") : text(locale, "Modification envoyée dans Contributions, sous « À examiner ».",
             "Changes submitted to Contributions, under Needs review."));
         }} />}
     </StaffPanel>

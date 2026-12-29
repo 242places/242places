@@ -55,6 +55,35 @@ test("a publisher sees archive in the menu, but only restores and views an archi
   assert.equal(document.activeElement,menu);
 });
 
+test("publisher confirms the exact pending locality change and saves without opening Contributions", async context => {
+  const previous = globalThis.FormData;
+  globalThis.FormData = window.FormData;
+  context.after(() => { globalThis.FormData = previous; });
+  let body: Record<string, unknown> | undefined;
+  context.mock.method(globalThis, "fetch", async (path: string, init: RequestInit) => {
+    if (path.startsWith("/staff/catalog?")) return Response.json({total:1,items:[
+      {id:"city",name:"Ville",kind:"commune",archived:false,pending:"change:2",revision:4,description:"Existing"}
+    ]});
+    if (path === "/staff/places/drafts") {
+      body = JSON.parse(String(init.body));
+      return Response.json({id:"change",applied:true});
+    }
+    return Response.json({source:"Archives"});
+  });
+  render(<StaffCatalog locale="fr" session={{member:{roles:["publisher"]},csrfToken:"test"}} onExpired={()=>assert.fail()}/>);
+  const user = userEvent.setup();
+  await user.click(await screen.findByRole("button",{name:"Actions pour Ville"}));
+  await user.click(await screen.findByRole("menuitem",{name:"Modifier"}));
+  const save = await screen.findByRole("button",{name:"Enregistrer"});
+  assert.ok(save.hasAttribute("disabled"));
+  await user.click(screen.getByLabelText("Remplacer la demande en attente"));
+  await screen.findByDisplayValue("Existing");
+  await user.click(save);
+  await screen.findByText("Localité modifiée.");
+  assert.equal(body?.replacePending,"change:2");
+  assert.equal(body?.baseRevision,4);
+});
+
 test("catalogue creates an attached POI through the shared draft panel", async context => {
   const previous = globalThis.FormData;
   globalThis.FormData = window.FormData;
