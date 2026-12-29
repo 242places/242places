@@ -39,6 +39,7 @@ test('only approved variants transfer once across intake, catalogue and POI prop
   }
   await review(await proposal('correction'));
   await migrate('019_photo_transfers');
+  await migrate('024_transfer_failures');
   const { transferNext, r2Config } = await import('../src/contributions/r2.ts');
   assert.equal(r2Config({}),undefined);
   assert.throws(() => r2Config({R2_BUCKET:'private'}));
@@ -64,5 +65,11 @@ test('only approved variants transfer once across intake, catalogue and POI prop
   assert.equal(await transferNext(db,put),true);
   assert.equal(uploaded.at(-1),failed);
   assert.equal(new Set(uploaded).size,3);
+  await db.exec("RESET ROLE; UPDATE editorial.photo_transfer SET uploaded_at=NULL,object_key=NULL,attempts=7,available_at=now() WHERE attempts=2; SET ROLE places_editor");
+  await assert.rejects(transferNext(db, async () => { throw Object.assign(new Error('private detail'), {code:'ETIMEDOUT'}); }));
+  await db.exec("RESET ROLE; UPDATE editorial.photo_transfer SET available_at=now() WHERE uploaded_at IS NULL; SET ROLE places_editor");
+  assert.equal(await transferNext(db, put), false);
+  assert.deepEqual((await db.query('SELECT attempts,last_error FROM editorial.photo_transfer WHERE failed_at IS NOT NULL')).rows,
+    [{attempts:8,last_error:'ETIMEDOUT'}]);
   assert.equal(await transferNext(db,put),false);
 });

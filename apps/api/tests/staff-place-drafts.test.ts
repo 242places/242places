@@ -115,6 +115,8 @@ test('a reviewer can file an attributed place draft without a public receipt', a
   await db.query("UPDATE editorial.staff_member SET roles='{publisher}' WHERE id=$1",[reviewer]);
   const direct = await submit({ ...payload, placeKind:'department', title:'Department', requestId:randomUUID() });
   assert.equal(direct.json().applied,true);
+  const duplicate = await submit({ ...payload, placeKind:'department', title:'  DÉPARTMeNT  ', requestId:randomUUID() });
+  assert.equal(duplicate.statusCode,409);
   const edit = await submit({ ...correction, placeId:direct.json().id, baseRevision:1, requestId:randomUUID() });
   assert.equal(edit.json().applied,true);
   assert.equal((await submit({ ...correction, placeId:direct.json().id, baseRevision:1, requestId:randomUUID() })).statusCode,409);

@@ -37,3 +37,5 @@ Apply migration 019 before enabling transfers. Configure staff access and all fo
 On startup the API synchronizes approved catalogue WebPs from the bundled manifest. Approval of a submission or staff draft, including a POI, queues retained derivatives in the same transaction. The migration includes prior documented approvals. The worker polls every five seconds, leases each variant for a minute and retries failures with backoff up to 64 minutes. Conditional writes use `approved/<sha256-of-webp>.webp`. Monitor `editorial.photo_transfer` for pending rows (`uploaded_at IS NULL`), attempts and object keys. A bucket change requires a separate backfill of completed rows.
 
 The public gallery still reads the reviewed manifest. Private transfer does not publish a listing or delete objects when an association is withdrawn.
+
+Transfers stop after eight worker attempts per variant. Inspect failed_at and last_error. After fixing the cause, reset attempts to zero, failed_at and last_error to NULL and available_at to now() for the affected failed rows only. Manifest synchronization stops after eight failed passes per process and resumes on restart.

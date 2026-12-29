@@ -171,4 +171,18 @@ SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '023') AS pendi
     INSERT INTO migration.applied (version) VALUES ('023');
 \endif
 
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '024') AS pending
+\gset
+\if :pending
+    \ir migrations/024_transfer_failures.sql
+    INSERT INTO migration.applied (version) VALUES ('024');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '025') AS pending
+\gset
+\if :pending
+    \ir migrations/025_locality_duplicates.sql
+    INSERT INTO migration.applied (version) VALUES ('025');
+\endif
+
 COMMIT;

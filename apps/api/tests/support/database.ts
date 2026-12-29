@@ -24,6 +24,7 @@ export async function installLocalityWorkflow(db: PGlite) {
   const review = sql('022_staff_poi_workflow');
   await db.exec(review.slice(review.indexOf('ALTER TABLE editorial.contribution'), review.indexOf('CREATE FUNCTION editorial.retire_poi_links')));
   await db.exec(sql('023_staff_locality_workflow'));
+  await db.exec(sql('025_locality_duplicates'));
 }
 
 /** Runs one statement as another database role, then restores the administrator. */
