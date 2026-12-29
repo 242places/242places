@@ -3,7 +3,7 @@ import type { FastifyInstance, preHandlerAsyncHookHandler } from 'fastify';
 import type { GeographicCatalog } from '242places';
 import { contributionInput, idempotencyKey, type ContributionInput } from '../contributions/input.ts';
 import { errorBody } from '../plugins/errors.ts';
-import { InvalidContributionPhoto, PhotoProcessorBusy, photoInputs, photoSubmissionLimit, processContributionPhotos, type ContributionPhoto } from '../contributions/photos.ts';
+import { ContributionPhotoTooLarge, InvalidContributionPhoto, PhotoProcessorBusy, photoInputs, photoSubmissionLimit, processContributionPhotos, type ContributionPhoto } from '../contributions/photos.ts';
 import { editorialKinds } from './catalog.ts';
 import { publishedPhotosById } from './catalogue-photos.ts';
 import type { Queryable } from './store.ts';
@@ -84,6 +84,8 @@ export function registerPlaceDrafts(app: FastifyInstance, catalog: GeographicCat
     } catch (error) {
       if (error instanceof InvalidContributionPhoto)
         return reply.code(400).send(errorBody(request, 'INVALID_CONTRIBUTION_PHOTO', 'Invalid photo files'));
+      if (error instanceof ContributionPhotoTooLarge)
+        return reply.code(413).send(errorBody(request, 'CONTRIBUTION_PHOTO_TOO_LARGE', 'Use up to 12 MiB per file and 24 MiB in total'));
       if (error instanceof PhotoProcessorBusy)
         return reply.code(503).send(errorBody(request, 'PHOTO_PROCESSOR_BUSY', 'Please retry later'));
       request.log.warn('Place draft database unavailable');
