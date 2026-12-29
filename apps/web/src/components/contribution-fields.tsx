@@ -49,6 +49,7 @@ export function ContributionFields({
           onSelect={(_id, selected) => onPlaceSelect(selected)}
         />
       </div>
+      {draft.type !== "photos" && <>
       <div className="contribution-field">
         <label htmlFor={`${proposalId}-title`}>{titleLabel}</label>
         <Input
@@ -92,7 +93,12 @@ export function ContributionFields({
         </label>
         <ContributionDate locale={locale} id={`${proposalId}-date`} value={draft.observationDate}
           onChange={(value) => update("observationDate", value)} />
+        <p className="text-sm text-muted-foreground">
+          {text(locale, "Indiquez la date à laquelle vous avez constaté le changement, si vous la connaissez.",
+            "If you know it, enter the date you noticed the change.")}
+        </p>
       </div>
+      </>}
       <div className="contribution-permission">
         <Checkbox id="contribution-terms" checked={draft.permission} required
           onCheckedChange={(checked) => update("permission", checked === true)} />

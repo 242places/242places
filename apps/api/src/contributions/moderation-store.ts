@@ -19,6 +19,7 @@ interface ProposalRow {
   status: ContributionStatus;
   createdAt: Date;
   revision: number;
+  photoStatus: 'ready' | 'processing' | 'failed';
 }
 interface DecisionRow {
   decision: Decision;
@@ -27,7 +28,7 @@ interface DecisionRow {
 }
 
 export function postgresModeration(pool: Pick<Pool, 'query'>) {
-  const projection = 'id, proposal, status, created_at AS "createdAt", revision';
+  const projection = 'id, proposal, status, created_at AS "createdAt", revision, photo_status AS "photoStatus"';
   return {
     async list(status: ContributionStatus | "resolved" | null, search = '', limit = 100, offset = 0) {
       const where = `WHERE ($1::text IS NULL OR status = $1 OR
@@ -77,11 +78,16 @@ export function postgresModeration(pool: Pick<Pool, 'query'>) {
       return result.rows[0]!.result;
     },
     async decide(id: string, memberId: string, input: ReviewRequest) {
-      const result = await pool.query<{ result: ReviewResult }>(
-        'SELECT editorial.review_contribution($1,$2,$3,$4,$5,$6) AS result',
-        [id, memberId, input.decision, input.reason, input.revision, input.requestId],
-      );
-      return result.rows[0]!.result;
+      try {
+        const result = await pool.query<{ result: ReviewResult }>(
+          'SELECT editorial.review_contribution($1,$2,$3,$4,$5,$6) AS result',
+          [id, memberId, input.decision, input.reason, input.revision, input.requestId],
+        );
+        return result.rows[0]!.result;
+      } catch (error) {
+        if ((error as { constraint?: string }).constraint === 'contribution_photos_not_ready') return 'photos-not-ready' as const;
+        throw error;
+      }
     },
   };
 }

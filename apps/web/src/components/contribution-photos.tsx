@@ -5,6 +5,7 @@ import { ImageIcon, UploadIcon, XIcon } from "lucide-react";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
 import { text, type Locale } from "@/lib/i18n";
+import { contributionPhotoLimits } from "@/lib/contribution-request";
 
 const formats = new Set(["image/jpeg", "image/png", "image/webp"]);
 
@@ -26,8 +27,16 @@ export function ContributionPhotos({ locale, files, onChange, accepted, onAccept
   onAccept: (accepted: boolean) => void;
   readOnly: boolean;
 }) {
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<"count" | "format" | "size">();
   const heading = text(locale, "Photos du lieu", "Place photos");
+  const { count, perFile, total } = contributionPhotoLimits;
+  const mib = 1024 * 1024;
+  const messages = {
+    count: text(locale, `Choisissez au maximum ${count} photos.`, `Choose up to ${count} photos.`),
+    format: text(locale, "Choisissez des photos JPEG, PNG ou WebP.", "Choose JPEG, PNG or WebP photos."),
+    size: text(locale, `Choisissez des photos de ${perFile} Mio maximum, sans dépasser ${total} Mio au total.`,
+      `Choose photos up to ${perFile} MiB each and ${total} MiB in total.`),
+  };
 
   const fileInput = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
@@ -36,12 +45,11 @@ export function ContributionPhotos({ locale, files, onChange, accepted, onAccept
   function addFiles(selected: File[]) {
     if (!selected.length) return;
     const next = [...files, ...selected];
-    if (next.length > 3 || selected.some(file => !file.size || (file.type && !formats.has(file.type))) ||
-      next.reduce((total, file) => total + file.size, 0) > 6 * 1024 * 1024) {
-      setError(true);
-      return;
-    }
-    setError(false);
+    if (next.length > count) return setError("count");
+    if (selected.some(file => !file.size || (file.type && !formats.has(file.type)))) return setError("format");
+    if (selected.some(file => file.size > perFile * mib) ||
+      next.reduce((bytes, file) => bytes + file.size, 0) > total * mib) return setError("size");
+    setError(undefined);
     onChange(next);
     onAccept(false);
   }
@@ -57,14 +65,14 @@ export function ContributionPhotos({ locale, files, onChange, accepted, onAccept
             aria-label={text(locale, "Retirer ", "Remove ") + file.name}
             onClick={() => {
               onChange(files.filter((_, slot) => slot !== index));
-              setError(false);
+              setError(undefined);
             }}><XIcon aria-hidden="true" /></Button>}
         </li>
       ))}
     </ul>
   );
   const browse = (label: string) => (
-    <Button type="button" variant="outline" disabled={files.length >= 3} onClick={() => fileInput.current?.click()}>
+    <Button type="button" variant="outline" disabled={files.length >= count} onClick={() => fileInput.current?.click()}>
       <UploadIcon aria-hidden="true" />
       {label}
     </Button>
@@ -104,7 +112,7 @@ export function ContributionPhotos({ locale, files, onChange, accepted, onAccept
           {files.length ? (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-medium">{text(locale, "Photos sélectionnées", "Selected photos")} ({files.length}/3)</p>
+                <p className="text-sm font-medium">{text(locale, "Photos sélectionnées", "Selected photos")} ({files.length}/{count})</p>
                 {browse(text(locale, "Ajouter des photos", "Add photos"))}
               </div>
               {grid}
@@ -119,11 +127,12 @@ export function ContributionPhotos({ locale, files, onChange, accepted, onAccept
             </div>
           )}
           <p id="contribution-photo-help" className="text-center text-xs text-muted-foreground">
-            {text(locale, "JPEG, PNG ou WebP · 3 photos et 6 Mio au total.", "JPEG, PNG or WebP · 3 photos and 6 MiB total.")}
+            {text(locale, `JPEG, PNG ou WebP · ${count} photos · ${perFile} Mio par fichier, ${total} Mio au total.`,
+              `JPEG, PNG or WebP · ${count} photos · ${perFile} MiB per file, ${total} MiB in total.`)}
           </p>
         </div>
         {error && <p role="alert" className="contribution-error">
-          {text(locale, "Vérifiez le format, le nombre et le poids total de vos photos.", "Check the format, count and total size of your photos.")}
+          {messages[error]}
         </p>}
       </>}
       {!readOnly && !!files.length && <div className="contribution-permission">
