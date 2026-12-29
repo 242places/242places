@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { test } from 'node:test';
 import { buildApp } from '../src/app.ts';
 import type { ContributionRecord, ContributionStore } from '../src/contributions/store.ts';
@@ -25,7 +25,7 @@ function setupStore() {
     async status(id, digest, now) {
       const record = [...records.values()].find(record => record.id === id &&
         record.trackingDigest === digest && record.expiresAt > now);
-      return record ? 'pending' : undefined;
+      return record ? { status: 'pending', ...(record.uploads?.length && { photoStatus: 'processing' }) } : undefined;
     },
   };
   return { store, records };
@@ -108,6 +108,32 @@ test('contribution service disabled without a configured store', async t => {
   assert.equal((await app.inject('/v1/communes?limit=1')).statusCode, 200);
 });
 
+test('a phone-size photo can be submitted without geographic correction fields', async t => {
+  const { store, records } = setupStore();
+  const app = await buildApp({ contributions: { store, receiptSecret: 'test-secret-for-receipts' } });
+  t.after(() => app.close());
+  const { default: sharp } = await import('sharp');
+  const upload = await sharp(randomBytes(2700 * 1000 * 3), { raw: { width: 2700, height: 1000, channels: 3 } }).png().toBuffer();
+  assert.ok(upload.length > 6 * 1024 * 1024);
+  const payload = { type: 'photos', placeId, permission: true, photoPermission: true, photos: [upload.toString('base64')] };
+  const response = await app.inject({ method: 'POST', url: submitUrl,
+    headers: { 'idempotency-key': randomUUID() }, payload });
+  assert.equal(response.statusCode, 201, response.body);
+  assert.equal([...records.values()][0]?.input.type, 'photos');
+  assert.equal([...records.values()][0]?.uploads?.[0]?.length, upload.length);
+  const status = await app.inject({ method: 'POST', url: statusUrl, payload: response.json() });
+  assert.deepEqual(status.json(), { status: 'pending', photoStatus: 'processing' });
+  const missing = await app.inject({ method: 'POST', url: submitUrl,
+    headers: { 'idempotency-key': randomUUID() }, payload: { type: 'photos', placeId, permission: true } });
+  assert.equal(missing.statusCode, 400);
+  const oversized = await app.inject({ method: 'POST', url: submitUrl,
+    headers: { 'idempotency-key': randomUUID() },
+    payload: { ...payload, photos: [Buffer.alloc(13 * 1024 * 1024).toString('base64')] } });
+  assert.equal(oversized.statusCode, 413);
+  assert.equal(oversized.json().error.code, 'CONTRIBUTION_PHOTO_TOO_LARGE');
+  assert.equal(records.size, 1);
+});
+
 test('photos are accepted atomically with a submitted proposal and stay out of its receipt', async t => {
   const { store, records } = setupStore();
   const app = await buildApp({ contributions: { store, receiptSecret: 'test-secret-for-receipts' } });
@@ -121,12 +147,7 @@ test('photos are accepted atomically with a submitted proposal and stay out of i
   assert.deepEqual(Object.keys(response.json()).sort(), ['id', 'trackingToken']);
   const stored = [...records.values()][0]!;
   assert.ok(!('photos' in stored.input));
-  assert.deepEqual(stored.photos?.[0]?.variants.map(({ width, height }) => [width, height]),
-    [[384, 256], [768, 512], [900, 600]]);
-  const largest = stored.photos?.[0]?.variants.at(-1);
-  const metadata = await sharp(largest!.data).metadata();
-  assert.equal(metadata.format, 'webp');
-  assert.equal(metadata.exif, undefined);
+  assert.deepEqual(stored.uploads, [photo]);
   const retry = await app.inject({ method: 'POST', url: submitUrl, headers, payload });
   assert.deepEqual(retry.json(), response.json());
   const withoutPermission = await app.inject({ method: 'POST', url: submitUrl, headers,

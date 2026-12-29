@@ -135,6 +135,46 @@ test("the add-place entry starts with a parent territory and links to the terms"
   assert.equal(screen.getByRole("link", { name: "conditions de contribution" }).getAttribute("href"), "/fr/contribute/terms");
 });
 
+test("the photo entry submits an original over 6 MiB without requiring a correction or a date", async () => {
+  const preview = URL.createObjectURL;
+  const revoke = URL.revokeObjectURL;
+  URL.createObjectURL = () => "blob:phone-preview";
+  URL.revokeObjectURL = () => {};
+  const original = new File([new Uint8Array(7 * 1024 * 1024)], "street.jpg", { type: "image/jpeg" });
+  Object.defineProperty(original, "arrayBuffer", { value: () => Promise.resolve(new ArrayBuffer(original.size)) });
+  const requests: RequestInit[] = [];
+  globalThis.fetch = async (_url, init) => {
+    requests.push(init ?? {});
+    return Response.json(receipt, { status: 201 });
+  };
+  const client = new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } });
+  try {
+    render(<QueryClientProvider client={client}>
+      <ContributionForm locale="en" initialPlace={place} initialType="photos" />
+    </QueryClientProvider>);
+    const user = userEvent.setup();
+    assert.equal(screen.queryByLabelText("Proposed correction"), null);
+    assert.equal(screen.queryByLabelText("Source"), null);
+    assert.equal(screen.queryByLabelText("Details"), null);
+    assert.equal(screen.queryByLabelText(/observation date/i), null);
+    await user.upload(screen.getByLabelText("Place photos"), original);
+    assert.ok(screen.getByText("street.jpg"));
+    await user.click(screen.getByRole("checkbox", { name: /accept the contribution terms/i }));
+    await user.click(screen.getByRole("checkbox", { name: /i took these photos/i }));
+    await user.click(screen.getByRole("button", { name: "Continue" }));
+    assert.equal(requests.length, 0);
+    await user.click(screen.getByRole("button", { name: "Submit proposal" }));
+    await screen.findByRole("heading", { name: "Proposal submitted" });
+    const { photos, ...proposal } = JSON.parse(String(requests[0]?.body));
+    assert.deepEqual(proposal, { type: "photos", placeId: place.id, permission: true, photoPermission: true });
+    assert.equal(Buffer.from(photos[0], "base64").length, original.size);
+  } finally {
+    cleanup();
+    URL.createObjectURL = preview;
+    URL.revokeObjectURL = revoke;
+  }
+});
+
 test("choosing and removing photos keeps the draft local", async () => {
   const { ContributionPhotos } = await import("../src/components/contribution-photos.tsx");
   const { useState } = await import("react");

@@ -1,6 +1,6 @@
 import { RESOURCE_NAMES, type GeographicCatalog } from '242places';
 
-export const types = ['correction', 'new-place', 'observation', 'duplicate'] as const;
+export const types = ['correction', 'new-place', 'observation', 'duplicate', 'photos'] as const;
 type ContributionType = typeof types[number];
 
 export interface ContributionInput {
@@ -43,6 +43,14 @@ export function contributionInput(value: unknown, catalog: GeographicCatalog): C
   const data = fields(value);
   if (!data || Object.keys(data).some(key => !inputFields.has(key)) || data.permission !== true) return;
   const type = types.find(candidate => candidate === data.type);
+  if (type === 'photos') {
+    if (Object.keys(data).some(key => !['type', 'placeId', 'permission'].includes(key)) ||
+        typeof data.placeId !== 'string' || !uuid.test(data.placeId)) return;
+    const placeId = data.placeId.toLowerCase();
+    const place = RESOURCE_NAMES.map(resource => catalog.find(resource, placeId)).find(Boolean);
+    if (!place) return;
+    return { type, placeId, title: place.name, description: '', source: '', permission: true };
+  }
   const title = boundedText(data.title, 160);
   const description = boundedText(data.description, 2000);
   const source = boundedText(data.source, 500);
