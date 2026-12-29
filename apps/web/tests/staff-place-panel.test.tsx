@@ -76,7 +76,7 @@ test("catalogue creates an attached POI through the shared draft panel", async c
   await user.click(await screen.findByRole("button",{name:"Actions pour Bacongo"}));
   assert.equal(screen.queryByRole("menuitem",{name:"Archiver"}),null);
   await user.click(await screen.findByRole("menuitem",{name:"Ajouter un lieu"}));
-  assert.ok(screen.getByRole("dialog",{name:"Ajouter un lieu"}));
+  await screen.findByRole("dialog", { name: "Ajouter un lieu" });
   assert.equal((screen.getByLabelText("Quartier ou village") as HTMLInputElement).value,"Bacongo");
   assert.equal(screen.queryByLabelText("Type de localité"),null);
   assert.ok(screen.getByText("Photos du lieu"));
