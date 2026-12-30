@@ -84,7 +84,11 @@ export function postgresModeration(pool: Pick<Pool, 'query'>) {
         [id, memberId, input.decision, input.reason, input.revision, input.requestId],
       ).catch((error: unknown) => {
         if ((error as { constraint?: string }).constraint === 'contribution_photos_not_ready') return { rows: [{ result: 'photos-not-ready' as const }] };
-        if (error instanceof Error && 'code' in error && ['23514','23505'].includes(String(error.code)))
+        const { code, constraint } = error as { code?: string; constraint?: string };
+        if (code === '23503' && constraint && [
+          'point_of_interest_primary_category_code_fkey','poi_secondary_category_category_code_fkey'
+        ].includes(constraint)) return { rows: [{ result: 'category-missing' as const }] };
+        if (code && ['23514','23505','23503','40P01','40001'].includes(code))
           return { rows: [{ result: 'conflict' as const }] };
         throw error;
       });

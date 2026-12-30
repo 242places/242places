@@ -246,6 +246,20 @@ test("displays evidence as text and approves the selected revision with CSRF pro
   });
 });
 
+test("approval names a retired category instead of claiming a concurrent edit", async context => {
+  context.mock.method(globalThis,"fetch",async (path:string)=>{
+    if(path.includes("?status=pending")) return Response.json({items:[contribution]});
+    if(path.endsWith("/decision")) return Response.json({error:{code:"POI_CATEGORY_MISSING"}},{status:409});
+    return Response.json({...contribution,type:"new-poi",category:"retired"});
+  });
+  const user=userEvent.setup();
+  render(<ModerationWorkspace locale="fr" initialSession={{member:{roles:["reviewer"]},csrfToken:"test"}}/>);
+  await user.click(await screen.findByRole("button",{name:"Ouvrir La Glacière"}));
+  await user.click(await screen.findByRole("button",{name:"Approuver"}));
+  await user.click(screen.getByRole("button",{name:"Confirmer la décision"}));
+  assert.match((await screen.findByRole("alert")).textContent ?? "",/catégorie.*existe plus/i);
+});
+
 test("a concurrent review refreshes the dossier without overwriting the newer revision", async (context) => {
   let conflict = false;
   context.mock.method(globalThis, "fetch", async (path: string) => {

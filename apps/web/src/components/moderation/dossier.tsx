@@ -26,7 +26,7 @@ function DecisionForm({ proposal, locale, csrfToken, onSaved, onConflict, onExpi
   const [action, setAction] = useState<DecisionAction>();
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<false | 'category' | 'failed'>(false);
   const previousAttempt = useRef<Decision | null>(null);
   const actions = actionLabels(locale);
   const canApprove = !proposal.photoStatus &&
@@ -46,9 +46,10 @@ function DecisionForm({ proposal, locale, csrfToken, onSaved, onConflict, onExpi
       await recordDecision(proposal.id, attempt, csrfToken);
       onSaved(action);
     } catch (error) {
-      if (error instanceof ModerationError && error.status === 409) onConflict();
+      if (error instanceof ModerationError && error.code === "POI_CATEGORY_MISSING") setError("category");
+      else if (error instanceof ModerationError && error.status === 409) onConflict();
       else if (error instanceof ModerationError && error.status === 401) onExpired();
-      else setError(true);
+      else setError("failed");
     } finally {
       setSaving(false);
     }
@@ -90,7 +91,8 @@ function DecisionForm({ proposal, locale, csrfToken, onSaved, onConflict, onExpi
               className="mt-2 min-h-24 w-full rounded-md border border-input bg-background p-3 text-sm"
               value={reason} onChange={event => setReason(event.target.value)} /></>}
             {error && <p className="mt-2 text-sm" role="alert">
-              {text(locale, "La décision n’a pas été confirmée. Réessayez.", "The decision was not confirmed. Try again.")}
+              {error === "category" ? text(locale, "Une catégorie proposée n’existe plus. Vérifiez les catégories du lieu.", "A proposed category no longer exists. Check the place categories.")
+                : text(locale, "La décision n’a pas été confirmée. Réessayez.", "The decision was not confirmed. Try again.")}
             </p>}
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <Dialog.Close asChild><Button type="button" variant="outline" disabled={saving}>{text(locale, "Annuler", "Cancel")}</Button></Dialog.Close>

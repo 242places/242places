@@ -52,9 +52,11 @@ export type Decision = {
 
 export class ModerationError extends Error {
   readonly status: number;
-  constructor(status: number) {
+  readonly code: string | undefined;
+  constructor(status: number, code?: string) {
     super("Moderation request failed");
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -71,7 +73,10 @@ export function safeSourceUrl(source: string): string | undefined {
 
 export async function request(path: string, options?: RequestInit): Promise<Response> {
   const response = await fetch(path, { credentials: "same-origin", cache: "no-store", ...options });
-  if (!response.ok) throw new ModerationError(response.status);
+  if (!response.ok) {
+    const body = response.status === 409 ? await response.json().catch(()=>null) : null;
+    throw new ModerationError(response.status,body?.error?.code);
+  }
   return response;
 }
 

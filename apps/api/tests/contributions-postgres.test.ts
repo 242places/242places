@@ -163,6 +163,15 @@ test('pending and failed photos cannot be approved, and rejection removes origin
   assert.equal((await database.query('SELECT count(*)::int AS count FROM editorial.contribution_photo_upload')).rows[0]?.count, 0);
 });
 
+test('a deleted POI category produces an actionable conflict during moderation', async () => {
+  const moderation = postgresModeration({async query(){
+    throw Object.assign(new Error('missing category'),{code:'23503',constraint:'point_of_interest_primary_category_code_fkey'});
+  }});
+  assert.equal(await moderation.decide(randomUUID(),randomUUID(),{
+    decision:'approve',revision:1,reason:'',requestId:randomUUID()
+  }),'category-missing');
+});
+
 test('temporary processor saturation preserves the original and does not spend an attempt', async t => {
   const database = await photoDatabase(t);
   const photo = await sharp({ create: { width: 20, height: 10, channels: 3, background: 'orange' } }).jpeg().toBuffer();

@@ -122,6 +122,7 @@ export function registerModeration(
         case 'not-found': return fail(request, reply, 404, 'NOT_FOUND', 'Contribution not found');
         case 'forbidden': return fail(request, reply, 403, 'STAFF_FORBIDDEN', 'Reviewer access required');
         case 'conflict': return fail(request, reply, 409, 'MODERATION_CONFLICT', 'Reload the contribution before deciding');
+        case 'category-missing': return fail(request, reply, 409, 'POI_CATEGORY_MISSING', 'A proposed category no longer exists');
         case 'photos-not-ready': return fail(request, reply, 409, 'CONTRIBUTION_PHOTOS_NOT_READY', 'The photos are not ready for approval');
         case 'invalid': return fail(request, reply, 400, 'INVALID_DECISION', 'Invalid decision');
       }
