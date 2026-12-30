@@ -19,6 +19,7 @@ interface ProposalRow {
   status: ContributionStatus;
   createdAt: Date;
   revision: number;
+  localityNames?: Record<string, string> | null;
   photoStatus: 'ready' | 'processing' | 'failed';
 }
 interface DecisionRow {
@@ -57,7 +58,11 @@ export function postgresModeration(pool: Pick<Pool, 'query'>) {
         ), '[]'::jsonb) AS history, coalesce((
           SELECT jsonb_agg(jsonb_build_object('slot', slot, 'removed', removed_at IS NOT NULL) ORDER BY slot)
           FROM editorial.contribution_photo WHERE contribution_id = contribution.id AND size = 384
-        ), '[]'::jsonb) AS photos
+        ), '[]'::jsonb) AS photos, (
+          SELECT jsonb_object_agg(unit.id, unit.name)
+          FROM editorial.administrative_unit AS unit
+          WHERE unit.id IN ((contribution.proposal->>'parentId')::uuid, (contribution.proposal->>'placeId')::uuid)
+        ) AS "localityNames"
         FROM editorial.contribution WHERE id = $1`, [id],
       );
       return result.rows[0];

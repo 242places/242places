@@ -493,6 +493,7 @@ test('moderation requires a live reviewer session, same origin and CSRF', async 
 test('an external submission advances to approved only through private review', async t => {
   const database = await createEditorialDatabase();
   t.after(() => database.close());
+  await database.exec(await readFile(new URL('../../../database/migrations/004_editorial_reference.sql', import.meta.url), 'utf8'));
   await database.exec('CREATE ROLE places_intake NOLOGIN');
   for (const file of ['006_contributions.sql', '007_contribution_review.sql', '009_contribution_photos.sql', '014_contribution_photo_uploads.sql']) {
     await database.exec(await readFile(new URL(`../../../database/migrations/${file}`, import.meta.url), 'utf8'));
@@ -534,6 +535,28 @@ test('an external submission advances to approved only through private review', 
   const dossier = await app.inject({ url: targetPath, headers });
   assert.equal(dossier.json().source, 'Synthetic gazette');
   assert.equal(dossier.json().trackingToken, undefined);
+  assert.equal(dossier.json().comparison[0].current, target.name);
+
+  const countryId = crypto.randomUUID();
+  const departmentId = crypto.randomUUID();
+  const parentId = crypto.randomUUID();
+  const proposalId = crypto.randomUUID();
+  await asAdministrator(database, async () => {
+    await database.query('INSERT INTO editorial.place_identity VALUES ($1), ($2), ($3), ($4)',
+      [countryId, departmentId, target.id, parentId]);
+    await database.query(`INSERT INTO editorial.administrative_unit(id, kind, name, parent_id, parent_kind)
+      VALUES ($1,'country','Test',NULL,NULL), ($2,'department','Test',$1,'country'),
+             ($3,'commune','Internal rename',$2,'department'), ($4,'neighborhood','Staff locality',$3,'commune')`,
+      [countryId, departmentId, target.id, parentId]);
+    await database.query(`INSERT INTO editorial.contribution
+      (id, request_digest, payload_digest, tracking_digest, expires_at, proposal)
+      VALUES ($1,repeat('a',64),repeat('b',64),repeat('c',64),now(),$2)`,
+      [proposalId, { type: 'new-poi', parentId, title: 'Test hotel' }]);
+  });
+  const child = await app.inject({ url: '/staff/contributions/' + proposalId, headers });
+  const updated = await app.inject({ url: targetPath, headers });
+  assert.deepEqual([child.json().parentLabel, updated.json().comparison[0].current],
+    ['Staff locality', 'Internal rename']);
   const decision = await app.inject({
     method: 'POST', url: targetPath + '/decision', headers,
     payload: { decision: 'approve', reason: 'Source checked', revision: dossier.json().revision,
@@ -544,5 +567,5 @@ test('an external submission advances to approved only through private review', 
   assert.deepEqual(await receivedStatus(), { status: 'approved' });
   const publicPlace = await app.inject('/v1/places/' + target.id);
   assert.equal(publicPlace.statusCode, 200);
-  assert.doesNotMatch(publicPlace.body, /Synthetic correction|Synthetic gazette/);
+  assert.doesNotMatch(publicPlace.body, /Synthetic correction|Synthetic gazette|Internal rename/);
 });

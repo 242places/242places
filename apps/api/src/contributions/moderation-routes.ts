@@ -31,7 +31,7 @@ export function registerModeration(
 ): void {
   const privateResponse = async (_request: FastifyRequest, reply: FastifyReply) => { reply.header('Cache-Control', 'no-store'); };
   const read = { onRequest: privateResponse, schema: { hide: true }, preHandler: [guards.authenticate, guards.reviewer] };
-  const name = (id?: string) => id
+  const publicName = (id?: string) => id
     ? RESOURCE_NAMES.map(resource => catalog.find(resource, id)).find(row => row !== undefined)?.name
     : undefined;
   const summary = ({ id, proposal, status, createdAt, photoStatus }: Awaited<ReturnType<ModerationStore['list']>>['rows'][number] | NonNullable<Awaited<ReturnType<ModerationStore['detail']>>>) =>
@@ -65,6 +65,7 @@ export function registerModeration(
     try {
       const row = await store.detail(id);
       if (!row) return fail(request, reply, 404, 'NOT_FOUND', 'Contribution not found');
+      const name = (id?: string) => id ? row.localityNames?.[id] ?? publicName(id) : undefined;
       const { placeId, removedPhotoIds } = row.proposal;
       const removedPhotos = placeId && removedPhotoIds?.length ? await publishedPhotosById(placeId, removedPhotoIds) : undefined;
       return { ...summary(row), revision: row.revision, description: row.proposal.description, source: row.proposal.source,

@@ -18,6 +18,7 @@ async function photoDatabase(t: { after(fn: () => unknown): void }) {
     const file = new URL('../../../database/migrations/' + migration + '.sql', import.meta.url);
     await database.exec(await readFile(file, 'utf8'));
   }
+  await database.exec(await readFile(new URL('../../../database/migrations/004_editorial_reference.sql', import.meta.url), 'utf8'));
   return database;
 }
 
