@@ -22,7 +22,8 @@ test('published POIs respect ancestry, categories, pagination and legacy rollbac
     return {id,payload,sha256:editionDigest(payload),catalog:editionCatalog(edition)};
   };
   let active = make(true);
-  const app = await buildApp({catalog:await loadCatalog(),editionSource:{async current(){return active},async get(){return active}}});
+  const app = await buildApp({contributions:{receiptSecret:'synthetic-test-receipt-key',
+    store:{async save(record){return record;},async status(){return undefined;}}},catalog:await loadCatalog(),editionSource:{async current(){return active},async get(){return active}}});
   t.after(()=>app.close());
   const list = '/v1/pois?administrativeId=';
   const result = {...poi, locality:{name:'Bacongo',resource:'arrondissements'}, categoryLabel:{fr:'Marché',en:'Market'}};
@@ -46,6 +47,12 @@ test('published POIs respect ancestry, categories, pagination and legacy rollbac
   const example = (await app.inject('/docs/fr/pois/get/openapi.json')).json();
   assert.deepEqual(example.paths['/v1/pois/{id}'].get.responses[200].content['application/json'].example.data,result);
   active=make(false);
+  const legacy = (await app.inject('/v1/poi-categories')).json().data;
+  assert.ok(legacy.some((item:{code:string})=>item.code==='hotel'));
+  const submission = await app.inject({method:'POST',url:'/v1/contributions',
+    headers:{'idempotency-key':crypto.randomUUID()},payload:{type:'new-poi',parentId:district,
+      title:'Example',category:'hotel',source:'Example',permission:true,description:'Example'}});
+  assert.equal(submission.statusCode,201);
   const empty = (await app.inject(list+city)).json();
   assert.deepEqual(empty.data,[]);
   assert.equal(empty.meta.datasetVersion,'previous');

@@ -63,6 +63,7 @@ export function PoiCategory({ locale, value="", change, categories, secondary=fa
           if(event.key==="Escape"&&open){event.stopPropagation();event.preventDefault();close();}
           if(event.key==="Enter"&&open){
             event.preventDefault();
+            if(active<0 && !needle){close();return;}
             const row=options[Math.max(0,active)];
             if(row)choose(row[0]);
           }

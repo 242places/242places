@@ -41,13 +41,13 @@ test("site config sends host-scoped HSTS and disables unused features", async ()
   );
 });
 
-test("only admin pages can load OpenStreetMap tile images", () => {
-  for (const path of ["/fr/admin", "/en/admin/"]) {
+test("only admin and contribution pages can load OpenStreetMap tile images", () => {
+  for (const path of ["/fr/admin", "/en/admin/", "/fr/contribute", "/en/contribute/"]) {
     assert.ok(contentSecurityPolicy("nonce", false, path).split("; ").includes(
       "img-src 'self' data: blob: https://tile.openstreetmap.org",
     ));
   }
-  for (const path of ["/fr", "/fr/admin/login", "/en/administrator"]) {
+  for (const path of ["/fr", "/fr/admin/login", "/en/administrator", "/fr/contribute/status"]) {
     assert.doesNotMatch(contentSecurityPolicy("nonce", false, path), /openstreetmap/);
   }
 });

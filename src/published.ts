@@ -87,6 +87,6 @@ export function editionCatalog(edition: PublishedEdition) {
     }
   }
   const catalog = createCatalog({ ...edition, provenance: {}, issues: {} });
-  poiData.set(catalog, { pois: edition.pois ?? [], poiCategories: edition.poiCategories ?? [] });
+  poiData.set(catalog, { pois: edition.pois ?? [], ...(edition.poiCategories && { poiCategories: edition.poiCategories }) });
   return catalog;
 }

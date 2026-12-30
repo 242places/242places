@@ -11,7 +11,7 @@ export function contentSecurityPolicy(
       "'" +
       (development ? " 'unsafe-eval'" : ""),
     "style-src 'self' 'unsafe-inline'",
-    /^\/(fr|en)\/admin\/?$/.test(pathname)
+    /^\/(fr|en)\/(admin|contribute)\/?$/.test(pathname)
       ? "img-src 'self' data: blob: https://tile.openstreetmap.org"
       : "img-src 'self' data: blob:",
     "font-src 'self'",

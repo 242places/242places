@@ -31,10 +31,15 @@ const receipt = {
 
 test("public review shows the address, secondary category and optional point before sending",async()=>{
   const client=new QueryClient({defaultOptions:{queries:{gcTime:0}}});
-  globalThis.fetch=async()=>Response.json({data:[{code:"hotel",fr:"Hôtel",en:"Hotel"},{code:"restaurant",fr:"Restaurant",en:"Restaurant"}]});
+  globalThis.fetch=async()=>Response.json({data:[{code:"clinic",fr:"Clinique",en:"Clinic"},{code:"hotel",fr:"Hôtel",en:"Hotel"},{code:"restaurant",fr:"Restaurant",en:"Restaurant"}]});
   render(<QueryClientProvider client={client}><ContributionForm locale="fr" initialPlace={place} initialType="new-poi"/></QueryClientProvider>);
   const user=userEvent.setup();
   await user.type(screen.getByRole("combobox",{name:"Catégorie du lieu"}),"hotel{ArrowDown}{Enter}");
+  const selected = screen.getByRole("combobox",{name:"Catégorie du lieu"});
+  await user.tab();
+  await user.click(selected);
+  await user.keyboard("{Enter}");
+  assert.equal((selected as HTMLInputElement).value,"Hôtel");
   await user.type(screen.getByRole("combobox",{name:"Catégories secondaires"}),"restaurant{ArrowDown}{Enter}");
   await user.type(screen.getByLabelText("Nom du lieu"),"Test");
   await user.type(screen.getByLabelText("Source"),"Relevé");
