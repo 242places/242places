@@ -32,7 +32,7 @@ Migration 018 enables the same staff photo workflow for points of interest. Each
 
 ## Automatic private R2 transfers
 
-Apply migration 019 before enabling transfers. Configure staff access and all four API settings (`R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`). Use [Cloudflare S3 credentials](https://developers.cloudflare.com/r2/examples/aws/aws-sdk-js-v3/) restricted to the private media bucket. Omit all four to disable transfers. Partial configuration fails startup.
+Apply migrations through 024 before enabling transfers. Configure staff access and all four API settings (`R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`). Use [Cloudflare S3 credentials](https://developers.cloudflare.com/r2/examples/aws/aws-sdk-js-v3/) restricted to the private media bucket. Omit all four to disable transfers. Partial configuration or unavailable staff access disables transfers and logs an error. The public API stays available.
 
 On startup the API synchronizes approved catalogue WebPs from the bundled manifest. Approval of a submission or staff draft, including a POI, queues retained derivatives in the same transaction. The migration includes prior documented approvals. The worker polls every five seconds, leases each variant for a minute and retries failures with backoff up to 64 minutes. Conditional writes use `approved/<sha256-of-webp>.webp`. Monitor `editorial.photo_transfer` for pending rows (`uploaded_at IS NULL`), attempts and object keys. A bucket change requires a separate backfill of completed rows.
 

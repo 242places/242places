@@ -14,7 +14,6 @@ import { OidcClient } from './staff/oidc.ts';
 import { PgStaffStore } from './staff/store.ts';
 import type { StaffRouteOptions } from './staff/routes.ts';
 
-const photos = r2Config(process.env);
 const config = readServerConfig(process.env);
 const access = resolveStaffAccess(process.env);
 let pool: pg.Pool | undefined;
@@ -24,7 +23,7 @@ if (access.config) {
   pool.on('error', () => console.warn('Staff database connection closed'));
   staff = { config: access.config, store: new PgStaffStore(pool), oidc: new OidcClient(access.config), moderation: postgresModeration(pool), placeDrafts: postgresPlaceDrafts(pool), staffCatalog: postgresStaffCatalog(pool), accessManagement: postgresStaffAccess(pool) };
 }
-if (photos && !pool) throw new Error('R2 transfers require the editorial database and staff configuration');
+
 const intake = contributionAccess(process.env);
 const editionPool = process.env.PUBLISHED_DATABASE_URL ? new pg.Pool({
   connectionString: process.env.PUBLISHED_DATABASE_URL, max: 3, connectionTimeoutMillis: 3000,
@@ -45,9 +44,16 @@ if (editionPool) {
   editionPool.on('error', () => app.log.warn('Published edition database connection closed'));
   app.addHook('onClose', async () => { await editionPool.end(); });
 }
+let stop: ReturnType<typeof connectTransfers> | undefined;
+try {
+  const photos = r2Config(process.env);
+  if (photos && pool) stop = connectTransfers(pool,photos,message => app.log.warn(message));
+  else if (photos) app.log.error('R2 transfers disabled: staff database unavailable');
+} catch {
+  app.log.error('R2 transfers disabled: check server configuration');
+}
 if (pool) {
   const connections = pool;
-  const stop = photos && connectTransfers(connections,photos,message => app.log.warn(message));
   app.addHook('onClose', async () => { await stop?.(); await connections.end(); });
 }
 if (intake.invalid) app.log.warn('Invalid contribution database or receipt secret configuration');
