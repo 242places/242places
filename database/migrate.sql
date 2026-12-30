@@ -185,4 +185,11 @@ SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '025') AS pendi
     INSERT INTO migration.applied (version) VALUES ('025');
 \endif
 
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '026') AS pending
+\gset
+\if :pending
+    \ir migrations/026_catalogue_integrity.sql
+    INSERT INTO migration.applied (version) VALUES ('026');
+\endif
+
 COMMIT;

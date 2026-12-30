@@ -23,6 +23,7 @@ export function PlaceAutocomplete({
   location = false,
   invalid,
   disabledSuggestions,
+  staff = false,
   selectionMode = "open",
   onChange,
   onSelect,
@@ -36,6 +37,7 @@ export function PlaceAutocomplete({
   location?: boolean;
   invalid?: boolean;
   disabledSuggestions?: boolean;
+  staff?: boolean;
   selectionMode?: "open" | "choose";
   onChange: (value: string) => void;
   onSelect: (id: string, place: Suggestion) => void;
@@ -77,7 +79,8 @@ export function PlaceAutocomplete({
   if (pois?.category) params.set("category", pois.category);
   if (!pois && resource) params.set("resource", resource);
   if (parent) params.set(pois ? "administrativeId" : "parent", parent);
-  const endpoint = pois ? "/v1/pois" : "/v1/search";
+  if (staff) params.set("status","active");
+  const endpoint = staff ? "/staff/catalog" : pois ? "/v1/pois" : "/v1/search";
   const prompt = location
     ? text(locale, "Dans quelle localité ?", "Which locality?")
     : pois
@@ -89,6 +92,16 @@ export function PlaceAutocomplete({
     queryFn: async ({ signal }) => {
       const response = await fetch(endpoint + "?" + params, { signal });
       if (!response.ok) throw new Error("Suggestions unavailable");
+      if (staff) {
+        const { items }: {items:{id:string;name:string;kind:string;parent:string|null}[]} = await response.json();
+        const resources: Record<string,string> = {
+          country:"countries", district:"districts", "urban-community":"urbanCommunities", "rural-community":"ruralCommunities"
+        };
+        return {data:items.map(({id,name,kind,parent})=>({
+          id,name,resource:resources[kind] ?? kind+"s",
+          ancestors:parent ? [{name:parent,resource:""}] : []
+        }))};
+      }
       if (!pois) return response.json();
       const { data }: { data: PoiResult[] } = await response.json();
       return {
@@ -191,7 +204,7 @@ export function PlaceAutocomplete({
                     {label(place.resource, locale)}
                     {place.ancestors
                       .filter((a) => a.resource !== "countries")
-                      .map((a) => " · " + a.name + " (" + label(a.resource, locale) + ")")
+                      .map((a) => " · " + a.name + (a.resource ? " (" + label(a.resource, locale) + ")" : ""))
                       .join("")}
                   </span>
                 </div>

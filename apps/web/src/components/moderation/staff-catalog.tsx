@@ -147,7 +147,11 @@ export function StaffCatalog({ locale, session, onExpired, photos }: { locale: L
       if (!response.ok) {
         const result = await response.json().catch(() => null);
         const code = result?.error?.code;
-        setFailure(code === "has-children"
+        setFailure(code === "has-places"
+          ? text(locale, "Des lieux actifs sont rattachés à cette localité. Déplacez-les ou retirez-les avant l’archivage.", "Move or withdraw active places before archiving this locality.")
+          : code === "duplicate"
+          ? text(locale, "Une localité active porte déjà ce nom sous le même parent.", "An active locality with this name already exists under the same parent.")
+          : code === "has-children"
           ? text(locale, "Cette fiche a des localités actives rattachées. Archivez-les d’abord.", "This record has active child localities. Archive them first.")
           : code === "parent-archived"
             ? text(locale, "Rétablissez d’abord la fiche de rattachement.", "Restore the parent record first.")

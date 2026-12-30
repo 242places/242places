@@ -174,7 +174,7 @@ export function StaffPlacePanel({ categoryOptions, onConflict, replacePending, r
             <label htmlFor="staff-place-parent" className="text-sm font-medium">
               {poi ? text(locale,"Quartier ou village","Neighborhood or village") : text(locale, "Territoire de rattachement", "Parent territory")}<RequiredMark />
             </label>
-            <PlaceAutocomplete locale={locale} resource="" inputId="staff-place-parent" selectionMode="choose"
+            <PlaceAutocomplete staff locale={locale} resource="" inputId="staff-place-parent" selectionMode="choose"
               value={parentName} onChange={(value) => { setParentName(value); setParentId(""); }}
               onSelect={(id, place) => {
                 if (poi && ["countries","departments"].includes(place.resource)) {

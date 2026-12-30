@@ -170,10 +170,23 @@ async function projection(client, id) {
     FROM editorial.administrative_unit unit LEFT JOIN editorial.administrative_evidence proof
       ON proof.unit_id=unit.id AND proof.dataset_version=$1
     GROUP BY unit.id`, [baseline]);
-  if (rows.length !== reference.entities.length) throw new Error('The reviewed baseline has missing or unapproved rows');
+  // Staff approvals update the catalogue. Only a reviewed baseline can release
+  // new localities or names. Unexpected changes must still fail projection.
+  const {rows: changes} = await client.query(`SELECT id, proposal->>'type' AS kind,
+    proposal->>'placeId' AS target, proposal->>'title' AS title FROM editorial.contribution
+    WHERE staff_author_id IS NOT NULL AND status IN ('approved','published')
+      AND proposal->>'type' IN ('new-place','correction')`);
+  const created = new Set(changes.filter(change => change.kind === 'new-place').map(change => change.id));
+  const renamed = new Set(changes.filter(change => change.kind === 'correction')
+    .map(change => change.target + ':' + change.title));
+  const names = new Map(reference.entities.map(entity => [entity.id, entity.name]));
+  const reviewedRows = rows.filter(row => names.has(row.id) || !created.has(row.id))
+    .map(row => names.has(row.id) && renamed.has(row.id + ':' + row.name)
+      ? { ...row, name: names.get(row.id) } : row);
+  if (reviewedRows.length !== reference.entities.length) throw new Error('The reviewed baseline has missing or unapproved rows');
   const {rows: sources} = await client.query(
     'SELECT id, detail FROM editorial.reference_source WHERE dataset_version=$1', [baseline]);
-  const edition = approvedProjection(id, reference, rows, sources);
+  const edition = approvedProjection(id, reference, reviewedRows, sources);
   await attachPublicPois(client, edition);
   const {rows: withdrawals} = await client.query(`SELECT proposal->>'placeId' AS "placeId",
     proposal->'removedPhotoIds' AS "removedPhotoIds" FROM editorial.contribution

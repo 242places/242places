@@ -66,7 +66,7 @@ export function contributionInput(value: unknown, catalog: GeographicCatalog, ed
   if (data.observationDate !== undefined && !date(data.observationDate)) return;
 
   const existingPlace = (id: unknown): id is string => typeof id === 'string' && uuid.test(id) &&
-    ((editorial && type === 'correction') || RESOURCE_NAMES.some(resource => catalog.find(resource, id.toLowerCase()) !== undefined));
+    (editorial || RESOURCE_NAMES.some(resource => catalog.find(resource, id.toLowerCase()) !== undefined));
   if (data.placeId !== undefined && !existingPlace(data.placeId)) return;
   if (data.parentId !== undefined && !existingPlace(data.parentId)) return;
   const placeId = typeof data.placeId === 'string' ? data.placeId.toLowerCase() : undefined;
@@ -99,7 +99,7 @@ export function contributionInput(value: unknown, catalog: GeographicCatalog, ed
     if (extra.length) details.secondaryCategories = [...extra].sort();
   }
   if (type === 'new-poi') {
-    if (!parentId || catalog.find('countries', parentId) || catalog.find('departments', parentId)
+    if (!parentId || (!editorial && (catalog.find('countries', parentId) || catalog.find('departments', parentId)))
       || !validCode(category)) return;
   } else if (category !== undefined) return;
   if (type === 'new-place' || type === 'new-poi' ? !parentId : type === 'observation' ? !placeId && !parentId : !placeId) return;

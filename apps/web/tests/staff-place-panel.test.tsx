@@ -55,6 +55,18 @@ test("a publisher sees archive in the menu, but only restores and views an archi
   assert.equal(document.activeElement,menu);
 });
 
+test("archive explains why an active place protects a locality",async context=>{
+  context.mock.method(globalThis,"fetch",async (_path:string,options:RequestInit)=>
+    options.method==="PATCH" ? Response.json({error:{code:"has-places"}},{status:409}) :
+      Response.json({total:1,items:[{id:"area",name:"Quartier",kind:"neighborhood",archived:false}]}));
+  render(<StaffCatalog locale="fr" session={{member:{roles:["publisher"]},csrfToken:"test"}} onExpired={()=>assert.fail()}/>);
+  const user=userEvent.setup();
+  await user.click(await screen.findByRole("button",{name:"Actions pour Quartier"}));
+  await user.click(await screen.findByRole("menuitem",{name:"Archiver"}));
+  await user.click(await screen.findByRole("button",{name:"Confirmer l’archivage"}));
+  assert.match((await screen.findByRole("alert")).textContent ?? "",/lieux actifs/);
+});
+
 test("publisher confirms the exact pending locality change and saves without opening Contributions", async context => {
   const previous = globalThis.FormData;
   globalThis.FormData = window.FormData;
@@ -153,8 +165,8 @@ test("the staff form opens the saved dossier after a CSRF-protected draft reques
   const requests: RequestInit[] = [];
   const created: string[] = [];
   context.mock.method(globalThis, "fetch", async (path: string, options: RequestInit) => {
-    if (path.startsWith("/v1/search?")) {
-      return Response.json({ data: [{ id: parentId, name: "Brazzaville", resource: "communes", ancestors: [] }] });
+    if (path.startsWith("/staff/catalog?") && path.includes("status=active")) {
+      return Response.json({ items: [{ id: parentId, name: "Brazzaville", kind: "commune", parent: "Parent" }] });
     }
     assert.equal(path, "/staff/places/drafts");
     requests.push(options);

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import pg from 'pg';
 import { readFile } from 'node:fs/promises';
+import { postgresModeration } from '../apps/api/src/contributions/moderation-store.ts';
 import { postgresPlaceDrafts } from '../apps/api/src/staff/place-drafts.ts';
 import { postgresStaffCatalog } from '../apps/api/src/staff/catalog.ts';
 import { randomUUID } from 'node:crypto';
@@ -89,4 +90,91 @@ test('a disposable PostGIS pilot releases only a confirmed point and restores it
   assert.equal(published.poiGeoJson(corrected).features.length,0);
   await switchEdition(db,'rollback','mapped','corrected');
   assert.deepEqual(await active(),snapshot);
+  const publisher=randomUUID();
+  await db.query("INSERT INTO editorial.staff_member(id,email,roles) VALUES ($1,'publisher@example.test','{publisher}')",[publisher]);
+  const drafts=postgresPlaceDrafts(db);
+  const archive = (id, state) => postgresStaffCatalog(db).setArchived(publisher,id,state);
+  const create = title => drafts.save(publisher,randomUUID(),{
+    type:'new-place',placeKind:'neighborhood',parentId,title,description:'Internal',source:'Test'
+  });
+
+  await t.test('public proposals with a missing primary or secondary category stay pending',async () => {
+    for (const codes of [{category:'missing'}, {category:'hotel',secondaryCategories:['missing']}]) {
+      const ticket=randomUUID();
+      const proposal={type:'new-poi',parentId,title:'Missing category',source:'Test',...codes};
+      await db.query(`INSERT INTO editorial.contribution(id,request_digest,payload_digest,tracking_digest,expires_at,proposal)
+        VALUES ($1,repeat(md5($1::uuid::text),2),repeat('a',64),repeat('b',64),now(),$2)`,[ticket,proposal]);
+      assert.equal(await postgresModeration(db).decide(ticket,reviewer,{
+        decision:'approve',reason:'',revision:1,requestId:randomUUID()
+      }),'category-missing');
+      const result=await db.query('SELECT status FROM editorial.contribution WHERE id=$1',[ticket]);
+      assert.equal(result.rows[0].status,'pending');
+    }
+  });
+
+  await t.test('active places prevent archival even on a leaf',async () => {
+    await db.query('BEGIN');
+    try {
+      const area=await create('Test location');
+      assert.equal(area.status,'applied');
+      const hotel={type:'new-poi',parentId:area.id,title:'Active test hotel',category:'hotel',source:'Test'};
+      assert.equal((await drafts.save(publisher,randomUUID(),hotel)).status,'applied');
+      assert.equal((await drafts.save(publisher,randomUUID(),{...hotel,parentId:randomUUID()})).status,'invalid');
+      assert.equal(await archive(area.id,true),'has-places');
+    } finally {await db.query('ROLLBACK');}
+  });
+
+  await t.test('archived names can be reused, but restoring a duplicate fails',async () => {
+    await db.query('BEGIN');
+    try {
+      const first=await create('Test quartier');
+      assert.equal(await archive(first.id,true),'saved');
+      const second=await create('Test quartier');
+      assert.equal(second.status,'applied');
+      assert.equal(await archive(first.id,false),'duplicate');
+      assert.equal(await archive(second.id,true),'saved');
+      assert.equal((await create('TÉST   Quartier')).status,'applied');
+      assert.equal(await archive(first.id,false),'duplicate');
+    } finally {await db.query('ROLLBACK');}
+  });
+
+  await t.test('a new locality and rename do not prevent publishing the approved baseline',async () => {
+    const area=await create('Staff only');
+    assert.equal(area.status,'applied');
+    const rename=await drafts.save(publisher,randomUUID(),{type:'correction',placeId:parentId,
+      title:'Unpublished rename',description:'Internal',source:'Test',baseRevision:1});
+    assert.equal(rename.status,'applied');
+    await switchEdition(db,'publish','independent','mapped');
+    const next=await active();
+    assert.equal(next.entities.some(row=>row.id===area.id),false);
+    assert.equal(next.entities.find(row=>row.id===parentId).name,'Bacongo');
+    assert.deepEqual(next.pois,corrected.pois);
+    assert.equal((await postgresStaffCatalog(db).list('Unpublished rename','',1)).total,1);
+  });
+
+  await t.test('overlapping approval and replacement lock the POI before the draft',async () => {
+    const edit={type:'edit-poi',poiId:id,parentId,baseRevision:2,title:'Concurrent',category:'hotel',source:'Test'};
+    const pending=await drafts.save(actor,randomUUID(),edit);
+    assert.equal(pending.status,'saved');
+    const other=new pg.Client({connectionString:url.href});
+    await other.connect();
+    try {
+      const pid=(await other.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+      await db.query('BEGIN');
+      await db.query("SET LOCAL lock_timeout='800ms'");
+      await db.query('SELECT FROM editorial.point_of_interest WHERE id=$1 FOR UPDATE',[id]);
+      const decision=other.query("SELECT editorial.review_contribution($1,$2,'approve','',1,$3) AS status",
+        [pending.id,reviewer,randomUUID()]).then(r=>r.rows[0].status,e=>e.code);
+      let blocked=false;
+      for(let i=0;i<100&&!blocked;i++){
+        blocked=(await db.query('SELECT pg_backend_pid()=ANY(pg_blocking_pids($1)) AS blocked',[pid])).rows[0].blocked;
+        if(!blocked) await new Promise(resolve=>setTimeout(resolve,20));
+      }
+      assert.ok(blocked);
+      const result=await drafts.save(publisher,randomUUID(),{...edit,title:'Replacement'},[],pending.id+':1');
+      assert.equal(result.status,'applied');
+      await db.query('COMMIT');
+      assert.equal(await decision,'conflict');
+    } finally {await db.query('ROLLBACK');await other.end();}
+  });
 });
