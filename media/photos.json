@@ -401,5 +401,637 @@
       }
     ],
     "changes": "Resized, encoded as WebP, metadata removed; no scene elements changed."
+  },
+  {
+    "id": "commons-49194579-cd135540caf1",
+    "placeId": "54559cdb-5449-40c4-9532-d4e6d1fc8851",
+    "src": "/media/commons-49194579-cd135540caf1-1024.webp",
+    "srcSet": "/media/commons-49194579-cd135540caf1-384.webp 384w, /media/commons-49194579-cd135540caf1-768.webp 768w, /media/commons-49194579-cd135540caf1-1024.webp 1024w",
+    "width": 1024,
+    "height": 768,
+    "caption": {
+      "fr": "Stade de Djambala",
+      "en": "Djambala stadium"
+    },
+    "author": "Dorellkongo",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Stade_de_Djambala.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "reviewStatus": "pending",
+    "sourceTitle": "File:Stade de Djambala.jpg",
+    "sourceImageUrl": "https://upload.wikimedia.org/wikipedia/commons/c/cc/Stade_de_Djambala.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "sourceSha256": "cd135540caf14ad084eb2cedc16294fdd75d909f85608ec106b4463503803ead",
+    "variants": [
+      {
+        "width": 384,
+        "src": "/media/commons-49194579-cd135540caf1-384.webp",
+        "objectKey": "candidates/commons-49194579-cd135540caf1/commons-49194579-cd135540caf1-384.webp",
+        "bytes": 6000
+      },
+      {
+        "width": 768,
+        "src": "/media/commons-49194579-cd135540caf1-768.webp",
+        "objectKey": "candidates/commons-49194579-cd135540caf1/commons-49194579-cd135540caf1-768.webp",
+        "bytes": 16260
+      },
+      {
+        "width": 1024,
+        "src": "/media/commons-49194579-cd135540caf1-1024.webp",
+        "objectKey": "candidates/commons-49194579-cd135540caf1/commons-49194579-cd135540caf1-1024.webp",
+        "bytes": 24216
+      }
+    ],
+    "changes": "Resized, encoded as WebP, metadata removed; no scene elements changed."
+  },
+  {
+    "id": "commons-49194637-417dd3c1d378",
+    "placeId": "ee478df8-055f-4841-bab8-5ed24e28f4e2",
+    "src": "/media/commons-49194637-417dd3c1d378-640.webp",
+    "srcSet": "/media/commons-49194637-417dd3c1d378-384.webp 384w, /media/commons-49194637-417dd3c1d378-640.webp 640w",
+    "width": 640,
+    "height": 480,
+    "caption": {
+      "fr": "Stade omnisports de Kinkala",
+      "en": "Kinkala multi-sport stadium"
+    },
+    "author": "Dorellkongo",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Stade_omnisport_de_kinkala.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "reviewStatus": "pending",
+    "sourceTitle": "File:Stade omnisport de kinkala.jpg",
+    "sourceImageUrl": "https://upload.wikimedia.org/wikipedia/commons/0/04/Stade_omnisport_de_kinkala.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "sourceSha256": "417dd3c1d378f5a59b216db30747e4468d49522869721b8d6a251ceef3511673",
+    "variants": [
+      {
+        "width": 384,
+        "src": "/media/commons-49194637-417dd3c1d378-384.webp",
+        "objectKey": "candidates/commons-49194637-417dd3c1d378/commons-49194637-417dd3c1d378-384.webp",
+        "bytes": 5338
+      },
+      {
+        "width": 640,
+        "src": "/media/commons-49194637-417dd3c1d378-640.webp",
+        "objectKey": "candidates/commons-49194637-417dd3c1d378/commons-49194637-417dd3c1d378-640.webp",
+        "bytes": 12144
+      }
+    ],
+    "changes": "Resized, encoded as WebP, metadata removed; no scene elements changed."
+  },
+  {
+    "id": "commons-141849666-4aab215c4d39",
+    "placeId": "46071a86-1951-4fcd-805b-456070a39791",
+    "src": "/media/commons-141849666-4aab215c4d39-1080.webp",
+    "srcSet": "/media/commons-141849666-4aab215c4d39-384.webp 384w, /media/commons-141849666-4aab215c4d39-768.webp 768w, /media/commons-141849666-4aab215c4d39-1080.webp 1080w",
+    "width": 1080,
+    "height": 810,
+    "caption": {
+      "fr": "Stade de la Concorde à Kintélé",
+      "en": "Concorde stadium in Kintélé"
+    },
+    "author": "Prudel7",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Stade_de_la_concorde_de_Kintele.jpg",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "reviewStatus": "pending",
+    "sourceTitle": "File:Stade de la concorde de Kintele.jpg",
+    "sourceImageUrl": "https://upload.wikimedia.org/wikipedia/commons/9/9b/Stade_de_la_concorde_de_Kintele.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "sourceSha256": "4aab215c4d390147b31a6287eaadae9305e83e90f8d451807a5b7d48ec468b5e",
+    "variants": [
+      {
+        "width": 384,
+        "src": "/media/commons-141849666-4aab215c4d39-384.webp",
+        "objectKey": "candidates/commons-141849666-4aab215c4d39/commons-141849666-4aab215c4d39-384.webp",
+        "bytes": 12976
+      },
+      {
+        "width": 768,
+        "src": "/media/commons-141849666-4aab215c4d39-768.webp",
+        "objectKey": "candidates/commons-141849666-4aab215c4d39/commons-141849666-4aab215c4d39-768.webp",
+        "bytes": 40744
+      },
+      {
+        "width": 1080,
+        "src": "/media/commons-141849666-4aab215c4d39-1080.webp",
+        "objectKey": "candidates/commons-141849666-4aab215c4d39/commons-141849666-4aab215c4d39-1080.webp",
+        "bytes": 68308
+      }
+    ],
+    "changes": "Resized, encoded as WebP, metadata removed; no scene elements changed."
+  },
+  {
+    "id": "commons-137038958-32c4185a29ce",
+    "placeId": "f44cf8bd-f5a0-4894-ac09-8a0265681a20",
+    "src": "/media/commons-137038958-32c4185a29ce-1280.webp",
+    "srcSet": "/media/commons-137038958-32c4185a29ce-384.webp 384w, /media/commons-137038958-32c4185a29ce-768.webp 768w, /media/commons-137038958-32c4185a29ce-1280.webp 1280w",
+    "width": 1280,
+    "height": 719,
+    "caption": {
+      "fr": "Bâtiment administratif à Madingou",
+      "en": "Administrative building in Madingou"
+    },
+    "author": "BOKOBA veroly",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Bokoba_Ve.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "reviewStatus": "pending",
+    "sourceTitle": "File:Bokoba Ve.jpg",
+    "sourceImageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/00/Bokoba_Ve.jpg/1280px-Bokoba_Ve.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sourceSha256": "32c4185a29ce32f423e114e539d448c732cd383400f246a4a4d361b131ee0af6",
+    "variants": [
+      {
+        "width": 384,
+        "src": "/media/commons-137038958-32c4185a29ce-384.webp",
+        "objectKey": "candidates/commons-137038958-32c4185a29ce/commons-137038958-32c4185a29ce-384.webp",
+        "bytes": 6198
+      },
+      {
+        "width": 768,
+        "src": "/media/commons-137038958-32c4185a29ce-768.webp",
+        "objectKey": "candidates/commons-137038958-32c4185a29ce/commons-137038958-32c4185a29ce-768.webp",
+        "bytes": 25140
+      },
+      {
+        "width": 1280,
+        "src": "/media/commons-137038958-32c4185a29ce-1280.webp",
+        "objectKey": "candidates/commons-137038958-32c4185a29ce/commons-137038958-32c4185a29ce-1280.webp",
+        "bytes": 77670
+      }
+    ],
+    "changes": "Resized, encoded as WebP, metadata removed; no scene elements changed."
+  },
+  {
+    "id": "commons-46298205-8c266a42a1b2",
+    "placeId": "a1ffea41-4a05-48cb-bd12-e63889bf3c10",
+    "src": "/media/commons-46298205-8c266a42a1b2-960.webp",
+    "srcSet": "/media/commons-46298205-8c266a42a1b2-384.webp 384w, /media/commons-46298205-8c266a42a1b2-768.webp 768w, /media/commons-46298205-8c266a42a1b2-960.webp 960w",
+    "width": 960,
+    "height": 720,
+    "caption": {
+      "fr": "Ouesso à la tombée de la nuit",
+      "en": "Ouesso at nightfall"
+    },
+    "author": "OUesso",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ouesso.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "reviewStatus": "pending",
+    "sourceTitle": "File:Ouesso.jpg",
+    "sourceImageUrl": "https://upload.wikimedia.org/wikipedia/commons/e/e2/Ouesso.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "sourceSha256": "8c266a42a1b21b6c0ee832bc7960ac7ff9b5c3cc7a30343d8c6b83984f066ea2",
+    "variants": [
+      {
+        "width": 384,
+        "src": "/media/commons-46298205-8c266a42a1b2-384.webp",
+        "objectKey": "candidates/commons-46298205-8c266a42a1b2/commons-46298205-8c266a42a1b2-384.webp",
+        "bytes": 11726
+      },
+      {
+        "width": 768,
+        "src": "/media/commons-46298205-8c266a42a1b2-768.webp",
+        "objectKey": "candidates/commons-46298205-8c266a42a1b2/commons-46298205-8c266a42a1b2-768.webp",
+        "bytes": 37786
+      },
+      {
+        "width": 960,
+        "src": "/media/commons-46298205-8c266a42a1b2-960.webp",
+        "objectKey": "candidates/commons-46298205-8c266a42a1b2/commons-46298205-8c266a42a1b2-960.webp",
+        "bytes": 60778
+      }
+    ],
+    "changes": "Resized, encoded as WebP, metadata removed; no scene elements changed."
+  },
+  {
+    "id": "commons-49193843-caeb07b061e4",
+    "placeId": "c5b5ff76-9656-40ab-b017-8e95332ba174",
+    "src": "/media/commons-49193843-caeb07b061e4-1024.webp",
+    "srcSet": "/media/commons-49193843-caeb07b061e4-384.webp 384w, /media/commons-49193843-caeb07b061e4-768.webp 768w, /media/commons-49193843-caeb07b061e4-1024.webp 1024w",
+    "width": 1024,
+    "height": 768,
+    "caption": {
+      "fr": "Stade de football d’Owando",
+      "en": "Owando football stadium"
+    },
+    "author": "Dorellkongo",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Stade_owando.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "reviewStatus": "pending",
+    "sourceTitle": "File:Stade owando.jpg",
+    "sourceImageUrl": "https://upload.wikimedia.org/wikipedia/commons/3/38/Stade_owando.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "sourceSha256": "caeb07b061e4ea4ab5234636fca9da134c7bca7b236bdd5679569dedc861a484",
+    "variants": [
+      {
+        "width": 384,
+        "src": "/media/commons-49193843-caeb07b061e4-384.webp",
+        "objectKey": "candidates/commons-49193843-caeb07b061e4/commons-49193843-caeb07b061e4-384.webp",
+        "bytes": 5646
+      },
+      {
+        "width": 768,
+        "src": "/media/commons-49193843-caeb07b061e4-768.webp",
+        "objectKey": "candidates/commons-49193843-caeb07b061e4/commons-49193843-caeb07b061e4-768.webp",
+        "bytes": 21400
+      },
+      {
+        "width": 1024,
+        "src": "/media/commons-49193843-caeb07b061e4-1024.webp",
+        "objectKey": "candidates/commons-49193843-caeb07b061e4/commons-49193843-caeb07b061e4-1024.webp",
+        "bytes": 36454
+      }
+    ],
+    "changes": "Resized, encoded as WebP, metadata removed; no scene elements changed."
+  },
+  {
+    "id": "commons-157470-0cb18afe7d4d",
+    "placeId": "e1ebe618-e7f7-4d87-8978-366bed0b6b15",
+    "src": "/media/commons-157470-0cb18afe7d4d-540.webp",
+    "srcSet": "/media/commons-157470-0cb18afe7d4d-384.webp 384w, /media/commons-157470-0cb18afe7d4d-540.webp 540w",
+    "width": 540,
+    "height": 405,
+    "caption": {
+      "fr": "L’île Mbamou entre Brazzaville et Kinshasa, vue depuis la Station spatiale internationale",
+      "en": "Mbamou Island between Brazzaville and Kinshasa, seen from the International Space Station"
+    },
+    "author": "NASA (ISS Expedition 7)",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Kinshasa_%26_Brazzaville_-_ISS007-E-6305.jpg",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "reviewStatus": "pending",
+    "sourceTitle": "File:Kinshasa & Brazzaville - ISS007-E-6305.jpg",
+    "sourceImageUrl": "https://upload.wikimedia.org/wikipedia/commons/3/31/Kinshasa_%26_Brazzaville_-_ISS007-E-6305.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "sourceSha256": "0cb18afe7d4d3b227c23d15f21a7cf67cbda81501d08ba756a290a4d17a2b683",
+    "variants": [
+      {
+        "width": 384,
+        "src": "/media/commons-157470-0cb18afe7d4d-384.webp",
+        "objectKey": "candidates/commons-157470-0cb18afe7d4d/commons-157470-0cb18afe7d4d-384.webp",
+        "bytes": 42190
+      },
+      {
+        "width": 540,
+        "src": "/media/commons-157470-0cb18afe7d4d-540.webp",
+        "objectKey": "candidates/commons-157470-0cb18afe7d4d/commons-157470-0cb18afe7d4d-540.webp",
+        "bytes": 81458
+      }
+    ],
+    "changes": "Resized, encoded as WebP, metadata removed; no scene elements changed."
+  },
+  {
+    "id": "commons-1763359-a5327016a465",
+    "placeId": "822448c6-3002-4061-87cb-ac1f1a0e2d27",
+    "src": "/media/commons-1763359-a5327016a465-760.webp",
+    "srcSet": "/media/commons-1763359-a5327016a465-384.webp 384w, /media/commons-1763359-a5327016a465-760.webp 760w",
+    "width": 760,
+    "height": 640,
+    "caption": {
+      "fr": "La ville de Loango, gravure de 1686",
+      "en": "The town of Loango, 1686 engraving"
+    },
+    "author": "Wolfgang, Waesberge, Boom & van Someren",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Loango02.jpg",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "reviewStatus": "pending",
+    "sourceTitle": "File:Loango02.jpg",
+    "sourceImageUrl": "https://upload.wikimedia.org/wikipedia/commons/c/c3/Loango02.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "sourceSha256": "a5327016a465078ceffccf06c4e4d0de64de280a2d6a9613662e38ec193488f9",
+    "variants": [
+      {
+        "width": 384,
+        "src": "/media/commons-1763359-a5327016a465-384.webp",
+        "objectKey": "candidates/commons-1763359-a5327016a465/commons-1763359-a5327016a465-384.webp",
+        "bytes": 37370
+      },
+      {
+        "width": 760,
+        "src": "/media/commons-1763359-a5327016a465-760.webp",
+        "objectKey": "candidates/commons-1763359-a5327016a465/commons-1763359-a5327016a465-760.webp",
+        "bytes": 147034
+      }
+    ],
+    "changes": "Resized, encoded as WebP, metadata removed; no scene elements changed."
+  },
+  {
+    "id": "commons-10571964-391fa5833ef5",
+    "placeId": "d14b032b-0fc3-4ed8-8f03-6ad0f35b2540",
+    "src": "/media/commons-10571964-391fa5833ef5-1280.webp",
+    "srcSet": "/media/commons-10571964-391fa5833ef5-384.webp 384w, /media/commons-10571964-391fa5833ef5-768.webp 768w, /media/commons-10571964-391fa5833ef5-1280.webp 1280w",
+    "width": 1280,
+    "height": 960,
+    "caption": {
+      "fr": "Le port de Loukoléla",
+      "en": "Loukoléla port"
+    },
+    "author": "Bsm15",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Loukol%C3%A9la_-_Le_port.JPG",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "reviewStatus": "pending",
+    "sourceTitle": "File:Loukoléla - Le port.JPG",
+    "sourceImageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/c/c4/Loukol%C3%A9la_-_Le_port.JPG/1280px-Loukol%C3%A9la_-_Le_port.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sourceSha256": "391fa5833ef556f2e063cc5785d4475fb5e3c359b8eaecc2c202dfa0f45379b1",
+    "variants": [
+      {
+        "width": 384,
+        "src": "/media/commons-10571964-391fa5833ef5-384.webp",
+        "objectKey": "candidates/commons-10571964-391fa5833ef5/commons-10571964-391fa5833ef5-384.webp",
+        "bytes": 10572
+      },
+      {
+        "width": 768,
+        "src": "/media/commons-10571964-391fa5833ef5-768.webp",
+        "objectKey": "candidates/commons-10571964-391fa5833ef5/commons-10571964-391fa5833ef5-768.webp",
+        "bytes": 46870
+      },
+      {
+        "width": 1280,
+        "src": "/media/commons-10571964-391fa5833ef5-1280.webp",
+        "objectKey": "candidates/commons-10571964-391fa5833ef5/commons-10571964-391fa5833ef5-1280.webp",
+        "bytes": 191434
+      }
+    ],
+    "changes": "Resized, encoded as WebP, metadata removed; no scene elements changed."
+  },
+  {
+    "id": "commons-7684443-8fff4795b1dc",
+    "placeId": "0b1b11c3-7d7f-4787-9809-a6fd3cf81050",
+    "src": "/media/commons-7684443-8fff4795b1dc-1280.webp",
+    "srcSet": "/media/commons-7684443-8fff4795b1dc-384.webp 384w, /media/commons-7684443-8fff4795b1dc-768.webp 768w, /media/commons-7684443-8fff4795b1dc-1280.webp 1280w",
+    "width": 1280,
+    "height": 1707,
+    "caption": {
+      "fr": "Ancien clocher de l’église de Makoua",
+      "en": "Former church bell tower in Makoua"
+    },
+    "author": "Bsm15",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Makoua_(Republic_of_the_Congo)_-_Former_bell_tower.JPG",
+    "license": "CC BY-SA 3.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/3.0",
+    "reviewStatus": "pending",
+    "sourceTitle": "File:Makoua (Republic of the Congo) - Former bell tower.JPG",
+    "sourceImageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/41/Makoua_%28Republic_of_the_Congo%29_-_Former_bell_tower.JPG/1280px-Makoua_%28Republic_of_the_Congo%29_-_Former_bell_tower.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sourceSha256": "8fff4795b1dcb8f7ddde0e862ef6eefa0b09151f007f33bc910e37e1457fb726",
+    "variants": [
+      {
+        "width": 384,
+        "src": "/media/commons-7684443-8fff4795b1dc-384.webp",
+        "objectKey": "candidates/commons-7684443-8fff4795b1dc/commons-7684443-8fff4795b1dc-384.webp",
+        "bytes": 27054
+      },
+      {
+        "width": 768,
+        "src": "/media/commons-7684443-8fff4795b1dc-768.webp",
+        "objectKey": "candidates/commons-7684443-8fff4795b1dc/commons-7684443-8fff4795b1dc-768.webp",
+        "bytes": 117470
+      },
+      {
+        "width": 1280,
+        "src": "/media/commons-7684443-8fff4795b1dc-1280.webp",
+        "objectKey": "candidates/commons-7684443-8fff4795b1dc/commons-7684443-8fff4795b1dc-1280.webp",
+        "bytes": 327820
+      }
+    ],
+    "changes": "Resized, encoded as WebP, metadata removed; no scene elements changed."
+  },
+  {
+    "id": "commons-150009178-fd9a64d41621",
+    "placeId": "596a3406-3c54-46e9-b8e5-fb04df5b552a",
+    "src": "/media/commons-150009178-fd9a64d41621-928.webp",
+    "srcSet": "/media/commons-150009178-fd9a64d41621-384.webp 384w, /media/commons-150009178-fd9a64d41621-768.webp 768w, /media/commons-150009178-fd9a64d41621-928.webp 928w",
+    "width": 928,
+    "height": 642,
+    "caption": {
+      "fr": "Ravitaillement en manioc à Mindouli, photographie de 1906-1908",
+      "en": "Cassava supplies in Mindouli, 1906–1908 photograph"
+    },
+    "author": "Gustave MARTIN (1872-1936)",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Ravitallement_en_manioc_des_travailleurs_indegenes_a_Mindouli._Gustave_MARTIN_(1872-1936)_-_Rapport_de_la_Mission_d%27%C3%A9tudes_de_la_Maladie_du_sommeil_au_Congo_fran%C3%A7ais_1906-1908_(Gallica_bpt6k6541694z).jpg",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "reviewStatus": "pending",
+    "sourceTitle": "File:Ravitallement en manioc des travailleurs indegenes a Mindouli. Gustave MARTIN (1872-1936) - Rapport de la Mission d'études de la Maladie du sommeil au Congo français 1906-1908 (Gallica bpt6k6541694z).jpg",
+    "sourceImageUrl": "https://upload.wikimedia.org/wikipedia/commons/1/14/Ravitallement_en_manioc_des_travailleurs_indegenes_a_Mindouli._Gustave_MARTIN_%281872-1936%29_-_Rapport_de_la_Mission_d%27%C3%A9tudes_de_la_Maladie_du_sommeil_au_Congo_fran%C3%A7ais_1906-1908_%28Gallica_bpt6k6541694z%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "sourceSha256": "fd9a64d41621a8526252c929dc42697bdb16fb44b9e9ce0c08cb93d6bd631870",
+    "variants": [
+      {
+        "width": 384,
+        "src": "/media/commons-150009178-fd9a64d41621-384.webp",
+        "objectKey": "candidates/commons-150009178-fd9a64d41621/commons-150009178-fd9a64d41621-384.webp",
+        "bytes": 17292
+      },
+      {
+        "width": 768,
+        "src": "/media/commons-150009178-fd9a64d41621-768.webp",
+        "objectKey": "candidates/commons-150009178-fd9a64d41621/commons-150009178-fd9a64d41621-768.webp",
+        "bytes": 56780
+      },
+      {
+        "width": 928,
+        "src": "/media/commons-150009178-fd9a64d41621-928.webp",
+        "objectKey": "candidates/commons-150009178-fd9a64d41621/commons-150009178-fd9a64d41621-928.webp",
+        "bytes": 76472
+      }
+    ],
+    "changes": "Resized, encoded as WebP, metadata removed; no scene elements changed."
+  },
+  {
+    "id": "commons-81386138-907693c1b3ea",
+    "placeId": "410ce81c-50f0-4689-93f8-03e8b8ac4020",
+    "src": "/media/commons-81386138-907693c1b3ea-1280.webp",
+    "srcSet": "/media/commons-81386138-907693c1b3ea-384.webp 384w, /media/commons-81386138-907693c1b3ea-768.webp 768w, /media/commons-81386138-907693c1b3ea-1280.webp 1280w",
+    "width": 1280,
+    "height": 961,
+    "caption": {
+      "fr": "Une habitation à Mfilou en 2017",
+      "en": "A house in Mfilou in 2017"
+    },
+    "author": "Ngouela Ngoussou (VOA)",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Une_habitation_%C3%A0_Mfilou_(Brazzaville)_non_r%C3%A9habilit%C3%A9e_20_ans_apr%C3%A8s,_au_Congo,_le_3_juin_2017.jpg",
+    "license": "Public domain",
+    "licenseUrl": "https://creativecommons.org/publicdomain/mark/1.0/",
+    "reviewStatus": "pending",
+    "sourceTitle": "File:Une habitation à Mfilou (Brazzaville) non réhabilitée 20 ans après, au Congo, le 3 juin 2017.jpg",
+    "sourceImageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/07/Une_habitation_%C3%A0_Mfilou_%28Brazzaville%29_non_r%C3%A9habilit%C3%A9e_20_ans_apr%C3%A8s%2C_au_Congo%2C_le_3_juin_2017.jpg/1280px-Une_habitation_%C3%A0_Mfilou_%28Brazzaville%29_non_r%C3%A9habilit%C3%A9e_20_ans_apr%C3%A8s%2C_au_Congo%2C_le_3_juin_2017.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sourceSha256": "907693c1b3ea67bee80c34d04635bd1781a8408d661b94ea76129930e6736085",
+    "variants": [
+      {
+        "width": 384,
+        "src": "/media/commons-81386138-907693c1b3ea-384.webp",
+        "objectKey": "candidates/commons-81386138-907693c1b3ea/commons-81386138-907693c1b3ea-384.webp",
+        "bytes": 30332
+      },
+      {
+        "width": 768,
+        "src": "/media/commons-81386138-907693c1b3ea-768.webp",
+        "objectKey": "candidates/commons-81386138-907693c1b3ea/commons-81386138-907693c1b3ea-768.webp",
+        "bytes": 130964
+      },
+      {
+        "width": 1280,
+        "src": "/media/commons-81386138-907693c1b3ea-1280.webp",
+        "objectKey": "candidates/commons-81386138-907693c1b3ea/commons-81386138-907693c1b3ea-1280.webp",
+        "bytes": 328410
+      }
+    ],
+    "changes": "Resized, encoded as WebP, metadata removed; no scene elements changed."
+  },
+  {
+    "id": "commons-176200624-68a7aa3dbc01",
+    "placeId": "9fb22e2c-a198-4a9a-8c3b-464bcb218c49",
+    "src": "/media/commons-176200624-68a7aa3dbc01-1280.webp",
+    "srcSet": "/media/commons-176200624-68a7aa3dbc01-384.webp 384w, /media/commons-176200624-68a7aa3dbc01-768.webp 768w, /media/commons-176200624-68a7aa3dbc01-1280.webp 1280w",
+    "width": 1280,
+    "height": 789,
+    "caption": {
+      "fr": "Plage de Mvassa à Ngoyo",
+      "en": "Mvassa beach in Ngoyo"
+    },
+    "author": "Detsed1",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Plage_de_Mvassa.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "reviewStatus": "pending",
+    "sourceTitle": "File:Plage de Mvassa.jpg",
+    "sourceImageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/95/Plage_de_Mvassa.jpg/1280px-Plage_de_Mvassa.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sourceSha256": "68a7aa3dbc0113a84af71812b1120bfd6586592df01b8b26bd1d5207a6f761a8",
+    "variants": [
+      {
+        "width": 384,
+        "src": "/media/commons-176200624-68a7aa3dbc01-384.webp",
+        "objectKey": "candidates/commons-176200624-68a7aa3dbc01/commons-176200624-68a7aa3dbc01-384.webp",
+        "bytes": 19512
+      },
+      {
+        "width": 768,
+        "src": "/media/commons-176200624-68a7aa3dbc01-768.webp",
+        "objectKey": "candidates/commons-176200624-68a7aa3dbc01/commons-176200624-68a7aa3dbc01-768.webp",
+        "bytes": 88112
+      },
+      {
+        "width": 1280,
+        "src": "/media/commons-176200624-68a7aa3dbc01-1280.webp",
+        "objectKey": "candidates/commons-176200624-68a7aa3dbc01/commons-176200624-68a7aa3dbc01-1280.webp",
+        "bytes": 275262
+      }
+    ],
+    "changes": "Resized, encoded as WebP, metadata removed; no scene elements changed."
+  },
+  {
+    "id": "commons-77536568-a10849cf1b75",
+    "placeId": "73f2201c-68a0-43e5-8ca4-667596f10db1",
+    "src": "/media/commons-77536568-a10849cf1b75-1280.webp",
+    "srcSet": "/media/commons-77536568-a10849cf1b75-384.webp 384w, /media/commons-77536568-a10849cf1b75-768.webp 768w, /media/commons-77536568-a10849cf1b75-1280.webp 1280w",
+    "width": 1280,
+    "height": 960,
+    "caption": {
+      "fr": "Collines littorales de Djéno",
+      "en": "Coastal hills of Djéno"
+    },
+    "author": "L'amande",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Djeno_Collines_littorales_touristiques_5441746129.jpg",
+    "license": "CC BY 2.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/2.0",
+    "reviewStatus": "pending",
+    "sourceTitle": "File:Djeno Collines littorales touristiques 5441746129.jpg",
+    "sourceImageUrl": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/3a/Djeno_Collines_littorales_touristiques_5441746129.jpg/1280px-Djeno_Collines_littorales_touristiques_5441746129.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "sourceSha256": "a10849cf1b75ff8a36117d1ad363ff418fa703a5957360856ca6b805627f3980",
+    "variants": [
+      {
+        "width": 384,
+        "src": "/media/commons-77536568-a10849cf1b75-384.webp",
+        "objectKey": "candidates/commons-77536568-a10849cf1b75/commons-77536568-a10849cf1b75-384.webp",
+        "bytes": 20884
+      },
+      {
+        "width": 768,
+        "src": "/media/commons-77536568-a10849cf1b75-768.webp",
+        "objectKey": "candidates/commons-77536568-a10849cf1b75/commons-77536568-a10849cf1b75-768.webp",
+        "bytes": 87722
+      },
+      {
+        "width": 1280,
+        "src": "/media/commons-77536568-a10849cf1b75-1280.webp",
+        "objectKey": "candidates/commons-77536568-a10849cf1b75/commons-77536568-a10849cf1b75-1280.webp",
+        "bytes": 241012
+      }
+    ],
+    "changes": "Resized, encoded as WebP, metadata removed; no scene elements changed."
+  },
+  {
+    "id": "commons-194465096-1c56eef7163e",
+    "placeId": "c9459f7e-7c39-45fc-8580-7a4ce5f41294",
+    "src": "/media/commons-194465096-1c56eef7163e-607.webp",
+    "srcSet": "/media/commons-194465096-1c56eef7163e-384.webp 384w, /media/commons-194465096-1c56eef7163e-607.webp 607w",
+    "width": 607,
+    "height": 608,
+    "caption": {
+      "fr": "Le Marché Total, avenue Matsoua",
+      "en": "Marché Total on Matsoua Avenue"
+    },
+    "author": "Nzinga11",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Photo_de_March%C3%A9_Total_(cropped).jpg",
+    "license": "CC0",
+    "licenseUrl": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "reviewStatus": "pending",
+    "sourceTitle": "File:Photo de Marché Total (cropped).jpg",
+    "sourceImageUrl": "https://upload.wikimedia.org/wikipedia/commons/0/0d/Photo_de_March%C3%A9_Total_%28cropped%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "sourceSha256": "1c56eef7163e6af5dfa84c70ab42d3c4ff259b7bb01e7944942ac0d7e0d8563f",
+    "variants": [
+      {
+        "width": 384,
+        "src": "/media/commons-194465096-1c56eef7163e-384.webp",
+        "objectKey": "candidates/commons-194465096-1c56eef7163e/commons-194465096-1c56eef7163e-384.webp",
+        "bytes": 26660
+      },
+      {
+        "width": 607,
+        "src": "/media/commons-194465096-1c56eef7163e-607.webp",
+        "objectKey": "candidates/commons-194465096-1c56eef7163e/commons-194465096-1c56eef7163e-607.webp",
+        "bytes": 53310
+      }
+    ],
+    "changes": "Resized, encoded as WebP, metadata removed; no scene elements changed."
+  },
+  {
+    "id": "commons-49194782-3ec1f11d2d3e",
+    "placeId": "765bdc05-3795-4c40-8cb5-73706628d438",
+    "src": "/media/commons-49194782-3ec1f11d2d3e-1024.webp",
+    "srcSet": "/media/commons-49194782-3ec1f11d2d3e-384.webp 384w, /media/commons-49194782-3ec1f11d2d3e-768.webp 768w, /media/commons-49194782-3ec1f11d2d3e-1024.webp 1024w",
+    "width": 1024,
+    "height": 731,
+    "caption": {
+      "fr": "Stade municipal de Pointe-Noire",
+      "en": "Pointe-Noire municipal stadium"
+    },
+    "author": "Dorellkongo",
+    "sourceUrl": "https://commons.wikimedia.org/wiki/File:Stade_de_Pointe_Noire.jpg",
+    "license": "CC BY-SA 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by-sa/4.0",
+    "reviewStatus": "pending",
+    "sourceTitle": "File:Stade de Pointe Noire.jpg",
+    "sourceImageUrl": "https://upload.wikimedia.org/wikipedia/commons/0/00/Stade_de_Pointe_Noire.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail_unscaled",
+    "sourceSha256": "3ec1f11d2d3ec271c384a3a73b85f24034353ef0b246c435dc3594c2478754cf",
+    "variants": [
+      {
+        "width": 384,
+        "src": "/media/commons-49194782-3ec1f11d2d3e-384.webp",
+        "objectKey": "candidates/commons-49194782-3ec1f11d2d3e/commons-49194782-3ec1f11d2d3e-384.webp",
+        "bytes": 36570
+      },
+      {
+        "width": 768,
+        "src": "/media/commons-49194782-3ec1f11d2d3e-768.webp",
+        "objectKey": "candidates/commons-49194782-3ec1f11d2d3e/commons-49194782-3ec1f11d2d3e-768.webp",
+        "bytes": 112144
+      },
+      {
+        "width": 1024,
+        "src": "/media/commons-49194782-3ec1f11d2d3e-1024.webp",
+        "objectKey": "candidates/commons-49194782-3ec1f11d2d3e/commons-49194782-3ec1f11d2d3e-1024.webp",
+        "bytes": 177540
+      }
+    ],
+    "changes": "Resized, encoded as WebP, metadata removed; no scene elements changed."
   }
 ]
