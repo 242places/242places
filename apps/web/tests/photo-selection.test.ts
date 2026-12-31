@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  selectPlacePhotos,
+  selectPlacePhotos, selectPoiPhotos,
   type PhotoRecord,
 } from "../src/lib/photo-selection.ts";
 const base = {
@@ -14,6 +14,13 @@ const base = {
   license: "CC0",
   licenseUrl: "https://creativecommons.org/publicdomain/zero/1.0/",
 };
+test("POI galleries limit each establishment to three approved, non-withdrawn images", () => {
+  const photos: PhotoRecord[] = [0,1,2,3,4,5].map(i => ({ ...base, id:String(i), placeId:"hotel", reviewStatus:i ? "approved" : "pending" }));
+  const selected = selectPoiPhotos([...photos,...records], ["hotel","other"], {hotel:["1"]});
+  assert.deepEqual(Object.keys(selected),["hotel"]);
+  assert.deepEqual(selected.hotel?.map(row => row.id),["2","3","4"]);
+});
+
 const records: PhotoRecord[] = [
   { ...base, id: "approved", placeId: "commune-a", reviewStatus: "approved" },
   { ...base, id: "pending", placeId: "commune-a", reviewStatus: "pending" },

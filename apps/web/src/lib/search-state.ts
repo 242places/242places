@@ -8,12 +8,23 @@ export const resources = [
   "neighborhoods",
   "villages",
 ] as const;
+export type Locality = { id: string; name: string };
+export type PoiResult = {
+  id: string;
+  name: string;
+  categoryLabel: { fr: string; en: string };
+  locality: { name: string; resource: string };
+  address?: string;
+};
 export function parseSearch(params: URLSearchParams) {
   const raw = params.get("resource") ?? "";
   const p = params.get("parent") ?? "";
+  const pois = params.get("mode") === "pois";
+  const category = params.get("category") ?? "";
   return {
+    ...(pois ? { mode: "pois", category: /^[a-z0-9-]{1,64}$/.test(category) ? category : "" } : {}),
     q: (params.get("q") ?? "").trim().slice(0, 100),
-    resource: resources.includes(raw as (typeof resources)[number]) ? raw : "",
+    resource: !pois && resources.includes(raw as (typeof resources)[number]) ? raw : "",
     parent: /^[a-f0-9-]{36}$/.test(p) ? p : "",
     offset: Math.max(
       0,

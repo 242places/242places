@@ -32,11 +32,31 @@ Run `node --test database/reference.test.mjs` for the embedded PostgreSQL check.
 
 ## Draft places and geographic observations
 
+Migration 015 adds `hospital` and `post-office` alongside `market`, `clinic` and `restaurant`. Record each supporting source in `editorial.poi_evidence` by POI, revision and fact. Reuse defaults to `withheld`. An `approved` decision requires a public credit. Keep private notes separate and append a new revision when a decision changes. Private evidence stays in the editorial database.
+
 Allocate a UUID in `editorial.place_identity` before creating a point of interest. A POI needs an administrative anchor and may omit its address and location. Approved POIs require one primary category and may have additional categories. Set secondary categories using the current `primary_category_key` from the POI row. PostgreSQL carries later primary category changes to those rows and rejects a duplicate primary and secondary category.
 
 Store location and boundary evidence in `editorial.geographic_observation`. Each observation targets one administrative unit or one POI. Point and polygon geometries use SRID 4326. Replace an approved observation by marking it historical and inserting a new current revision in the same transaction. The database integration test exercises the constraints, historical retention and the current-point spatial index.
 
 The public submission process uses a dedicated PostgreSQL login with membership in `places_intake` only. Configure its URL with `CONTRIBUTIONS_DATABASE_URL` and set `CONTRIBUTIONS_RECEIPT_SECRET` to 32 random bytes encoded as 64 hexadecimal characters. Keep both values in the environment. The feature stays disabled unless both are set. Contributor evidence stays in the editorial schema, and receipts expire after 90 days.
+
+## Verify a POI pilot
+
+After bootstrap on the isolated development cluster, set `POI_PILOT_TEST_URL` to the local administrator connection URL on 127.0.0.1. Run `node --test database/poi-pilot.test.mjs`. The test creates and drops a separate database. It imports the administrative baseline, reviews a synthetic market, verifies withheld and cleared locations, corrects the name and restores the earlier edition. A skipped test means the URL was absent.
+
+Migration 020 stores optional POI addresses, additional categories and WGS84 positions on approval. Run it before accepting these fields. Use **Points of interest** to submit a complete correction to an approved record. A new revision supersedes the prior current point and needs fresh evidence. Verify address reuse separately from the name, category set and parent. Approving an edit does not clear the address or position for public use.
+
+The location form accepts decimal degrees or a draggable marker. Opening the map loads tiles from [OpenStreetMap](https://www.openstreetmap.org/copyright) and shares the viewed area with the tile provider. The initial Brazzaville viewport does not select coordinates. You can enter coordinates without opening the map. The form accepts up to ten distinct secondary categories.
+
+Migration 017 imports the 478 [Google Places Table A type identifiers](https://developers.google.com/maps/documentation/places/web-service/place-types) with local English and French labels. Existing codes such as `clinic` and `post-office` stay stable. Publishers can add bilingual categories in **Place categories**. Staff can use them immediately. Publish a new edition to make them available for public submissions.
+
+Migration 023 applies publisher locality forms directly to the editorial catalogue. A reviewer needs another staff member to approve their proposal. Rejection requires a reason. Only publishers may replace pending staff corrections after confirming their exact revisions. Public reports remain separate. The public edition stays unchanged. Until the approved reference includes the supporting evidence, publication skips staff-created localities and their places and retains the reference names of renamed localities. Other changes to the baseline still block publication.
+
+Migration 026 prevents archiving a locality with active places. An archived locality frees its name for another locality of the same kind under the same parent. Restore it only after resolving any name conflict. Concurrent place replacements and approvals now lock the place before the proposal.
+
+Migration 016 applies an approved `new-poi` submission once. A staff draft can use `edit-poi` or `withdraw-poi` with the current `poiId` and `baseRevision`. Check the source and public attribution for the name, parent and category separately. The publication command includes only approved facts matching the current review. Keep unresolved sources withheld. For a verified position, the approved evidence must reference the exact current observation UUID in `source_ref` for that POI revision. A verified entrance takes precedence over a centre. The next revision requires renewed clearance.
+
+Use `poiGeoJson(edition)` from the built SDK on a downloaded public edition to create an offline GeoJSON FeatureCollection. Only confirmed points appear. Each feature retains the edition ID, parent UUID, category, role and credits. Coordinates use longitude then latitude. Inspect the full edition for unlocated records.
 
 ## Publish and roll back an edition
 

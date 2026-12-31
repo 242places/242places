@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { ImageIcon, UploadIcon, XIcon } from "lucide-react";
 import { Button } from "./ui/button";
 import { Checkbox } from "./ui/checkbox";
+import { RequiredMark } from "@/components/ui/required-mark";
 import { text, type Locale } from "@/lib/i18n";
 import { contributionPhotoLimits } from "@/lib/contribution-request";
 
@@ -19,8 +20,9 @@ function PhotoPreview({ file }: { file: File }) {
   return url && <img src={url} alt="" className="aspect-square w-full rounded-md object-cover" />;
 }
 
-export function ContributionPhotos({ locale, files, onChange, accepted, onAccept, readOnly }: {
+export function ContributionPhotos({ locale, locality = false, files, onChange, accepted, onAccept, readOnly }: {
   locale: Locale;
+  locality?: boolean;
   files: File[];
   onChange: (files: File[]) => void;
   accepted: boolean;
@@ -28,7 +30,7 @@ export function ContributionPhotos({ locale, files, onChange, accepted, onAccept
   readOnly: boolean;
 }) {
   const [error, setError] = useState<"count" | "format" | "size">();
-  const heading = text(locale, "Photos du lieu", "Place photos");
+  const heading = locality ? text(locale, "Photos de la localité", "Locality photos") : text(locale, "Photos du lieu", "Place photos");
   const { count, perFile, total } = contributionPhotoLimits;
   const mib = 1024 * 1024;
   const messages = {
@@ -136,9 +138,9 @@ export function ContributionPhotos({ locale, files, onChange, accepted, onAccept
         </p>}
       </>}
       {!readOnly && !!files.length && <div className="contribution-permission">
-        <Checkbox id="own-contribution-photos" required checked={accepted}
+        <Checkbox id="own-contribution-photos" aria-required="true" checked={accepted}
           onCheckedChange={value => onAccept(value === true)} />
-        <label htmlFor="own-contribution-photos">
+        <label htmlFor="own-contribution-photos"><RequiredMark />
           {text(locale, "J’ai pris ces photos et j’autorise leur publication selon les conditions de contribution.",
             "I took these photos and allow their publication under the contribution terms.")}
         </label>

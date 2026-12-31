@@ -56,8 +56,8 @@ export default async function Congo({
         <p>
           {text(
             locale,
-            "Des départements aux quartiers, découvrez comment les lieux se relient.",
-            "From departments to neighborhoods, discover how places connect.",
+            "Des départements aux quartiers, découvrez comment les localités se relient.",
+            "From departments to neighborhoods, discover how localities connect.",
           )}
         </p>
       </header>

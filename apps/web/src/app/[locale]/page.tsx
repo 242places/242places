@@ -19,13 +19,13 @@ export async function generateMetadata({
     "",
     text(
       locale,
-      "Lieux du Congo : villes, quartiers et villages",
+      "Localités et lieux du Congo",
       "Explore the Republic of the Congo",
     ),
     text(
       locale,
-      "Découvrez les lieux de la République du Congo : départements, communes, arrondissements, quartiers et villages, avec leurs rattachements et leurs sources.",
-      "Discover the places of the Republic of the Congo: departments, communes, arrondissements, neighborhoods and villages, with their relationships and sources.",
+      "Explorez les localités de la République du Congo et recherchez un lieu par nom ou par catégorie dans une commune, un quartier ou un village.",
+      "Explore localities in the Republic of the Congo and find places by name or category in a commune, neighborhood or village.",
     ),
   );
 }
@@ -60,19 +60,19 @@ export default async function Home({
           <h1>
             {text(locale, "Un pays à découvrir.", "A country to discover.")}
             <br />
-            {text(locale, "Des lieux à comprendre.", "Places to understand.")}
+            {text(locale, "Des lieux à explorer.", "Places to explore.")}
           </h1>
           <p>
             {text(
               locale,
-              "Villes, arrondissements, quartiers et villages.",
-              "Cities, arrondissements, neighborhoods and villages.",
+              "Trouvez une ville, un quartier ou un village.",
+              "Find a city, neighborhood or village.",
             )}
             <br />
             {text(
               locale,
-              "Explorez leurs liens, simplement.",
-              "Explore how they connect, simply.",
+              "Découvrez ses marchés, hôtels et restaurants.",
+              "Discover its markets, hotels and restaurants.",
             )}
           </p>
           <SearchForm locale={locale} />
@@ -96,7 +96,7 @@ export default async function Home({
               Object.values(coverage.counts).reduce((a, b) => a + b, 0),
             )}
           </strong>
-          <span>{text(locale, "lieux répertoriés", "recorded places")}</span>
+          <span>{text(locale, "localités répertoriées", "recorded localities")}</span>
         </div>
         <div>
           <strong>{coverage.counts.departments}</strong>
@@ -127,14 +127,14 @@ export default async function Home({
           <h2>
             {text(
               locale,
-              "Chaque lieu a son histoire. Et son territoire.",
-              "Every place has a story. And a territory.",
+              "Du département au quartier.",
+              "From department to neighborhood.",
             )}
           </h2>
           <p>
             {text(
               locale,
-              "Retrouvez les rattachements et les lieux répertoriés.",
+              "Suivez les liens entre les localités et découvrez les lieux qui s’y trouvent.",
               "Discover administrative relationships and recorded places.",
             )}
           </p>
