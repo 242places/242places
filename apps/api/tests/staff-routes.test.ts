@@ -444,13 +444,16 @@ test('moderation requires a live reviewer session, same origin and CSRF', async 
   const actions: Array<{ id: string; actor: string; revision: number }> = [];
   const { app, db, store } = await setup(t, 'http://localhost:3000', {
     staffCatalog: {
+      pois: async () => ({items:[],total:0}), categories: async () => [], addCategory: async () => 'created',
+      renameCategory: async () => 'updated',
+      deleteCategory: async (_, code) => code === 'hotel' ? 'in-use' : 'deleted',
       list: async () => ({ items: [], total: 0 }),
       source: async target => target === id ? { source: 'Synthetic evidence' } : undefined,
       setArchived: async () => 'forbidden',
     },
     moderation: {
       list: async () => ({ rows: [{ ...row, photoSlots: [] }], total: 1 }),
-      detail: async () => ({ ...row, history: [] }),
+      detail: async () => ({ ...row, proposal:{...proposal,type:'new-poi',location:{latitude:0,longitude:15,role:'centre'},address:'Test'}, history: [] }),
       photo: async () => undefined,
       setPhotoRemoved: async () => 'not-found',
       decide: async (id, actor, input) => {
@@ -467,6 +470,16 @@ test('moderation requires a live reviewer session, same origin and CSRF', async 
   assert.equal((await app.inject(listUrl)).statusCode, 401);
   const signedIn = await signIn(store, db, 'moderator@example.test', ['reviewer']);
   const sessionHeaders = { cookie: signedIn.cookie, origin: 'http://localhost:3000' };
+  const editor = await signIn(store, db, 'categories@example.test', ['publisher']);
+  const headersFor = async (cookie:string) => ({cookie, origin:sessionHeaders.origin,'x-242places-csrf':await csrf(app,cookie)});
+  const categories = '/staff/poi-categories';
+  const publisherHeaders = await headersFor(editor.cookie);
+  assert.equal((await app.inject({method:'DELETE',url:categories+'/hotel',headers:await headersFor(signedIn.cookie)})).statusCode,403);
+  assert.equal((await app.inject({method:'DELETE',url:categories+'/hotel',headers:publisherHeaders})).statusCode,409);
+  assert.equal((await app.inject({method:'DELETE',url:categories+'/other',headers:publisherHeaders})).statusCode,204);
+  assert.equal((await app.inject({method:'PATCH',url:categories+'/hotel',headers:publisherHeaders,payload:{locale:'fr',name:'Hôtel'}})).statusCode,204);
+  const created = await app.inject({method:'POST',url:categories,headers:publisherHeaders,payload:{code:'essai',name:'Essai'}});
+  assert.deepEqual(created.json(),{code:'essai',fr:'Essai',en:'Essai'});
   const record = await app.inject({ url: catalogDetail, headers: sessionHeaders });
   assert.equal(record.statusCode, 200);
   assert.equal(record.headers['cache-control'], 'no-store');
@@ -480,10 +493,15 @@ test('moderation requires a live reviewer session, same origin and CSRF', async 
   const detail = await app.inject({ url: listUrl + '/' + id, headers: sessionHeaders });
   assert.equal(detail.statusCode, 200);
   assert.equal(detail.json().source, proposal.source);
+  assert.deepEqual(detail.json().location,{latitude:0,longitude:15,role:'centre'});
+  assert.equal(detail.json().address,'Test');
+  assert.equal((await app.inject({url:'/staff/pois',headers:sessionHeaders})).statusCode,200);
   assert.equal((await app.inject({ method: 'POST', url, payload, headers: sessionHeaders })).statusCode, 403);
   const headers = { ...sessionHeaders, 'x-242places-csrf': await csrf(app, signedIn.cookie) };
   assert.equal((await app.inject({ method: 'POST', url, payload, headers: { ...headers, origin: 'https://other.example' } })).statusCode, 403);
-  assert.equal((await app.inject({ method: 'POST', url, payload, headers })).statusCode, 204);
+  const optional = {decision:'approve',revision:1,requestId};
+  assert.equal((await app.inject({method:'POST',url,headers,payload:{...optional,decision:'reject'}})).statusCode,400);
+  assert.equal((await app.inject({ method: 'POST', url, payload:optional, headers })).statusCode, 204);
   assert.deepEqual(actions, [{ id, actor: signedIn.memberId, revision: 1 }]);
   assert.equal((await app.inject({ method: 'POST', url, payload: { ...payload, revision: 2 }, headers })).statusCode, 409);
   await store.endSession(digest(signedIn.token));
@@ -494,7 +512,7 @@ test('an external submission advances to approved only through private review', 
   const database = await createEditorialDatabase();
   t.after(() => database.close());
   await database.exec('CREATE ROLE places_intake NOLOGIN');
-  for (const file of ['006_contributions.sql', '007_contribution_review.sql', '009_contribution_photos.sql', '014_contribution_photo_uploads.sql']) {
+  for (const file of ['006_contributions.sql', '007_contribution_review.sql', '009_contribution_photos.sql', '011_staff_place_drafts.sql', '014_contribution_photo_uploads.sql']) {
     await database.exec(await readFile(new URL(`../../../database/migrations/${file}`, import.meta.url), 'utf8'));
   }
   const origin = 'http://localhost:3000';

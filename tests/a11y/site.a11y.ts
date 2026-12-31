@@ -17,6 +17,7 @@ const PAGES = [
   "/project",
   "/explore?q=Bacongo&resource=arrondissements",
   `/places/${PLACE_ID}`,
+  `/explore?mode=pois&parent=${PLACE_ID}`,
 ];
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"];
 

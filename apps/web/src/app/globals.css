@@ -12,6 +12,7 @@
 @import "../styles/contribution.css";
 @import "../styles/motion.css";
 @import "../styles/responsive.css";
+@import "../styles/points.css";
 @custom-variant dark (&:is([data-theme=dark] *));
 @theme inline {
   --color-background: var(--background);

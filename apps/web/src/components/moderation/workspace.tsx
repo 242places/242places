@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { BookOpen, ChevronRight, Globe2, Inbox, LogOut, Plus, PanelLeft, ShieldCheck } from "lucide-react";
+import { BookOpen, MapPin, Tags, ChevronRight, Globe2, Inbox, LogOut, Plus, PanelLeft, ShieldCheck } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetClose, SheetContent, SheetDescription, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -12,10 +12,12 @@ import { ContributionDossier } from "./dossier";
 import { ProposalPhotoStack } from "./photo-stack";
 import { StaffPanel, TablePagination, TableSearch, TableViews } from "./table-tools";
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Loading, LoadError } from "./table-tools";
 import { proposalType, statusLabels, statusTone } from "./copy";
 import { ModerationSignIn } from "./sign-in";
 import { StaffAccessPanel } from "./staff-access";
+import { Categories } from "./categories";
+import { StaffPois } from "./staff-pois";
 import { StaffCatalog } from "./staff-catalog";
 import { StaffPlacePanel } from "./place-draft";
 import {
@@ -23,25 +25,13 @@ import {
   type Proposal, type ProposalSummary, type Session,
 } from "./api";
 
-type Section = "queue" | "catalog" | "access";
+type Section = "pois" | "queue" | "categories" | "catalog" | "access";
 type LoadState<T> = { type: "pending" } | { type: "failed" } | { type: "loaded"; value: T };
 const pending = { type: "pending" } as const;
 const contributionViews = ["pending", "changes-requested", "resolved"] as const;
 const isExpired = (error: unknown) => error instanceof ModerationError && error.status === 401;
 
-function Loading({ locale }: { locale: Locale }) {
-  return <div className="space-y-3 p-4" role="status">
-    <span className="sr-only">{text(locale, "Chargement…", "Loading…")}</span>
-    <Skeleton className="h-7 w-full" /><Skeleton className="h-7 w-3/4" /><Skeleton className="h-7 w-full" />
-  </div>;
-}
 
-function LoadError({ locale, retry }: { locale: Locale; retry: () => void }) {
-  return <div className="space-y-3 p-5">
-    <p role="alert" className="text-sm">{text(locale, "Impossible de charger les données.", "Could not load the data.")}</p>
-    <Button variant="outline" onClick={retry}>{text(locale, "Réessayer", "Try again")}</Button>
-  </div>;
-}
 
 function Dossier({ locale, id, session, onDecided, onExpired }: {
   locale: Locale;
@@ -87,6 +77,7 @@ function Queue({ locale, session, onExpired }: { locale: Locale; session: Sessio
   const [filter, setFilter] = useState<(typeof contributionViews)[number]>("pending");
   const [state, setState] = useState<LoadState<{ items: ProposalSummary[]; total: number }>>(pending);
   const [selected, setSelected] = useState<string>();
+  const [poi, setPoi] = useState(false);
   const [adding, setAdding] = useState(false);
   const [savingDraft, setSavingDraft] = useState(false);
   const [query, setQuery] = useState("");
@@ -158,8 +149,11 @@ function Queue({ locale, session, onExpired }: { locale: Locale; session: Sessio
       <div className="flex flex-wrap items-center gap-2 p-3">
         <TableSearch label={text(locale, "Rechercher une proposition", "Search proposals")} value={query}
           onChange={value => { setQuery(value); setPage(1); setState(pending); }} />
-        <Button className="ml-auto" ref={addButton} onClick={() => setAdding(true)}><Plus aria-hidden="true" />
+        <Button className="ml-auto" variant="outline" onClick={event => { addButton.current = event.currentTarget; setPoi(false); setAdding(true); }}><Plus aria-hidden="true" />
           {text(locale, "Ajouter une localité", "Add a locality")}
+        </Button>
+        <Button onClick={event => { addButton.current = event.currentTarget; setPoi(true); setAdding(true); }}>
+          <Plus aria-hidden="true" />{text(locale,"Ajouter un lieu","Add a point of interest")}
         </Button>
       </div>
       <Table aria-label={text(locale, "Contributions", "Contributions")}>
@@ -176,7 +170,7 @@ function Queue({ locale, session, onExpired }: { locale: Locale; session: Sessio
           {items.map(item => <tr key={item.id} className="hover:bg-muted/40">
             <TableCell className="wrap-anywhere font-medium">
               <div className="flex items-center gap-2">
-                <ProposalPhotoStack id={item.id} slots={item.photoSlots} />
+                <ProposalPhotoStack locale={locale} name={item.title} id={item.id} slots={item.photoSlots} />
                 <div className="min-w-0">{item.title}<span className="mt-1 block text-xs font-normal text-muted-foreground md:hidden">{proposalType(locale, item.type)}</span></div>
               </div>
             </TableCell>
@@ -211,20 +205,21 @@ function Queue({ locale, session, onExpired }: { locale: Locale; session: Sessio
     <StaffPanel open={adding} onOpenChange={open => { if (!savingDraft) setAdding(open); }} locale={locale}
       footer={<><Button variant="ghost" disabled={savingDraft} onClick={() => setAdding(false)}>{text(locale, "Annuler", "Cancel")}</Button>
         <Button type="submit" form="staff-new-place" disabled={savingDraft}>{savingDraft
-          ? text(locale, "Enregistrement…", "Saving…") : text(locale, "Créer le brouillon", "Create draft")}</Button></>}
-      title={text(locale, "Ajouter une localité", "Add a locality")}
-      description={text(locale, "La localité sera enregistrée comme brouillon.", "The locality will be saved as a draft.")}
+          ? text(locale, "Enregistrement…", "Saving…") : session.member.roles.includes("publisher") ? text(locale,"Ajouter","Add") : text(locale, "Créer le brouillon", "Create draft")}</Button></>}
+      title={poi ? text(locale,"Ajouter un lieu","Add a point of interest") : text(locale, "Ajouter une localité", "Add a locality")}
+      description={poi || session.member.roles.includes("publisher") ? "" : text(locale, "La localité sera enregistrée comme brouillon.", "The locality will be saved as a draft.")}
       returnFocus={() => {
         if (draft.current) {
           const id = draft.current;
           draft.current = undefined;
           opener.current = addButton.current ?? undefined;
           setSelected(id);
+          setFilter("pending"); setQuery(""); setPage(1);
           reload();
         } else addButton.current?.focus();
       }}>
-      <StaffPlacePanel locale={locale} session={session} onExpired={onExpired} formId="staff-new-place" onBusy={setSavingDraft}
-        onCreated={id => { draft.current = id; setAdding(false); }} />
+      <StaffPlacePanel poi={poi} locale={locale} session={session} onExpired={onExpired} formId="staff-new-place" onBusy={setSavingDraft}
+        onCreated={(id,applied) => { if(applied)setNotice(poi ? text(locale,"Lieu ajouté.","Place added.") : text(locale,"Localité ajoutée.","Locality added."));else draft.current=id;setAdding(false); }} />
     </StaffPanel>
     <Sheet open={Boolean(selected)} onOpenChange={open => { if (!open) setSelected(undefined); }}>
       <SheetContent side="right" closeLabel={text(locale, "Fermer", "Close")}
@@ -260,7 +255,7 @@ export function ModerationWorkspace({ locale, initialSession, cataloguePhotos }:
   const [section, setSection] = useState<Section>("queue");
   useEffect(() => {
     const current = new URLSearchParams(window.location.search).get("view");
-    if (current === "catalog" || current === "access") setSection(current);
+    if (current === "pois" || current === "categories" || current === "catalog" || current === "access") setSection(current);
   }, []);
   const [version, setVersion] = useState(0);
   const [signOutError, setSignOutError] = useState(false);
@@ -301,6 +296,8 @@ export function ModerationWorkspace({ locale, initialSession, cataloguePhotos }:
   const navigation: { key: Section; icon: typeof Inbox; label: string }[] = [];
   if (review) navigation.push(
     { key: "queue", icon: Inbox, label: text(locale, "Contributions", "Contributions") },
+    { key:"pois",icon:MapPin,label:text(locale,"Lieux","Points of interest") },
+    { key: "categories", icon: Tags, label: text(locale,"Catégories de lieux","Place categories") },
     { key: "catalog", icon: BookOpen, label: text(locale, "Catalogue", "Catalogue") },
   );
   if (roles.includes("access-admin")) navigation.push({ key: "access", icon: ShieldCheck, label: text(locale, "Accès", "Access") });
@@ -316,7 +313,7 @@ export function ModerationWorkspace({ locale, initialSession, cataloguePhotos }:
   function nav(mobile = false) {
     return <nav aria-label={text(locale, "Navigation du back-office", "Back office navigation")} className="grid gap-1">
       {navigation.map(({ key, icon: Icon, label }) => {
-        const button = <Button variant="ghost" className="min-h-10 w-full justify-start gap-2.5 aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
+        const button = <Button variant="ghost" className="h-auto min-h-10 w-full justify-start gap-2.5 whitespace-normal leading-5 text-left aria-[current=page]:bg-muted aria-[current=page]:font-semibold"
           aria-current={key === visible.key ? "page" : undefined} onClick={() => select(key)}>
           <Icon aria-hidden="true" />{label}
         </Button>;
@@ -326,6 +323,8 @@ export function ModerationWorkspace({ locale, initialSession, cataloguePhotos }:
   }
   let content: ReactNode;
   if (visible.key === "access") content = <StaffAccessPanel locale={locale} session={session.value} onExpired={expire} />;
+  else if (visible.key === "pois") content = <StaffPois photos={cataloguePhotos} locale={locale} session={session.value} onExpired={expire} />;
+  else if (visible.key === "categories") content = <Categories locale={locale} session={session.value} onExpired={expire} />;
   else if (visible.key === "catalog") content = <StaffCatalog locale={locale} session={session.value} onExpired={expire} photos={cataloguePhotos} />;
   else content = <Queue locale={locale} session={session.value} onExpired={expire} />;
 

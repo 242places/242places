@@ -12,14 +12,20 @@ const sections = [
   [
     "Corriger une fiche",
     "Correcting a record",
-    "Choisissez la fiche concernée et indiquez précisément ce qui devrait changer. Vous pouvez proposer une orthographe, corriger un rattachement ou signaler deux fiches pour le même lieu. Pour un doublon, indiquez les deux fiches et expliquez pourquoi elles désignent le même lieu.",
-    "Select the record and explain exactly what should change. You can suggest a spelling, correct a parent territory, or report two records for the same place. For duplicates, identify both records and explain why they refer to the same place."
+    "Choisissez la fiche concernée et indiquez précisément ce qui devrait changer. Vous pouvez proposer une orthographe, corriger un rattachement ou signaler deux fiches pour la même localité. Pour un doublon, indiquez les deux fiches et expliquez pourquoi elles désignent la même localité.",
+    "Select the record and explain exactly what should change. You can suggest a spelling, correct a parent territory, or report two records for the same locality. For duplicates, identify both records and explain why they refer to the same locality."
   ],
   [
     "Ajouter une localité",
+    "Adding a locality",
+    "Cherchez d’abord la localité sous ses différents noms. Si elle manque, indiquez son nom, sa localité de rattachement et une source. Précisez ce qui la distingue des localités homonymes.",
+    "Search the catalogue, including any known alternative names. If a locality is missing, provide its name, parent locality, and a reference that helps verify its existence. Add distinguishing details when several localities share a name."
+  ],
+  [
+    "Ajouter un lieu",
     "Adding a place",
-    "Recherchez le lieu dans le catalogue, y compris sous ses autres noms connus. Si le lieu manque, indiquez son nom, son territoire de rattachement et une référence permettant de vérifier son existence. Si plusieurs lieux portent ce nom, ajoutez les précisions qui permettent de les distinguer.",
-    "Search the catalogue, including any known alternative names. If a place is missing, provide its name, parent territory, and a reference that helps verify its existence. Add distinguishing details when several places share a name."
+    "Pour un hôtel, un marché ou un autre lieu, choisissez la localité la plus précise connue et la catégorie principale. Une adresse ou une position peut aider à distinguer deux établissements.",
+    "For a hotel, market or other place, select the most specific known locality and the primary category. An address or position can help distinguish two places."
   ],
   [
     "Indiquer une source",

@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createServer } from 'node:net';
+import { once } from 'node:events';
+import { fileURLToPath } from 'node:url';
 import { EventEmitter } from 'node:events';
 import { setImmediate as nextTurn } from 'node:timers/promises';
 import { test } from 'node:test';
@@ -36,6 +40,31 @@ test('SIGTERM drains once and removes shutdown listeners', async () => {
   assert.equal(runtime.listenerCount('SIGTERM'), 0);
   assert.equal(runtime.listenerCount('SIGINT'), 0);
   await app.close();
+});
+
+test('invalid staff configuration disables R2 without stopping public requests', {timeout:30000}, async t => {
+  const socket = createServer().listen(0,'127.0.0.1');
+  await once(socket,'listening');
+  const address = socket.address();
+  assert.ok(address && typeof address !== 'string');
+  socket.close();
+  await once(socket,'close');
+  const child = spawn(process.execPath,[fileURLToPath(new URL('../src/server.ts',import.meta.url))],{
+    env:{SystemRoot:process.env.SystemRoot,PORT:String(address.port),STAFF_OIDC_CLIENT_ID:'incomplete',
+      R2_ACCOUNT_ID:'a'.repeat(32),R2_BUCKET:'synthetic',R2_ACCESS_KEY_ID:'test',R2_SECRET_ACCESS_KEY:'test'}});
+  t.after(()=>{child.kill()});
+  const origin='http://127.0.0.1:'+address.port;
+  let log='';
+  child.stdout.on('data', chunk=>{log+=chunk});
+  child.stderr.on('data', chunk=>{log+=chunk});
+  for(let n=0;n<120 && child.exitCode===null;n++){
+    if(await fetch(origin+'/health/ready').then(r=>r.ok).catch(()=>false)) break;
+    await new Promise(resolve=>setTimeout(resolve,150));
+  }
+  assert.equal(child.exitCode,null,log);
+  assert.equal((await fetch(origin+'/v1/dataset')).status,200);
+  assert.equal((await fetch(origin+'/staff/session')).status,503);
+  assert.match(log,/R2 transfers disabled/);
 });
 
 test('a running HTTP server answers probes and closes its socket', async t => {

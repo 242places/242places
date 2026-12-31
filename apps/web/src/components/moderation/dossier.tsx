@@ -8,6 +8,7 @@ import { ArrowUpRight, ChevronDown, RotateCcw, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { text, type Locale } from "@/lib/i18n";
 import { contributionPhotoUrl, ModerationError, recordDecision, safeSourceUrl, setContributionPhotoRemoved, type Decision, type DecisionAction, type Proposal } from "./api";
+import { useCategories } from "../poi-category";
 import { localityKinds } from "./locality-kinds";
 import { actionLabels, comparisonLabel, statusLabels, statusTone } from "./copy";
 
@@ -25,16 +26,16 @@ function DecisionForm({ proposal, locale, csrfToken, onSaved, onConflict, onExpi
   const [action, setAction] = useState<DecisionAction>();
   const [reason, setReason] = useState("");
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<false | 'category' | 'failed'>(false);
   const previousAttempt = useRef<Decision | null>(null);
   const actions = actionLabels(locale);
   const canApprove = !proposal.photoStatus &&
     (proposal.type !== "photos" || proposal.photos?.some(photo => !photo.removed));
 
   async function submit() {
-    if (saving || !action || !reason.trim()) return;
+    if (saving || !action || (action!=="approve" && !reason.trim())) return;
     const previous = previousAttempt.current;
-    const cleanReason = reason.trim();
+    const cleanReason = action==="approve"?"":reason.trim();
     const requestId = previous?.decision === action && previous.reason === cleanReason
       ? previous.requestId : crypto.randomUUID();
     const attempt = { decision: action, reason: cleanReason, revision: proposal.revision, requestId };
@@ -45,16 +46,18 @@ function DecisionForm({ proposal, locale, csrfToken, onSaved, onConflict, onExpi
       await recordDecision(proposal.id, attempt, csrfToken);
       onSaved(action);
     } catch (error) {
-      if (error instanceof ModerationError && error.status === 409) onConflict();
+      if (error instanceof ModerationError && error.code === "POI_CATEGORY_MISSING") setError("category");
+      else if (error instanceof ModerationError && error.status === 409) onConflict();
       else if (error instanceof ModerationError && error.status === 401) onExpired();
-      else setError(true);
+      else setError("failed");
     } finally {
       setSaving(false);
     }
   }
 
   return <div className="flex flex-wrap items-center justify-end gap-2">
-    <Button disabled={!canApprove} onClick={() => setAction("approve")}>{actions.approve}</Button>
+    {proposal.ownSubmission?<p className="text-sm">{text(locale,"En attente d’un autre relecteur.","Awaiting another reviewer.")}</p>:
+      <Button disabled={!canApprove} onClick={() => setAction("approve")}>{actions.approve}</Button>}
     <Menu.Root modal={false}>
       <Menu.Trigger asChild><Button variant="outline">
         {text(locale, "Autres décisions", "Other decisions")} <ChevronDown aria-hidden="true" />
@@ -72,7 +75,7 @@ function DecisionForm({ proposal, locale, csrfToken, onSaved, onConflict, onExpi
         <Dialog.Content onOpenAutoFocus={focusOverlayHeading} className="fixed left-1/2 top-1/2 z-50 w-[calc(100%-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 rounded-xl border border-border bg-background p-6 shadow-xl">
           <Dialog.Title data-overlay-heading="" className="pr-8 text-lg font-semibold">{action && actions[action]}</Dialog.Title>
           <Dialog.Description className="mb-4 mt-1 text-sm text-muted-foreground">
-            {action === "approve" ? text(locale, "La proposition sera approuvée et restera en attente de publication.",
+            {action === "approve" ? text(locale, "La publication se fait séparément.",
               "The proposal will be approved and remain unpublished.")
               : action === "reject" ? text(locale, "Le refus supprime les photos proposées de ce dossier.",
                 "Declining removes the proposed photos from this submission.")
@@ -81,18 +84,19 @@ function DecisionForm({ proposal, locale, csrfToken, onSaved, onConflict, onExpi
           <Dialog.Close asChild><Button variant="outline" size="icon" className="absolute right-3 top-3"
             disabled={saving} aria-label={text(locale, "Fermer", "Close")}><X aria-hidden="true" /></Button></Dialog.Close>
           <form onSubmit={event => { event.preventDefault(); void submit(); }}>
-            <label className="block text-sm font-medium" htmlFor="moderation-reason">
+            {action!=="approve" && <><label className="block text-sm font-medium" htmlFor="moderation-reason">
               {text(locale, "Motif de la décision", "Reason for the decision")}
             </label>
             <textarea id="moderation-reason" required maxLength={1000}
               className="mt-2 min-h-24 w-full rounded-md border border-input bg-background p-3 text-sm"
-              value={reason} onChange={event => setReason(event.target.value)} />
+              value={reason} onChange={event => setReason(event.target.value)} /></>}
             {error && <p className="mt-2 text-sm" role="alert">
-              {text(locale, "La décision n’a pas été confirmée. Réessayez.", "The decision was not confirmed. Try again.")}
+              {error === "category" ? text(locale, "Une catégorie proposée n’existe plus. Vérifiez les catégories du lieu.", "A proposed category no longer exists. Check the place categories.")
+                : text(locale, "La décision n’a pas été confirmée. Réessayez.", "The decision was not confirmed. Try again.")}
             </p>}
             <div className="mt-4 flex flex-wrap justify-end gap-2">
               <Dialog.Close asChild><Button type="button" variant="outline" disabled={saving}>{text(locale, "Annuler", "Cancel")}</Button></Dialog.Close>
-              <Button type="submit" variant={action === "reject" ? "destructive" : "default"} disabled={saving || !reason.trim()}>
+              <Button type="submit" variant={action === "reject" ? "destructive" : "default"} disabled={saving || (action!=="approve" && !reason.trim())}>
                 {saving ? text(locale, "Enregistrement…", "Saving…") : text(locale, "Confirmer la décision", "Confirm decision")}
               </Button>
             </div>
@@ -128,6 +132,7 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPh
   const actions = actionLabels(locale);
   const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Africa/Brazzaville" });
 
+  const categories = useCategories(locale,true,Boolean(proposal.category));
   const [changingPhoto, setChangingPhoto] = useState(false);
   const [photoError, setPhotoError] = useState(false);
 
@@ -155,6 +160,10 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPh
           {statusLabels(locale)[proposal.status]}
         </span>
         <h1 className="mt-3 text-balance text-lg font-semibold tracking-tight">{proposal.title}</h1>
+        {proposal.category && <p className="mt-2 text-sm text-muted-foreground">
+          {[proposal.category,...(proposal.secondaryCategories ?? [])].map(code=>categories.find(row=>row[0]===code)?.[locale==="fr"?1:2] ?? code).join(" · ")}
+          {proposal.baseRevision && text(locale, " · Révision ", " · Revision ") + proposal.baseRevision}
+        </p>}
         {proposal.placeKind && proposal.placeKind in localityKinds && <p className="mt-2 text-sm text-muted-foreground">
           {localityKinds[proposal.placeKind as keyof typeof localityKinds][locale === "fr" ? 0 : 1]}
         </p>}
@@ -228,12 +237,16 @@ export function ContributionDossier({ proposal, locale, csrfToken, onSaved, onPh
             <a className="flex w-fit items-center gap-1 underline wrap-anywhere" href={source} rel="noreferrer" target="_blank">
               {proposal.source} <ArrowUpRight aria-hidden="true" size={14} className="shrink-0" />
             </a>
-          ) : <p className="wrap-anywhere">{proposal.source}</p>}
+          ) : <p className="wrap-anywhere">{proposal.source==="staff-entry:no-external-source"?text(locale,"Saisie interne sans source externe","Staff entry without external source"):proposal.source}</p>}
           <p className="text-muted-foreground">{license}</p>
         </section>}
-        {map && (
+        {proposal.observationDate && <p>{text(locale,"Date d’observation","Observation date")} · {proposal.observationDate}</p>}
+        {proposal.address && <p className="wrap-anywhere">{text(locale,"Adresse","Address")} · {proposal.address}</p>}
+        {map && proposal.location && (
           <section className="space-y-1">
             <h3 className="font-semibold">{text(locale, "Localisation", "Location")}</h3>
+            <p>{proposal.location.latitude}, {proposal.location.longitude}
+              {proposal.location.role && " · "+(proposal.location.role==="entrance"?text(locale,"Entrée","Entrance"):"Centre")}</p>
             <a className="underline" href={map} rel="noreferrer" target="_blank">
               {text(locale, "Voir sur OpenStreetMap", "View on OpenStreetMap")}
             </a>
