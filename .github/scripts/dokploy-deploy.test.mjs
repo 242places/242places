@@ -18,6 +18,8 @@ const env = {
   DOKPLOY_APPLICATION_ID: 'app-dev',
   DOKPLOY_ENVIRONMENT_ID: 'env-dev',
   DEPLOY_IMAGE: image,
+  GHCR_READ_USER: 'reader',
+  GHCR_READ_TOKEN: 'synthetic-reader',
 };
 
 const json = (body) => Response.json(body);
@@ -43,7 +45,9 @@ test('a stale CI run cannot deploy', async () => {
 });
 
 test('an application associated with the wrong environment is rejected', async () => {
-  const fetchImpl = async (url) => new URL(url).hostname === 'api.github.com'
+  const fetchImpl = async (url) => url.endsWith('/user')
+    ? Response.json({ login: 'reader' }, { headers: { 'x-oauth-scopes': 'read:packages' } })
+    : new URL(url).hostname === 'api.github.com'
     ? json({ object: { sha } })
     : json({ environmentId: 'env-production' });
   await assert.rejects(deployApprovedImage(env, { fetchImpl }), /environment/i);
@@ -57,6 +61,11 @@ test('deploys precisely the approved image and waits for a successful deployment
     const parsed = new URL(url);
     calls.push(parsed.pathname);
     assert.equal(options.redirect, 'error');
+    if (parsed.pathname === '/user') {
+      assert.equal(parsed.origin, 'https://api.github.com');
+      assert.equal(options.headers.Authorization, 'Bearer synthetic-reader');
+      return Response.json({ login: 'reader' }, { headers: { 'x-oauth-scopes': 'read:packages' } });
+    }
     if (parsed.hostname === 'api.github.com') {
       assert.equal(options.headers.Authorization, 'Bearer github-test');
       assert.equal(options.headers['x-api-key'], undefined);
@@ -70,6 +79,9 @@ test('deploys precisely the approved image and waits for a successful deployment
       const body = JSON.parse(options.body);
       assert.equal(body.applicationId, 'app-dev');
       assert.equal(body.dockerImage, image);
+      assert.equal(body.username, 'reader');
+      assert.equal(body.password, 'synthetic-reader');
+      assert.equal(body.registryUrl, 'https://ghcr.io');
       return json({});
     }
     if (parsed.pathname.endsWith('application.deploy')) {
@@ -89,10 +101,27 @@ test('deploys precisely the approved image and waits for a successful deployment
   assert.equal(pollCount, 2);
   assert.deepEqual(calls, [
     '/repos/242places/242places/git/ref/heads/dev',
+    '/user',
     '/api/application.one',
     '/api/application.saveDockerProvider',
     '/api/application.deploy',
     '/api/deployment.all',
     '/api/deployment.all',
   ]);
+});
+
+test('missing registry credentials cannot clear a provider or deploy', async () => {
+  for (const key of ['GHCR_READ_USER','GHCR_READ_TOKEN']) {
+    await assert.rejects(deployApprovedImage({ ...env, [key]: '' }, { fetchImpl: neverFetch }), /configuration/);
+  }
+});
+
+test('rejects broad or mismatched registry credentials before contacting Dokploy', async () => {
+  for (const [login, scopes] of [['reader', 'read:packages, repo'], ['other', 'read:packages']]) {
+    const fetchImpl = async url => {
+      assert.equal(new URL(url).hostname, 'api.github.com');
+      return url.endsWith('/user') ? Response.json({ login }, { headers: { 'x-oauth-scopes': scopes } }) : json({ object: { sha } });
+    };
+    await assert.rejects(deployApprovedImage(env, { fetchImpl }), /read:packages/);
+  }
 });

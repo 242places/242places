@@ -63,3 +63,9 @@ Réglez `API_RATE_LIMIT_MAX=600` sur le service de production : 600 requêtes pa
 - **Justification : un test de charge local.** `npm run build:site && npm run test:load` démarre le site compilé en boucle locale avec `API_RATE_LIMIT_MAX=600` et envoie 10 requêtes par seconde pendant 60 secondes sur des routes `/v1`. Il échoue à la moindre réponse `429`, à la moindre requête en échec, ou si la latence p95 atteint 300 ms. Ne lancez jamais de test de charge contre le service de production partagé.
 - **Procédure de changement.** Un mainteneur ayant accès au service Render modifie `API_RATE_LIMIT_MAX` dans Environment, redéploie, puis lance `npm run deployment:check -- https://two42places.onrender.com`. Le contrôle envoie une requête à `/v1/communes` et échoue si `X-RateLimit-Limit` est absent, vaut 60 ou est inférieur à 600. Pour monter la valeur, refaites un test de charge au nouveau budget et mettez cette section à jour.
 - **Limites.** Le compteur est en mémoire et par processus : chaque instance Render ou redémarrage a son propre budget.
+
+## Images GHCR privées
+
+Gardez le paquet privé. Dans chaque environnement GitHub, définissez GHCR_READ_USER avec le nom d’un compte dédié ayant accès en lecture à ce seul paquet. Enregistrez un jeton classique limité à read:packages dans le secret GHCR_READ_TOKEN de l’environnement. Ne réutilisez jamais le jeton de publication. Dokploy conserve les identifiants pour les téléchargements ultérieurs.
+
+Avant activation, vérifiez le téléchargement par empreinte sur une machine vierge. Le workflow teste le téléchargement et contrôle le compte et les droits du jeton avant de modifier Dokploy. En cas d’échec, gardez le déploiement désactivé, vérifiez les accès, renouvelez le jeton dans GitHub et Dokploy puis répétez le test. Ne journalisez jamais le jeton.

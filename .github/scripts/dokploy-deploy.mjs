@@ -39,7 +39,7 @@ export async function deployApprovedImage(env, { fetchImpl = fetch, sleep = dela
   }
   if (env.DOKPLOY_URL !== panelOrigin ||
       ![env.GITHUB_TOKEN, env.DOKPLOY_API_KEY, env.DOKPLOY_APPLICATION_ID, env.DOKPLOY_ENVIRONMENT_ID,
-        env.GITHUB_RUN_ID, env.GITHUB_RUN_ATTEMPT].every(Boolean)) {
+        env.GITHUB_RUN_ID, env.GITHUB_RUN_ATTEMPT, env.GHCR_READ_USER, env.GHCR_READ_TOKEN].every(value => value?.trim())) {
     throw new Error('Required deployment environment configuration is missing or invalid.');
   }
 
@@ -49,6 +49,16 @@ export async function deployApprovedImage(env, { fetchImpl = fetch, sleep = dela
   });
   if (ref.object?.sha !== env.GITHUB_SHA) {
     return 'superseded';
+  }
+
+  const identity = await fetchImpl('https://api.github.com/user', {
+    headers: { Authorization: 'Bearer ' + env.GHCR_READ_TOKEN },
+    redirect: 'error',
+    signal: AbortSignal.timeout(30_000),
+  });
+  if (!identity.ok || identity.headers.get('x-oauth-scopes')?.trim() !== 'read:packages' ||
+      (await identity.json()).login?.toLowerCase() !== env.GHCR_READ_USER.toLowerCase()) {
+    throw new Error('Expected the configured registry user with only read:packages access.');
   }
 
   const headers = { 'x-api-key': env.DOKPLOY_API_KEY, Accept: 'application/json' };
@@ -61,8 +71,8 @@ export async function deployApprovedImage(env, { fetchImpl = fetch, sleep = dela
   await requestJson(fetchImpl, `${panelOrigin}/api/application.saveDockerProvider`, headers, {
     applicationId,
     dockerImage: env.DEPLOY_IMAGE,
-    username: null,
-    password: null,
+    username: env.GHCR_READ_USER,
+    password: env.GHCR_READ_TOKEN,
     registryUrl: 'https://ghcr.io',
   });
   const title = `CI ${branch} ${env.GITHUB_SHA.slice(0, 12)} run ${env.GITHUB_RUN_ID}-${env.GITHUB_RUN_ATTEMPT}`;
