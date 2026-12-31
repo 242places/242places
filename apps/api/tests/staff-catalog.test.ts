@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import { postgresStaffCatalog } from '../src/staff/catalog.ts';
-import { createEditorialDatabase } from './support/database.ts';
+import { createEditorialDatabase, installLocalityWorkflow } from './support/database.ts';
 
 test('editorial catalogue pages over the matching records and includes their parent names', async t => {
   const db = await createEditorialDatabase();
@@ -19,6 +19,7 @@ test('editorial catalogue pages over the matching records and includes their par
       [id, 'Synthetic ' + String(index).padStart(2, '0'), country]);
   }
   await db.exec(await readFile(new URL('../../../database/migrations/012_catalogue_archiving.sql', import.meta.url), 'utf8'));
+  await installLocalityWorkflow(db);
   const { list, source, setArchived } = postgresStaffCatalog(db);
   assert.equal((await list('synthetic', 'department', 1)).items.length, 12);
   const second = await list('SYNTHETIC', 'department', 2);

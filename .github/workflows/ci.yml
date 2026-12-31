@@ -72,6 +72,8 @@ jobs:
           sudo systemctl restart docker
       - run: docker compose up -d --wait db
       - run: docker compose exec -T db bash /workspace/database/test.sh
+      - run: npm run build
+      - run: POI_PILOT_TEST_URL="${DATABASE_URL/localhost/127.0.0.1}" node --test database/poi-pilot.test.mjs
       - run: node --test database/reference.test.mjs
       - run: node --test database/contribution-review.test.mjs
       - run: node --test database/publication.test.mjs

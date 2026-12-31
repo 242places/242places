@@ -97,6 +97,7 @@ export function Footer({ locale }: { locale: Locale }) {
         ["project", text(locale, "À propos", "About")],
         ["contribute", text(locale, "Contribuer", "Contribute")],
         ["contribute?type=new-place", text(locale, "Ajouter une localité", "Add a locality")],
+        ["contribute?type=new-poi", text(locale, "Ajouter un lieu", "Add a place")],
         ["project#images", text(locale, "Crédits des images", "Image credits")],
         [
           "project#sources",
@@ -123,12 +124,12 @@ export function Footer({ locale }: { locale: Locale }) {
             <p>
               {text(
                 locale,
-                "Un annuaire pour découvrir les lieux de la République du Congo.",
-                "A directory to discover the places of the Republic of the Congo.",
+                "Découvrez les localités et les lieux de la République du Congo.",
+                "Discover the localities and places of the Republic of the Congo.",
               )}
             </p>
           </div>
-          <Link className="outline-link" href={"/" + locale + "/explore"}>
+          <Link className="outline-link" href={"/" + locale + "/explore?mode=pois"}>
             {text(locale, "Explorer les lieux", "Explore places")}{" "}
             <ArrowUpRight size={16} />
           </Link>

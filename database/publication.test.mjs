@@ -102,6 +102,11 @@ test('the public edition applies an approved photo withdrawal and rollback resto
     '008_published_editions', '011_staff_place_drafts', '012_catalogue_archiving']) {
     await db.exec(await readFile(new URL(`./migrations/${migration}.sql`, import.meta.url), 'utf8'));
   }
+  // PGlite runs the non-spatial definition. PostGIS exercises the complete migration in test.sh.
+  const sql = async name => readFile(new URL('./migrations/' + name + '.sql', import.meta.url), 'utf8');
+  await db.exec((await sql('005_editorial_places')).split('CREATE TABLE editorial.geographic_observation')[0]);
+  for (const name of ['009_contribution_photos','013_staff_proposal_photos','015_poi_evidence','016_poi_review','017_poi_categories','018_poi_photos'])
+    await db.exec(await sql(name));
   const [catalog, registry, photos] = await Promise.all(['reference/congo.json', 'reference/identities.json', 'media/photos.json']
     .map(file => readFile(new URL('../' + file, import.meta.url), 'utf8').then(JSON.parse)));
   await importEditorialReference(db, catalog, registry);
@@ -127,4 +132,35 @@ test('the public edition applies an approved photo withdrawal and rollback resto
   assert.deepEqual((await published()).photoExclusions, { [photo.placeId]: [photo.id] });
   await switchEdition(db, 'rollback', 'photos-before', 'photos-after');
   assert.deepEqual(await published(), before);
+
+  const parentId = before.entities.find(row => row.kind === 'arrondissement').id;
+  const ticket = randomUUID();
+  await db.query(`INSERT INTO editorial.contribution
+    (id, request_digest, payload_digest, tracking_digest, expires_at, proposal)
+    VALUES ($1,repeat('d',64),repeat('e',64),repeat('f',64),now(),$2)`, [ticket,
+    { type:'new-poi', title:'Synthetic market', category:'market', source:'private marker', parentId }]);
+  await db.query("SELECT editorial.review_contribution($1,$2,'approve','Checked',1,$3)", [ticket,staff,randomUUID()]);
+  const {id} = (await db.query('SELECT id FROM editorial.point_of_interest')).rows[0];
+  await switchEdition(db,'publish','withheld','photos-before');
+  assert.deepEqual((await published()).pois ?? [], []);
+  await db.query(`UPDATE editorial.poi_evidence SET reuse_decision='approved',public_credit='Test source'
+    WHERE poi_id=$1 AND fact<>'category'`,[id]);
+  await switchEdition(db,'publish','partial','withheld');
+  assert.deepEqual((await published()).pois ?? [], []);
+  await db.query(`UPDATE editorial.poi_evidence SET reuse_decision='approved',public_credit='Test source'
+    WHERE poi_id=$1 AND fact='category'`,[id]);
+  await switchEdition(db,'publish','cleared','partial');
+  const visible = await published();
+  assert.deepEqual(visible.pois, [{ id, name:'Synthetic market', administrativeId:parentId,
+    category:'market', credits:['Test source'], revision:1 }]);
+  assert.equal(visible.coverage.poiCount,1);
+  const { editionCatalog } = await import('../src/published.ts');
+  assert.throws(() => editionCatalog({...visible, pois:[{...visible.pois[0], private_notes:'hidden'}]}), /Invalid public POI/);
+  assert.throws(() => editionCatalog({...visible, coverage:{...visible.coverage,poiCount:0}}), /coverage/);
+  assert.doesNotMatch(JSON.stringify(visible), /private marker|source_ref|private_notes/);
+  await db.query("UPDATE editorial.administrative_unit SET archived_at=now() WHERE id=$1",[parentId]);
+  await switchEdition(db,'publish','archived','cleared');
+  assert.deepEqual((await published()).pois, []);
+  await switchEdition(db,'rollback','cleared','archived');
+  assert.deepEqual(await published(),visible);
 });
