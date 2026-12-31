@@ -1,0 +1,25 @@
+name: Verify private GHCR image
+on:
+  push:
+    branches: [test/125-ghcr-read]
+permissions:
+  packages: read
+jobs:
+  pull:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check anonymous denial and read-only pull by digest
+        env:
+          TOKEN: ${{ github.token }}
+          IMAGE: ghcr.io/242places/242places@sha256:f485f63b3d2190b7fec5c20c98f77be1f2077e27f29297548d05e7407d2b13ab
+        run: |
+          export DOCKER_CONFIG=$(mktemp -d)
+          trap 'docker logout ghcr.io >/dev/null 2>&1' EXIT
+          if docker manifest inspect "$IMAGE" > /dev/null; then exit 1; fi
+          printf '%s' "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker pull "$IMAGE"
+          docker image inspect "$IMAGE" --format '{{json .RepoDigests}}'
+          id=$(docker create "$IMAGE")
+          docker export "$id" | tar -tf - > "$RUNNER_TEMP/files"
+          docker rm "$id"
+          if grep -Eq '(^|/)(\.env(\..*)?|\.npmrc|id_rsa|id_ed25519|[^/]*\.sqlite|[^/]*\.key)$' "$RUNNER_TEMP/files"; then exit 1; fi
