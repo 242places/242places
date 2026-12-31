@@ -1,0 +1,32 @@
+name: '242[close]'
+
+# pull_request_target gives fork pull requests a token that can close issues.
+# The job checks out the base branch only and reads the event payload: it never
+# checks out or runs code from the pull request.
+on:
+  pull_request_target:
+    types: [closed]
+    branches: [dev]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: read
+
+jobs:
+  close:
+    name: Close linked issues
+    if: ${{ github.event.pull_request.merged == true }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.18.0'
+      - name: Close issues linked with Closes, Fixes or Resolves
+        run: node .github/scripts/issue-close.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
