@@ -22,4 +22,4 @@ jobs:
           id=$(docker create "$IMAGE")
           docker export "$id" | tar -tf - > "$RUNNER_TEMP/files"
           docker rm "$id"
-          if grep -Eq '(^|/)(\.env(\..*)?|\.npmrc|id_rsa|id_ed25519|[^/]*\.sqlite|[^/]*\.key)$' "$RUNNER_TEMP/files"; then exit 1; fi
+          if grep -E '(^|/)(\.env(\..*)?|\.npmrc|id_rsa|id_ed25519|[^/]*\.sqlite|[^/]*\.key)$' "$RUNNER_TEMP/files"; then exit 1; fi
