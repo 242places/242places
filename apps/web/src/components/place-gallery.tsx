@@ -6,6 +6,7 @@ import { ImagePlus, ImageOff, ChevronLeft, ChevronRight, X } from "lucide-react"
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle, EmptyDescription } from "./ui/empty";
 import { Button } from "./ui/button";
 import type { PlacePhoto } from "../lib/place-photo";
+type GalleryPhoto = Pick<PlacePhoto,"id"|"src"|"caption"> & Partial<PlacePhoto>;
 type Locale = "fr" | "en";
 function Photo({
   photo,
@@ -14,7 +15,7 @@ function Photo({
   eager = false,
   sizes,
 }: {
-  photo: PlacePhoto;
+  photo: GalleryPhoto;
   locale: Locale;
   large?: boolean;
   eager?: boolean;
@@ -49,11 +50,13 @@ export function PlaceGallery({
   locale,
   placeName,
   contributionHref,
+  trigger,
 }: {
-  photos: PlacePhoto[];
+  photos: GalleryPhoto[];
+  trigger?: React.ReactNode;
   locale: Locale;
   placeName: string;
-  contributionHref: string;
+  contributionHref?: string;
 }) {
   const [index, setIndex] = useState<number | null>(null);
   const opener = useRef<HTMLButtonElement | null>(null);
@@ -70,7 +73,8 @@ export function PlaceGallery({
       (current) => ((current ?? 0) + delta + photos.length) % photos.length,
     );
   }
-  if (!photos.length)
+  if (!photos.length && !contributionHref) return null;
+  if (!photos.length && contributionHref)
     return (
       <Empty className="place-no-photo">
         <EmptyHeader>
@@ -101,7 +105,7 @@ export function PlaceGallery({
         <Photo
           photo={photo}
           locale={locale}
-          eager={at === 0}
+          eager={Boolean(contributionHref) && at === 0}
           sizes={
             at === 0
               ? "(max-width: 700px) calc(100vw - 40px), (max-width: 1000px) 60vw, 800px"
@@ -114,11 +118,13 @@ export function PlaceGallery({
     );
   }
   return (
-    <section className="place-gallery" aria-label={title} data-reveal>
+    <>
+    {trigger ? <button type="button" className="shrink-0 rounded-md focus-visible:ring-2 focus-visible:ring-ring" aria-label={title}
+      onClick={event => open(0,event.currentTarget)}>{trigger}</button> : <section className="place-gallery" aria-label={title} data-reveal>
       <div className="gallery-mosaic" data-count={Math.min(photos.length, 4)}>
         {tile(0)}
         {photos.length > 1 && tile(1)}
-        {photos.length < 3 && (
+        {contributionHref && photos.length < 3 && (
           <Link className="gallery-add-photo" href={contributionHref}>
             <ImagePlus aria-hidden="true" size={22} />
             {addPhotos}
@@ -130,12 +136,14 @@ export function PlaceGallery({
             {tile(2)}
             <button
               className="gallery-more"
+              // The accessible name starts with the visible "+N" (WCAG 2.5.3).
               aria-label={
-                fr
+                `+${photos.length - 3}, ` +
+                (fr
                   ? photos.length === 4
-                    ? "Voir l’autre photo"
-                    : `Voir les ${photos.length - 3} autres photos`
-                  : `View ${photos.length - 3} more ${photos.length === 4 ? "photo" : "photos"}`
+                    ? "voir l’autre photo"
+                    : `voir les ${photos.length - 3} autres photos`
+                  : `view ${photos.length - 3} more ${photos.length === 4 ? "photo" : "photos"}`)
               }
               onClick={(event) => open(3, event.currentTarget)}
             >
@@ -149,6 +157,7 @@ export function PlaceGallery({
           </div>
         )}
       </div>
+    </section>}
       <Dialog.Root
         open={index !== null}
         onOpenChange={(open) => {
@@ -208,17 +217,17 @@ export function PlaceGallery({
               <p>{active.caption[locale]}</p>
               <div>
                 <span>{active.author}</span>
-                <a href={active.sourceUrl} target="_blank" rel="noreferrer">
+                {active.sourceUrl && <a href={active.sourceUrl} target="_blank" rel="noreferrer">
                   Source
-                </a>
-                <a href={active.licenseUrl} target="_blank" rel="noreferrer">
+                </a>}
+                {active.licenseUrl && <a href={active.licenseUrl} target="_blank" rel="noreferrer">
                   {active.license}
-                </a>
+                </a>}
               </div>
             </footer>
           </Dialog.Content>
         </Dialog.Portal>
       </Dialog.Root>
-    </section>
+    </>
   );
 }

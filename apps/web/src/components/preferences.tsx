@@ -14,6 +14,8 @@ export function Preferences({ locale }: { locale: Locale }) {
       ? text(locale, "Activer le thème clair", "Switch to light mode")
       : text(locale, "Activer le thème sombre", "Switch to dark mode");
   const target = locale === "fr" ? "en" : "fr";
+  // The accessible name starts with the visible "FR / EN" (WCAG 2.5.3).
+  const visible = `${locale.toUpperCase()} / ${target.toUpperCase()}`;
   return (
     <div className="preferences">
       <Link
@@ -28,7 +30,7 @@ export function Preferences({ locale }: { locale: Locale }) {
             target +
             "; Path=/; Max-Age=31536000; SameSite=Lax";
         }}
-        aria-label={text(locale, "Passer en anglais", "Switch to French")}
+        aria-label={`${visible}, ${text(locale, "passer en anglais", "switch to French")}`}
       >
         {locale.toUpperCase()} <span>/ {target.toUpperCase()}</span>
       </Link>

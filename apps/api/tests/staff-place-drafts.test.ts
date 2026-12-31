@@ -10,17 +10,23 @@ import { OidcClient } from '../src/staff/oidc.ts';
 import { postgresPlaceDrafts } from '../src/staff/place-drafts.ts';
 import { PgStaffStore } from '../src/staff/store.ts';
 import { digest, newToken } from '../src/staff/tokens.ts';
-import { createEditorialDatabase } from './support/database.ts';
+import { createEditorialDatabase, installLocalityWorkflow } from './support/database.ts';
 
 test('a reviewer can file an attributed place draft without a public receipt', async t => {
   const db = await createEditorialDatabase();
   t.after(() => db.close());
-  await db.exec('CREATE ROLE places_intake NOLOGIN');
-  for (const migration of ['006_contributions', '007_contribution_review', '009_contribution_photos', '011_staff_place_drafts', '013_staff_proposal_photos']) {
+
+  for (const migration of ['004_editorial_reference','012_catalogue_archiving']) {
     await db.exec(await readFile(new URL('../../../database/migrations/' + migration + '.sql', import.meta.url), 'utf8'));
   }
   const catalog = await loadCatalog();
   const parentId = catalog.resources.communes[0]!.id;
+  await installLocalityWorkflow(db);
+  for (const id of [parentId,'05d80510-ca0a-4fee-ae4f-44f17e3a8173']) {
+    await db.query('INSERT INTO editorial.place_identity VALUES ($1)',[id]);
+    if (id === parentId) await db.query("INSERT INTO editorial.administrative_unit(id,kind,name) VALUES ($1,'country','Test')",[id]);
+    else await db.query("INSERT INTO editorial.administrative_unit(id,kind,name,parent_id,parent_kind) VALUES ($1,'department','Other',$2,'country')",[id,parentId]);
+  }
   const config = readStaffAccessConfig({
     STAFF_OIDC_CLIENT_ID: 'synthetic-client',
     STAFF_OIDC_CLIENT_SECRET: 'synthetic-secret',
@@ -37,6 +43,15 @@ test('a reviewer can file an attributed place draft without a public receipt', a
   await store.openSession(reviewer, digest(token), 1800);
   await db.exec('SET ROLE places_editor');
   const drafts = postgresPlaceDrafts(db);
+  const save = drafts.save;
+  drafts.save = async (actor,key,input,photos) => {
+    if (input.type !== 'new-poi') return save(actor,key,input,photos);
+    assert.deepEqual(input.location,{latitude:-4.3,longitude:15.25,role:'entrance'});
+    assert.equal(input.observationDate,'2025-02-03');
+    assert.equal(photos?.length,1);
+    assert.equal((await sharp(photos![0]!.variants[0]!.data).metadata()).format,'webp');
+    return { status:'saved', id:randomUUID() };
+  };
   const app = await buildApp({ catalog, staff: { config, store, oidc: new OidcClient(config), placeDrafts: drafts } });
   t.after(() => app.close());
   const cookie = '242staff_session=' + token;
@@ -69,6 +84,15 @@ test('a reviewer can file an attributed place draft without a public receipt', a
   const { parentId: _parent, ...correction } = payload;
   const withPhoto = { ...correction, placeId: parentId, requestId: randomUUID(),
     photos: [jpeg.toString('base64')], photoPermission: true };
+  const poi = { ...payload, type:'new-poi', category:'hotel', location:{latitude:-4.3,longitude:15.25,role:'entrance'}, observationDate:'2025-02-03', photos:withPhoto.photos, photoPermission:true, requestId:randomUUID() };
+  assert.equal((await submit({...poi, photoPermission:false})).statusCode,400);
+  assert.equal((await submit({...poi, photos:Array(4).fill(poi.photos[0])})).statusCode,400);
+  for (const location of [{latitude:0},{...poi.location,longitude:181},{...poi.location,role:'boundary'},{...poi.location,latitude:'0'}])
+    assert.equal((await submit({...poi,location})).statusCode,400);
+  assert.equal((await submit({...poi,secondaryCategories:['hotel']})).statusCode,400);
+  assert.equal((await submit(poi)).statusCode,201);
+  assert.equal((await submit({...poi,description:'',source:'',requestId:randomUUID()})).statusCode,201);
+  assert.equal((await submit({...poi,source:'x'.repeat(501)})).statusCode,400);
   const corrected = await submit(withPhoto);
   assert.equal(corrected.statusCode, 201);
   assert.deepEqual((await submit(withPhoto)).json(), corrected.json());
@@ -88,6 +112,17 @@ test('a reviewer can file an attributed place draft without a public receipt', a
   assert.deepEqual(savedWithdrawal.rows[0], { state: 'pending', ids: photoEdit.removedPhotoIds });
   await assert.rejects(db.query("INSERT INTO editorial.contribution DEFAULT VALUES"), /permission denied/);
   await db.exec('RESET ROLE');
+  await db.query("UPDATE editorial.staff_member SET roles='{publisher}' WHERE id=$1",[reviewer]);
+  const direct = await submit({ ...payload, placeKind:'department', title:'Department', requestId:randomUUID() });
+  assert.equal(direct.json().applied,true);
+  const commune = await submit({...payload,parentId:direct.json().id,placeKind:'commune',requestId:randomUUID()});
+  assert.equal(commune.statusCode,201);
+  assert.equal((await submit({...poi,parentId:commune.json().id,requestId:randomUUID()})).statusCode,201);
+  const duplicate = await submit({ ...payload, placeKind:'department', title:'  DÉPARTMeNT  ', requestId:randomUUID() });
+  assert.equal(duplicate.statusCode,409);
+  const edit = await submit({ ...correction, placeId:direct.json().id, baseRevision:1, requestId:randomUUID() });
+  assert.equal(edit.json().applied,true);
+  assert.equal((await submit({ ...correction, placeId:direct.json().id, baseRevision:1, requestId:randomUUID() })).statusCode,409);
   await db.query('UPDATE editorial.staff_member SET revoked_at = now() WHERE id=$1', [reviewer]);
   await db.exec('SET ROLE places_editor');
   const rejectedAfterRevocation = await drafts.save(reviewer, randomUUID(), {

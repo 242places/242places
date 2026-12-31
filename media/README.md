@@ -22,8 +22,20 @@ The viewer provides the individual author, original source and license. CC BY/CC
 
 ## Contributor photos
 
-The form keeps files in the browser until final submission. PostgreSQL stores the proposal and its private WebP variants atomically. Apply migration 009 before enabling photo intake and review. Neither originals nor review variants are sent to R2 during review.
+The form keeps files in the browser until final submission. Photo-only proposals need a place and the contributor's consent. The form accepts up to three still JPEG, PNG or WebP photos, 12 MiB per file and 24 MiB in total. The API stores the originals and the proposal in one PostgreSQL operation.
 
-A reviewer can undo removal while a proposal is pending or awaiting clarification. Schedule `database/purge-contribution-photos.sql` separately under the migration role to purge private variants removed or rejected for at least 30 days. This script does not delete R2 objects.
+Apply migration 014 before deploying the API and moderation UI. A worker in the existing API processes one upload at a time, producing private WebP variants with no upscaling and removing the originals. The receipt remains available while processing. Failed files are removed and the tracking page and review dossier report the failure. A restart can resume an expired job lease. Originals and review variants stay in PostgreSQL during review.
 
-The public gallery still reads the reviewed photo manifest. R2 promotion and automatic linkage to a published place depend on the editorial revision application workflow.
+A reviewer can undo a photo removal while a proposal is pending or awaiting clarification. A definitive rejection immediately removes original uploads and private variants. The maintenance script `database/purge-contribution-photos.sql` still handles older rejected rows and individually removed variants retained for at least 30 days.
+
+Migration 018 enables the same staff photo workflow for points of interest. Each submission accepts up to three JPEG, PNG or WebP images up to 12 MiB each and 24 MiB in total. Review each image and confirm rights before including an approved WebP in the manifest with the published POI UUID. The gallery shows up to three approved photos for that UUID. A photo attached to the parent locality is never inherited automatically.
+
+## Automatic private R2 transfers
+
+Apply migrations through 024 before enabling transfers. Configure staff access and all four API settings (`R2_ACCOUNT_ID`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`). Use [Cloudflare S3 credentials](https://developers.cloudflare.com/r2/examples/aws/aws-sdk-js-v3/) restricted to the private media bucket. Omit all four to disable transfers. Partial configuration or unavailable staff access disables transfers and logs an error. The public API stays available.
+
+On startup the API synchronizes approved catalogue WebPs from the bundled manifest. Approval of a submission or staff draft, including a POI, queues retained derivatives in the same transaction. The migration includes prior documented approvals. The worker polls every five seconds, leases each variant for a minute and retries failures with backoff up to 64 minutes. Conditional writes use `approved/<sha256-of-webp>.webp`. Monitor `editorial.photo_transfer` for pending rows (`uploaded_at IS NULL`), attempts and object keys. A bucket change requires a separate backfill of completed rows.
+
+The public gallery still reads the reviewed manifest. Private transfer does not publish a listing or delete objects when an association is withdrawn.
+
+Transfers stop after eight worker attempts per variant. Inspect failed_at and last_error. After fixing the cause, reset attempts to zero, failed_at and last_error to NULL and available_at to now() for the affected failed rows only. Manifest synchronization stops after eight failed passes per process and resumes on restart.

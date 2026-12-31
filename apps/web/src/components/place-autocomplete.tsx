@@ -2,6 +2,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { MapPin, ArrowUpRight } from "lucide-react";
+import type { PoiResult } from "@/lib/search-state";
 import { Input } from "./ui/input";
 import { Skeleton } from "./ui/skeleton";
 import { label, text, type Locale } from "@/lib/i18n";
@@ -18,6 +19,11 @@ export function PlaceAutocomplete({
   resource,
   parent,
   inputId,
+  pois,
+  location = false,
+  invalid,
+  disabledSuggestions,
+  staff = false,
   selectionMode = "open",
   onChange,
   onSelect,
@@ -27,6 +33,11 @@ export function PlaceAutocomplete({
   resource: string;
   parent?: string;
   inputId?: string;
+  pois?: { category?: string };
+  location?: boolean;
+  invalid?: boolean;
+  disabledSuggestions?: boolean;
+  staff?: boolean;
   selectionMode?: "open" | "choose";
   onChange: (value: string) => void;
   onSelect: (id: string, place: Suggestion) => void;
@@ -42,7 +53,10 @@ export function PlaceAutocomplete({
     const position = () => {
       const origin = inputId ? container.current : container.current?.closest("form");
       const bounds = origin?.getBoundingClientRect();
-      if (bounds) setAbove(bounds.bottom + Math.min(380, window.innerHeight * 0.5) + 18 > window.innerHeight);
+      if (bounds) {
+        const below = window.innerHeight - bounds.bottom;
+        setAbove(below < Math.min(380, window.innerHeight * 0.5) + 18 && bounds.top > below);
+      }
     };
     position();
     window.addEventListener("scroll", position, { passive: true });
@@ -53,27 +67,51 @@ export function PlaceAutocomplete({
     };
   }, [inputId, open]);
   useEffect(() => {
-    if (open && active)
-      document
-        .getElementById(id + active)
-        ?.scrollIntoView({ block: "nearest" });
+    if (open && active) document.getElementById(id + active)?.scrollIntoView({ block: "nearest" });
   }, [active, id, open]);
   useEffect(() => {
     const timer = setTimeout(() => setQuery(value.trim()), 250);
     return () => clearTimeout(timer);
   }, [value]);
-  const ready = value.trim().length >= 2;
+  const ready = !disabledSuggestions && value.trim().length >= 2;
   const current = query === value.trim();
   const params = new URLSearchParams({ q: query, limit: "6" });
-  if (resource) params.set("resource", resource);
-  if (parent) params.set("parent", parent);
+  if (pois?.category) params.set("category", pois.category);
+  if (!pois && resource) params.set("resource", resource);
+  if (parent) params.set(pois ? "administrativeId" : "parent", parent);
+  if (staff) params.set("status","active");
+  const endpoint = staff ? "/staff/catalog" : pois ? "/v1/pois" : "/v1/search";
+  const prompt = location
+    ? text(locale, "Dans quelle localité ?", "Which locality?")
+    : pois
+      ? text(locale, "Rechercher un lieu", "Search for a place")
+      : text(locale, "Rechercher une localité", "Search for a locality");
   const { data, isPending, error } = useQuery<{ data: Suggestion[] }>({
-    queryKey: ["place-suggestions", query, resource, parent ?? ""],
+    queryKey: ["place-suggestions", endpoint, params.toString(), locale],
     enabled: open && ready && current,
     queryFn: async ({ signal }) => {
-      const response = await fetch("/v1/search?" + params, { signal });
+      const response = await fetch(endpoint + "?" + params, { signal });
       if (!response.ok) throw new Error("Suggestions unavailable");
-      return response.json();
+      if (staff) {
+        const { items }: {items:{id:string;name:string;kind:string;parent:string|null}[]} = await response.json();
+        const resources: Record<string,string> = {
+          country:"countries", district:"districts", "urban-community":"urbanCommunities", "rural-community":"ruralCommunities"
+        };
+        return {data:items.map(({id,name,kind,parent})=>({
+          id,name,resource:resources[kind] ?? kind+"s",
+          ancestors:parent ? [{name:parent,resource:""}] : []
+        }))};
+      }
+      if (!pois) return response.json();
+      const { data }: { data: PoiResult[] } = await response.json();
+      return {
+        data: data.map(({ id, name, categoryLabel, locality }) => ({
+          id,
+          name,
+          resource: categoryLabel[locale],
+          ancestors: [locality],
+        })),
+      };
     },
     retry: false,
   });
@@ -89,20 +127,25 @@ export function PlaceAutocomplete({
     <div className="place-autocomplete" ref={container}>
       <Input
         id={inputId}
-        name="q"
+        name={location ? undefined : "q"}
+        aria-invalid={invalid || undefined}
         value={value}
         maxLength={100}
         autoComplete="off"
         role="combobox"
-        aria-label={inputId ? undefined : text(locale, "Rechercher un lieu", "Search for a place")}
-        placeholder={text(locale, "Rechercher un lieu…", "Search for a place…")}
+        aria-label={inputId ? undefined : prompt}
+        placeholder={
+          location
+            ? text(locale, "Toutes les localités", "All localities")
+            : pois
+              ? text(locale, "Nom ou catégorie…", "Name or category…")
+              : prompt + "…"
+        }
         aria-autocomplete="list"
         aria-haspopup="listbox"
         aria-expanded={expanded}
         aria-controls={expanded ? id : undefined}
-        aria-activedescendant={
-          expanded && selected ? id + selected.id : undefined
-        }
+        aria-activedescendant={expanded && selected ? id + selected.id : undefined}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
         onChange={(e) => {
@@ -139,7 +182,11 @@ export function PlaceAutocomplete({
           <ul
             id={id}
             role="listbox"
-            aria-label={text(locale, "Lieux correspondants", "Matching places")}
+            aria-label={
+              pois
+                ? text(locale, "Lieux correspondants", "Matching places")
+                : text(locale, "Localités correspondantes", "Matching localities")
+            }
           >
             {suggestions.map((place) => (
               <li
@@ -157,14 +204,7 @@ export function PlaceAutocomplete({
                     {label(place.resource, locale)}
                     {place.ancestors
                       .filter((a) => a.resource !== "countries")
-                      .map(
-                        (a) =>
-                          " · " +
-                          a.name +
-                          " (" +
-                          label(a.resource, locale) +
-                          ")",
-                      )
+                      .map((a) => " · " + a.name + (a.resource ? " (" + label(a.resource, locale) + ")" : ""))
                       .join("")}
                   </span>
                 </div>
@@ -175,15 +215,17 @@ export function PlaceAutocomplete({
           <div role="status" aria-live="polite">
             {!current || isPending ? (
               <>
-                <span className="sr-only">
-                  {text(locale, "Recherche de lieux", "Finding places")}
-                </span>
+                <span className="sr-only">{text(locale, "Recherche en cours", "Searching")}</span>
                 <Skeleton className="h-10 m-3" />
               </>
             ) : error ? (
               <p>
                 {selectionMode === "choose"
-                  ? text(locale, "Suggestions indisponibles. Réessayez.", "Suggestions unavailable. Try again.")
+                  ? text(
+                      locale,
+                      "Suggestions indisponibles. Réessayez.",
+                      "Suggestions unavailable. Try again.",
+                    )
                   : text(
                       locale,
                       "Suggestions indisponibles. Appuyez sur Entrée pour rechercher.",
@@ -194,26 +236,23 @@ export function PlaceAutocomplete({
               <p>
                 {text(
                   locale,
-                  "Aucun lieu correspondant. Essayez un autre nom.",
-                  "No matching places. Try another name.",
+                  pois ? "Aucun lieu trouvé." : "Aucune localité trouvée.",
+                  pois ? "No matching places." : "No matching localities.",
                 )}
               </p>
             ) : (
               <span className="sr-only">
-                {suggestions.length}{" "}
-                {text(
-                  locale,
-                  suggestions.length === 1 ? "lieu proposé" : "lieux proposés",
-                  suggestions.length === 1
-                    ? "suggested place"
-                    : "suggested places",
-                )}
+                {suggestions.length} {suggestions.length === 1 ? "suggestion" : "suggestions"}
               </span>
             )}
           </div>
           <p className="suggestion-hint">
             {selectionMode === "choose"
-              ? text(locale, "Haut/Bas pour parcourir · Entrée pour sélectionner", "Up/Down to browse · Enter to select")
+              ? text(
+                  locale,
+                  "Haut/Bas pour parcourir · Entrée pour sélectionner",
+                  "Up/Down to browse · Enter to select",
+                )
               : text(
                   locale,
                   "Touches Haut/Bas pour choisir · Entrée pour ouvrir · Échap pour fermer",

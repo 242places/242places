@@ -2,6 +2,7 @@
 export function contentSecurityPolicy(
   nonce: string,
   development = false,
+  pathname = "",
 ): string {
   return [
     "default-src 'self'",
@@ -10,7 +11,9 @@ export function contentSecurityPolicy(
       "'" +
       (development ? " 'unsafe-eval'" : ""),
     "style-src 'self' 'unsafe-inline'",
-    "img-src 'self' data: blob:",
+    /^\/(fr|en)\/(admin|contribute)\/?$/.test(pathname)
+      ? "img-src 'self' data: blob: https://tile.openstreetmap.org"
+      : "img-src 'self' data: blob:",
     "font-src 'self'",
     "connect-src 'self'",
     "object-src 'none'",

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { ArrowUpRight } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { label, text, type Locale } from "@/lib/i18n";
 import {
   contributionPayload,
@@ -16,6 +16,9 @@ import {
   contributionTypeLabel,
 } from "@/lib/contribution-copy";
 import { encodeContributionPhoto } from "@/lib/contribution-request";
+import { gpsError } from "./poi-details";
+import { useCategories } from "./poi-category";
+import { poiDetails } from "@/lib/poi-details";
 import { ContributionPhotos } from "./contribution-photos";
 import { ContributionFields, type EditableContribution as Draft } from "./contribution-fields";
 import { Button } from "./ui/button";
@@ -47,7 +50,7 @@ function PlaceContext({ locale, place, isParent }: {
   });
   return (
     <aside className="contribution-context">
-      <h2>{isParent ? text(locale, "Territoire de rattachement", "Parent territory") : text(locale, "Fiche actuelle", "Current place record")}</h2>
+      <h2>{isParent ? text(locale, "Localité de rattachement", "Parent locality") : text(locale, "Fiche actuelle", "Current locality record")}</h2>
       {place ? (
         <>
           <div className="contribution-place-name">
@@ -58,19 +61,20 @@ function PlaceContext({ locale, place, isParent }: {
           </div>
           {!!ancestry.length && <p>{ancestry.join(" › ")}</p>}
           <Link className="contribution-link" href={`/${locale}/places/${place.id}`}>
-            {text(locale, "Voir la fiche", "View place")} <ArrowUpRight size={16} />
+            {text(locale, "Voir la fiche", "View locality")} <ArrowUpRight size={16} />
           </Link>
         </>
       ) : (
-        <p>{text(locale, "Sélectionnez un lieu pour voir son rattachement.", "Select a place to see where it belongs.")}</p>
+        <p>{text(locale, "Sélectionnez une localité pour voir son rattachement.", "Select a locality to see where it belongs.")}</p>
       )}
     </aside>
   );
 }
 
-function ProposalReceipt({ locale, receipt }: {
+function ProposalReceipt({ locale, receipt, hasPhotos }: {
   locale: Locale;
   receipt: ContributionReceipt;
+  hasPhotos: boolean;
 }) {
   return (
     <section className="contribution-context contribution-receipt" aria-labelledby="receipt-heading">
@@ -78,6 +82,8 @@ function ProposalReceipt({ locale, receipt }: {
         {text(locale, "Proposition envoyée", "Proposal submitted")}
       </h2>
       <p>{text(locale, "Conservez ces deux valeurs pour suivre votre proposition. Gardez le code privé.", "Save these two values to track your proposal. Keep the code private.")}</p>
+      {hasPhotos && <p>{text(locale, "Les photos seront traitées avant la revue. Vous pouvez vérifier le résultat dans le suivi.",
+        "Your photos will be processed before review. You can check the result in proposal tracking.")}</p>}
       <dl>
         <dt>{text(locale, "Référence de la proposition", "Proposal reference")}</dt>
         <dd><code>{receipt.id}</code></dd>
@@ -94,7 +100,7 @@ function ProposalReceipt({ locale, receipt }: {
 export function ContributionForm({ locale, initialPlace, initialType = "correction" }: {
   locale: Locale;
   initialPlace?: ContributionPlace;
-  initialType?: "correction" | "new-place";
+  initialType?: "correction" | "new-place" | "new-poi" | "photos";
 }) {
   const [draft, setDraft] = useState(() => ({ ...initialDraft, type: initialType } as Draft));
   const [place, setPlace] = useState(initialPlace);
@@ -106,13 +112,20 @@ export function ContributionForm({ locale, initialPlace, initialType = "correcti
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState("");
   const attempt = useRef<ReturnType<typeof nextSubmission>>(undefined);
-  const isParent = draft.type === "new-place";
+  const categories = useCategories(locale,false,draft.type==="new-poi");
+  const isParent = draft.type === "new-place" || draft.type === "new-poi";
+  const photosOnly = draft.type === "photos";
+  useEffect(() => {
+    if (initialType === "correction" && initialPlace && window.location.hash === "#contribution-photos") {
+      setDraft(current => ({ ...current, type: "photos" }));
+    }
+  }, [initialPlace, initialType]);
   const placeLabel = isParent
-    ? text(locale, "Territoire de rattachement", "Parent territory")
-    : text(locale, "Lieu concerné", "Place concerned");
+    ? text(locale, "Localité de rattachement", "Parent locality")
+    : text(locale, "Localité concernée", "Locality concerned");
   const titleLabel = draft.type === "correction"
     ? text(locale, "Correction proposée", "Proposed correction")
-    : text(locale, "Intitulé de la proposition", "Proposal title");
+    : draft.type === "new-poi" ? text(locale, "Nom du lieu", "Place name") : text(locale, "Intitulé de la proposition", "Proposal title");
 
   function update<Field extends keyof Draft>(field: Field, value: Draft[Field]) {
     setDraft((current) => ({ ...current, [field]: value }));
@@ -121,9 +134,18 @@ export function ContributionForm({ locale, initialPlace, initialType = "correcti
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (submitted) return;
+    if (draft.type==="new-poi" && draft.details && !poiDetails(draft.details)) { setError(gpsError(locale)); return; }
+    if (draft.type==="new-poi" && ["countries","departments"].includes(place?.resource ?? "")) {
+      setError(text(locale,"Choisissez une commune ou une localité plus précise.","Choose a commune or a more specific locality."));
+      return;
+    }
+    if (photosOnly && !photos.length) {
+      setError(text(locale, "Ajoutez au moins une photo.", "Add at least one photo."));
+      return;
+    }
     const payload = contributionPayload({ ...draft, place });
     if (!payload) {
-      setError(text(locale, "Sélectionnez un lieu dans les résultats et complétez les champs requis.", "Select a place from the results and complete the required fields."));
+      setError(text(locale, "Sélectionnez une localité dans les résultats et complétez les champs requis.", "Select a locality from the results and complete the required fields."));
       return;
     }
     if (photos.length && !photoPermission) {
@@ -149,7 +171,7 @@ export function ContributionForm({ locale, initialPlace, initialType = "correcti
     }
   }
 
-  if (receipt) return <ProposalReceipt locale={locale} receipt={receipt} />;
+  if (receipt) return <ProposalReceipt locale={locale} receipt={receipt} hasPhotos={photos.length > 0} />;
 
   return (
     <div className="contribution-grid">
@@ -162,8 +184,17 @@ export function ContributionForm({ locale, initialPlace, initialType = "correcti
               <dd>{contributionTypeLabel(locale, draft.type)}</dd>
               <dt>{placeLabel}</dt>
               <dd>{place?.name}</dd>
+              {!photosOnly && <>
               <dt>{titleLabel}</dt>
               <dd>{draft.title.trim()}</dd>
+              {draft.type==="new-poi" && <>
+                <dt>{text(locale,"Catégories","Categories")}</dt>
+                <dd>{[draft.category,...(draft.details?.secondaryCategories ?? [])].map(code=>
+                  categories.find(row=>row[0]===code)?.[locale==="fr"?1:2] ?? code).join(", ")}</dd>
+                {draft.details?.address && <><dt>{text(locale,"Adresse","Address")}</dt><dd>{draft.details.address}</dd></>}
+                {draft.details?.latitude && <><dt>GPS</dt><dd>{draft.details.latitude} · {draft.details.longitude} · {
+                  draft.details.role==="entrance"?text(locale,"Entrée","Entrance"):"Centre"}</dd></>}
+              </>}
               <dt>{text(locale, "Précisions", "Details")}</dt>
               <dd>{draft.description.trim()}</dd>
               <dt>Source</dt>
@@ -172,12 +203,13 @@ export function ContributionForm({ locale, initialPlace, initialType = "correcti
                 <dt>{text(locale, "Date d’observation", "Observation date")}</dt>
                 <dd>{draft.observationDate}</dd>
               </>}
+              </>}
             </dl>
           </>
         ) : (
           <ContributionFields
             locale={locale}
-            draft={draft}
+            draft={draft} categories={categories}
             update={update}
             query={query}
             placeLabel={placeLabel}
@@ -193,7 +225,7 @@ export function ContributionForm({ locale, initialPlace, initialType = "correcti
             }}
           />
         )}
-        <ContributionPhotos locale={locale} files={photos} onChange={setPhotos}
+        <ContributionPhotos locality={draft.type !== "new-poi"} locale={locale} files={photos} onChange={setPhotos}
           accepted={photoPermission} onAccept={setPhotoPermission} readOnly={review} />
         {error && <p className="contribution-error" role="alert">{error}</p>}
         <div className="contribution-actions">

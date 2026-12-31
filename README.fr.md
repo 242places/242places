@@ -2,7 +2,7 @@
 
 [English](README.md) · [Prise en main](docs/getting-started.fr.md) · [Formats](docs/formats.fr.md) · [API HTTP](docs/api.fr.md) · [Contribuer](CONTRIBUTING.fr.md)
 
-Récupérez les données géographiques de la République du Congo (CG/COG) sous forme de listes lisibles ou de ressources applicatives. Choisissez des onglets Excel par catégorie, des CSV avec noms de lieux, des collections JSON séparées ou des exports de bases avec UUID stables et tables métier configurables. Les fichiers générés ne nécessitent aucune dépendance permanente dans le projet.
+Récupérez les données géographiques de la République du Congo (CG/COG) sous forme de listes lisibles ou de ressources applicatives. Choisissez des onglets Excel par catégorie, des CSV avec noms de localités, des collections JSON séparées ou des exports de bases avec UUID stables et tables métier configurables. Les fichiers générés ne nécessitent aucune dépendance permanente dans le projet.
 
 La version **1.2.1** fournit les exports de ressources Congo. Utilisez `npx 242places@1.2.1` pour choisir explicitement cette version. Les versions précédentes étaient publiées sous le nom de paquet georeference.
 
@@ -34,6 +34,8 @@ Un CSV contient une table, pas des onglets. Choisissez XLSX pour un classeur à 
 ## Un référentiel Congo daté et partiel
 
 Le référentiel enrichi contient **4 353 enregistrements** : 1 pays, 15 départements, 16 communes, 23 arrondissements, 92 districts, 47 communautés urbaines, 92 communautés rurales, 782 quartiers et 3 285 villages. Les UUID existants sont conservés. La cascade administrative fournie par le mainteneur a été reçue le 14 novembre 2026 ; ses dates d’observation sont inconnues. La couverture reste partielle et aucune géométrie n’est inventée.
+
+La [vitrine](docs/website.fr.md) et l’[API](docs/api.fr.md) distinguent **localités** (communes, quartiers, villages…) et **lieux** (marchés, hôtels…). Cherchez une localité sur `/v1/search`, puis passez son UUID à `/v1/pois?administrativeId={id}` pour lister les lieux publiés dans son périmètre.
 
 Les communes/départements homonymes ont des UUID distincts. Le parent documenté d'un quartier peut être une commune, un arrondissement ou une communauté urbaine. Un résultat vide signale un manque d'observations, pas l'absence de lieux. Voir [le référentiel et ses sources](docs/congo-reference.fr.md).
 

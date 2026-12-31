@@ -60,7 +60,9 @@
     "build:site": "npm run build:api && npm run build --workspace @242places/web",
     "start:site": "node scripts/serve-site.mjs",
     "test:web": "npm run test --workspace @242places/web",
-    "test:site": "node --test tests/site.test.mjs"
+    "test:site": "node --test tests/site.test.mjs",
+    "test:a11y": "playwright test",
+    "test:lighthouse": "lhci autorun"
   },
   "dependencies": {
     "csv-parse": "^7.0.3",
@@ -74,7 +76,10 @@
     }
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@electric-sql/pglite": "^0.3.14",
+    "@lhci/cli": "^0.16.1",
+    "@playwright/test": "^1.65.2",
     "@types/node": "^24.10.0",
     "@types/pg": "^8.15.6",
     "@types/yazl": "^3.3.0",

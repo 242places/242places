@@ -38,6 +38,9 @@ test("sitemap contains each public place once per language, with no search combi
     "11111111-1111-4111-8111-111111111111",
   ]);
   assert.equal(items.length, 8);
+  const points = placeSitemap([],["market","market"]).filter(item=>item.url.includes("/pois/"));
+  assert.deepEqual(points.map(item=>item.url),[siteOrigin+"/fr/pois/market",siteOrigin+"/en/pois/market"]);
+  assert.equal(points[0].alternates?.languages?.en,siteOrigin+"/en/pois/market");
   assert.ok(
     items.some(
       (e) =>

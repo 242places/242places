@@ -17,6 +17,20 @@ const draft: ContributionDraft = {
   permission: true,
 };
 
+test("POI submissions carry a category and a parent, never a correction target", () => {
+  const input = { ...draft, type: "new-poi" as const, category: "hospital" };
+  const body = contributionPayload(input);
+  assert.equal(body?.parentId, id);
+  assert.equal(body?.category, "hospital");
+  const details={latitude:"-4,3",longitude:"15.25",role:"entrance" as const,address:" 12 rue Test ",secondaryCategories:["clinic"]};
+  assert.deepEqual(contributionPayload({...input,details}),{...body,address:"12 rue Test",secondaryCategories:["clinic"],
+    location:{latitude:-4.3,longitude:15.25,role:"entrance"}});
+  assert.equal(contributionPayload({...input,details:{...details,longitude:""}}),undefined);
+  assert.equal(contributionPayload({...input,place:{...draft.place!,resource:"countries"}}),undefined);
+  assert.equal(body?.placeId, undefined);
+  assert.equal(contributionPayload({ ...input, category: "" }), undefined);
+});
+
 test("builds a bounded proposal from the selected stable place and normalizes blank date", () => {
   assert.deepEqual(contributionPayload(draft), {
     type: "correction",
@@ -51,4 +65,10 @@ test("retries reuse the same idempotency key only for the same proposal", () => 
   assert.equal(retry.key, attempt.key);
   assert.notEqual(changed.key, attempt.key);
   assert.match(attempt.key, /^[a-f0-9-]{36}$/i);
+});
+
+test("a photo-only proposal needs only a selected place and consent", () => {
+  assert.deepEqual(contributionPayload({
+    ...draft, type: "photos", title: "", description: "", source: "", observationDate: "",
+  }), { type: "photos", placeId: id, permission: true });
 });

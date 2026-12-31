@@ -53,7 +53,8 @@ export function registerDiscoveryRoutes(
     {
       schema: {
         tags: ["discovery"],
-        summary: "Search Congo places and their administrative context",
+        summary: "Search administrative localities in the Congo",
+        description: "Filter by resource and parent. Pass a locality id to /v1/pois as administrativeId to find points of interest.",
         querystring: Type.Object(
           {
             ...paginationProperties,
@@ -93,7 +94,7 @@ export function registerDiscoveryRoutes(
     {
       schema: {
         tags: ["discovery"],
-        summary: "Read a Congo place and its ancestors",
+        summary: "Read an administrative locality and its ancestors",
         params: idParams,
         querystring: noQuery,
         response: {

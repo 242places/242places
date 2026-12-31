@@ -14,11 +14,14 @@ export interface ReviewRequest {
   requestId: string;
 }
 interface ProposalRow {
+  author?: string;
   id: string;
   proposal: ContributionInput;
   status: ContributionStatus;
   createdAt: Date;
   revision: number;
+  localityNames?: Record<string, string> | null;
+  photoStatus: 'ready' | 'processing' | 'failed';
 }
 interface DecisionRow {
   decision: Decision;
@@ -27,11 +30,11 @@ interface DecisionRow {
 }
 
 export function postgresModeration(pool: Pick<Pool, 'query'>) {
-  const projection = 'id, proposal, status, created_at AS "createdAt", revision';
+  const projection = 'id, proposal, status, created_at AS "createdAt", revision, photo_status AS "photoStatus"';
   return {
     async list(status: ContributionStatus | "resolved" | null, search = '', limit = 100, offset = 0) {
       const where = `WHERE ($1::text IS NULL OR status = $1 OR
-        ($1 = 'resolved' AND status IN ('approved', 'rejected', 'published')))
+        ($1 = 'resolved' AND status IN ('approved', 'rejected', 'published','superseded')))
         AND ($2 = '' OR strpos(lower(proposal->>'title'), lower($2)) > 0)`;
       const result = await pool.query<ProposalRow & { photoSlots: number[]; total: number }>(
         `SELECT ${projection}, count(*) OVER ()::int AS total, ARRAY(
@@ -49,14 +52,18 @@ export function postgresModeration(pool: Pick<Pool, 'query'>) {
     },
     async detail(id: string) {
       const result = await pool.query<ProposalRow & { history: DecisionRow[]; photos: { slot: number; removed: boolean }[] }>(
-        `SELECT ${projection}, coalesce((
+        `SELECT ${projection}, staff_author_id AS author, coalesce((
           SELECT jsonb_agg(jsonb_build_object(
             'decision', decision, 'reason', reason, 'createdAt', created_at) ORDER BY base_revision)
           FROM editorial.contribution_decision WHERE contribution_id = contribution.id
         ), '[]'::jsonb) AS history, coalesce((
           SELECT jsonb_agg(jsonb_build_object('slot', slot, 'removed', removed_at IS NOT NULL) ORDER BY slot)
           FROM editorial.contribution_photo WHERE contribution_id = contribution.id AND size = 384
-        ), '[]'::jsonb) AS photos
+        ), '[]'::jsonb) AS photos, (
+          SELECT jsonb_object_agg(unit.id, unit.name)
+          FROM editorial.administrative_unit AS unit
+          WHERE unit.id IN ((contribution.proposal->>'parentId')::uuid, (contribution.proposal->>'placeId')::uuid)
+        ) AS "localityNames"
         FROM editorial.contribution WHERE id = $1`, [id],
       );
       return result.rows[0];
@@ -80,7 +87,16 @@ export function postgresModeration(pool: Pick<Pool, 'query'>) {
       const result = await pool.query<{ result: ReviewResult }>(
         'SELECT editorial.review_contribution($1,$2,$3,$4,$5,$6) AS result',
         [id, memberId, input.decision, input.reason, input.revision, input.requestId],
-      );
+      ).catch((error: unknown) => {
+        if ((error as { constraint?: string }).constraint === 'contribution_photos_not_ready') return { rows: [{ result: 'photos-not-ready' as const }] };
+        const { code, constraint } = error as { code?: string; constraint?: string };
+        if (code === '23503' && constraint && [
+          'point_of_interest_primary_category_code_fkey','poi_secondary_category_category_code_fkey'
+        ].includes(constraint)) return { rows: [{ result: 'category-missing' as const }] };
+        if (code && ['23514','23505','23503','40P01','40001'].includes(code))
+          return { rows: [{ result: 'conflict' as const }] };
+        throw error;
+      });
       return result.rows[0]!.result;
     },
   };

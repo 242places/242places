@@ -16,11 +16,11 @@ function fail(request: FastifyRequest, reply: FastifyReply, status: number, code
 }
 
 function decisionInput(value: unknown): ReviewRequest | undefined {
-  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== 4) return;
+  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).some(key=>!['decision','reason','requestId','revision'].includes(key))) return;
   const data = value as Record<string, unknown>;
   const decision = reviewDecisions.find(item => item === data.decision);
   const reason = typeof data.reason === 'string' ? data.reason.trim() : '';
-  if (!decision || !reason || reason.length > 1000 || reason.includes('\0') ||
+  if (!decision || (data.reason !== undefined && typeof data.reason !== 'string') || (decision !== 'approve' && !reason) || reason.length > 1000 || reason.includes('\0') ||
     typeof data.revision !== 'number' || !Number.isSafeInteger(data.revision) || data.revision < 1 ||
     data.revision > 2147483647 || typeof data.requestId !== 'string' || !uuid.test(data.requestId)) return;
   return { decision, reason, revision: data.revision, requestId: data.requestId };
@@ -31,11 +31,12 @@ export function registerModeration(
 ): void {
   const privateResponse = async (_request: FastifyRequest, reply: FastifyReply) => { reply.header('Cache-Control', 'no-store'); };
   const read = { onRequest: privateResponse, schema: { hide: true }, preHandler: [guards.authenticate, guards.reviewer] };
-  const name = (id?: string) => id
+  const publicName = (id?: string) => id
     ? RESOURCE_NAMES.map(resource => catalog.find(resource, id)).find(row => row !== undefined)?.name
     : undefined;
-  const summary = ({ id, proposal, status, createdAt }: Awaited<ReturnType<ModerationStore['list']>>['rows'][number] | NonNullable<Awaited<ReturnType<ModerationStore['detail']>>>) =>
-    ({ id, title: proposal.title, type: proposal.type, status, createdAt: createdAt.toISOString() });
+  const summary = ({ id, proposal, status, createdAt, photoStatus }: Awaited<ReturnType<ModerationStore['list']>>['rows'][number] | NonNullable<Awaited<ReturnType<ModerationStore['detail']>>>) =>
+    ({ id, title: proposal.title, type: proposal.type, status, createdAt: createdAt.toISOString(),
+      ...(photoStatus !== 'ready' && { photoStatus }) });
   const unavailable = (request: FastifyRequest, reply: FastifyReply) => {
     request.log.warn('Contribution moderation database unavailable');
     return fail(request, reply, 503, 'MODERATION_UNAVAILABLE', 'Please retry later');
@@ -64,12 +65,16 @@ export function registerModeration(
     try {
       const row = await store.detail(id);
       if (!row) return fail(request, reply, 404, 'NOT_FOUND', 'Contribution not found');
+      const name = (id?: string) => id ? row.localityNames?.[id] ?? publicName(id) : undefined;
       const { placeId, removedPhotoIds } = row.proposal;
       const removedPhotos = placeId && removedPhotoIds?.length ? await publishedPhotosById(placeId, removedPhotoIds) : undefined;
-      return { ...summary(row), revision: row.revision, description: row.proposal.description, source: row.proposal.source,
-        parentLabel: name(row.proposal.parentId),
-        comparison: [{ label: 'name', current: name(row.proposal.placeId), proposed: row.proposal.title }],
-        placeKind: row.proposal.placeKind,
+      return { ...summary(row), revision: row.revision,
+        ownSubmission: row.author === request.staff!.session.memberId &&
+          !request.staff!.session.roles.includes('publisher'), description: row.proposal.description, source: row.proposal.source,
+        parentLabel: name(row.proposal.parentId), location: row.proposal.location, address:row.proposal.address,
+        observationDate:row.proposal.observationDate, secondaryCategories:row.proposal.secondaryCategories,
+        comparison: row.proposal.type === 'photos' ? [] : [{ label: 'name', current: name(row.proposal.placeId), proposed: row.proposal.title }],
+        placeKind: row.proposal.placeKind, category: row.proposal.category, poiId: row.proposal.poiId, baseRevision: row.proposal.baseRevision,
         history: row.history, photos: row.photos, removedPhotoIds, removedPhotos };
     } catch {
       return unavailable(request, reply);
@@ -118,6 +123,8 @@ export function registerModeration(
         case 'not-found': return fail(request, reply, 404, 'NOT_FOUND', 'Contribution not found');
         case 'forbidden': return fail(request, reply, 403, 'STAFF_FORBIDDEN', 'Reviewer access required');
         case 'conflict': return fail(request, reply, 409, 'MODERATION_CONFLICT', 'Reload the contribution before deciding');
+        case 'category-missing': return fail(request, reply, 409, 'POI_CATEGORY_MISSING', 'A proposed category no longer exists');
+        case 'photos-not-ready': return fail(request, reply, 409, 'CONTRIBUTION_PHOTOS_NOT_READY', 'The photos are not ready for approval');
         case 'invalid': return fail(request, reply, 400, 'INVALID_DECISION', 'Invalid decision');
       }
     } catch {

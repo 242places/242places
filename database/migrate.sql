@@ -101,4 +101,95 @@ SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '013') AS pendi
     INSERT INTO migration.applied (version) VALUES ('013');
 \endif
 
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '014') AS pending
+\gset
+\if :pending
+    \ir migrations/014_contribution_photo_uploads.sql
+    INSERT INTO migration.applied (version) VALUES ('014');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '015') AS pending
+\gset
+\if :pending
+    \ir migrations/015_poi_evidence.sql
+    INSERT INTO migration.applied (version) VALUES ('015');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '016') AS pending
+\gset
+\if :pending
+    \ir migrations/016_poi_review.sql
+    INSERT INTO migration.applied (version) VALUES ('016');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '017') AS pending
+\gset
+\if :pending
+    \ir migrations/017_poi_categories.sql
+    INSERT INTO migration.applied (version) VALUES ('017');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '018') AS pending
+\gset
+\if :pending
+    \ir migrations/018_poi_photos.sql
+    INSERT INTO migration.applied (version) VALUES ('018');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '019') AS pending
+\gset
+\if :pending
+    \ir migrations/019_photo_transfers.sql
+    INSERT INTO migration.applied (version) VALUES ('019');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '020') AS pending
+\gset
+\if :pending
+    \ir migrations/020_poi_details.sql
+    INSERT INTO migration.applied (version) VALUES ('020');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '021') AS pending
+\gset
+\if :pending
+    \ir migrations/021_category_management.sql
+    INSERT INTO migration.applied (version) VALUES ('021');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '022') AS pending
+\gset
+\if :pending
+    \ir migrations/022_staff_poi_workflow.sql
+    INSERT INTO migration.applied (version) VALUES ('022');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '023') AS pending
+\gset
+\if :pending
+    \ir migrations/023_staff_locality_workflow.sql
+    INSERT INTO migration.applied (version) VALUES ('023');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '024') AS pending
+\gset
+\if :pending
+    \ir migrations/024_transfer_failures.sql
+    INSERT INTO migration.applied (version) VALUES ('024');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '025') AS pending
+\gset
+\if :pending
+    \ir migrations/025_locality_duplicates.sql
+    INSERT INTO migration.applied (version) VALUES ('025');
+\endif
+
+SELECT NOT EXISTS (SELECT FROM migration.applied WHERE version = '026') AS pending
+\gset
+\if :pending
+    \ir migrations/026_catalogue_integrity.sql
+    INSERT INTO migration.applied (version) VALUES ('026');
+\endif
+
 COMMIT;

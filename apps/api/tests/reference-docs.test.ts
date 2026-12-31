@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { buildApp } from '../src/app.ts';
-import { loadCatalog } from '242places';
+import { publishedPois, loadCatalog } from '242places';
 
 test('every public GET has a bilingual isolated native reference page and an executable example', async t => {
   const app = await buildApp({ rateLimitMax: 10000 });
@@ -39,7 +39,8 @@ test('every public GET has a bilingual isolated native reference page and an exe
       if (path.includes('{id}') && exampleId === undefined) {
         // A partial catalog may have no record in this category; never invent an ID/example.
         const category = path.split('/')[2]!.replace(/-([a-z])/g, (_: string, letter: string) => letter.toUpperCase());
-        assert.equal(catalog.resources[category as keyof typeof catalog.resources].length, 0, path);
+        assert.equal(category === 'pois' ? publishedPois(catalog).pois.length :
+          catalog.resources[category as keyof typeof catalog.resources].length, 0, path);
         assert.equal(operation.responses['200'].content['application/json'].example, undefined);
         continue;
       }

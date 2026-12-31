@@ -15,6 +15,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     if (
       typeof matchMedia !== "function" ||
       typeof IntersectionObserver === "undefined" ||
+      typeof Element.prototype.animate !== "function" ||
       matchMedia("(prefers-reduced-motion: reduce)").matches
     )
       return;
@@ -22,7 +23,11 @@ export function Providers({ children }: { children: React.ReactNode }) {
       (entries) =>
         entries.forEach((e) => {
           if (e.isIntersecting) {
-            e.target.classList.add("revealed");
+            // Streamed sections may still be hydrating. Animate without changing their HTML.
+            e.target.animate(
+              [{opacity: 0.35, transform: "translateY(16px)"}, {opacity: 1, transform: "none"}],
+              {duration: 580, easing: "cubic-bezier(0.16, 1, 0.3, 1)"},
+            );
             observer.unobserve(e.target);
           }
         }),
@@ -32,7 +37,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
     const register = () => document.querySelectorAll("[data-reveal]").forEach((el) => {
       if (registered.has(el)) return;
       registered.add(el);
-      el.classList.add("reveal-ready");
       observer.observe(el);
     });
     register();
