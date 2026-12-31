@@ -154,10 +154,23 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '24.18.0'
+      - name: Verify private image access before changing Dokploy
+        env:
+          GHCR_READ_USER: ${{ vars.GHCR_READ_USER }}
+          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
+          DEPLOY_IMAGE: ${{ needs.container.outputs.image }}
+        run: |
+          export DOCKER_CONFIG=$(mktemp -d)
+          trap 'docker logout ghcr.io >/dev/null 2>&1' EXIT
+          test -n "$GHCR_READ_USER" && test -n "$GHCR_READ_TOKEN" || exit 1
+          printf '%s' "$GHCR_READ_TOKEN" | docker login ghcr.io --username "$GHCR_READ_USER" --password-stdin
+          docker pull "$DEPLOY_IMAGE"
       - name: Deploy the immutable image
         env:
           GITHUB_TOKEN: ${{ github.token }}
           DEPLOY_IMAGE: ${{ needs.container.outputs.image }}
+          GHCR_READ_USER: ${{ vars.GHCR_READ_USER }}
+          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
           DOKPLOY_ENABLED: 'true'
           DOKPLOY_URL: ${{ vars.DOKPLOY_URL }}
           DOKPLOY_APPLICATION_ID: ${{ vars.DOKPLOY_APPLICATION_ID }}

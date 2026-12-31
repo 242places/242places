@@ -63,3 +63,9 @@ Set `API_RATE_LIMIT_MAX=600` on the production service: 600 requests per minute,
 - **Basis: a local load test.** `npm run build:site && npm run test:load` starts the built site on loopback with `API_RATE_LIMIT_MAX=600` and sends 10 requests per second for 60 seconds across `/v1` routes. It fails on any `429`, any failed request, or a p95 latency of 300 ms or more. Never load-test the shared production service.
 - **Change procedure.** A maintainer with access to the Render service changes `API_RATE_LIMIT_MAX` under Environment, redeploys, then runs `npm run deployment:check -- https://two42places.onrender.com`. The check sends one request to `/v1/communes` and fails when `X-RateLimit-Limit` is missing, is 60 or is below 600. Raise the value with a new load test at the new budget, and update this section.
 - **Limits.** The counter is in memory and per process: each Render instance or restart has its own budget.
+
+## Private GHCR images
+
+Keep the package private. For each GitHub environment, set GHCR_READ_USER to the login of a dedicated account with read access to this package only. Store a classic token with only read:packages in the GHCR_READ_TOKEN environment secret. Never reuse the publishing token. Dokploy stores the registry credentials for later pulls.
+
+Before enabling rollout, verify a pull by digest on a clean host. The deploy job tests the pull and checks the account and token scope before saving the provider. On failure, keep rollout disabled, check package access, rotate the token in GitHub and Dokploy and repeat the pull. Never log the token.
