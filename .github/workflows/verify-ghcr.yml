@@ -21,5 +21,11 @@ jobs:
           docker image inspect "$IMAGE" --format '{{json .RepoDigests}}'
           id=$(docker create "$IMAGE")
           docker export "$id" | tar -tf - > "$RUNNER_TEMP/files"
-          docker rm "$id"
+          base=$(docker create node:24.18.0-bookworm-slim@sha256:6f7b03f7c2c8e2e784dcf9295400527b9b1270fd37b7e9a7285cf83b6951452d)
+          file=/usr/local/lib/node_modules/npm/.npmrc
+          docker cp "$base:$file" "$RUNNER_TEMP/base"
+          docker cp "$id:$file" "$RUNNER_TEMP/image"
+          cmp -s "$RUNNER_TEMP/base" "$RUNNER_TEMP/image"
+          sed -i '\|^usr/local/lib/node_modules/npm/\.npmrc$|d' "$RUNNER_TEMP/files"
+          docker rm "$id" "$base"
           if grep -E '(^|/)(\.env(\..*)?|\.npmrc|id_rsa|id_ed25519|[^/]*\.sqlite|[^/]*\.key)$' "$RUNNER_TEMP/files"; then exit 1; fi
