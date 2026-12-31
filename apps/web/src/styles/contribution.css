@@ -61,6 +61,15 @@
   right: 0;
   width: 100%;
 }
+/* Keep the first result reachable inside the scrolling editor, even above the fold. */
+.staff-scroll .contribution-field .suggestion-panel {
+  position: static;
+  margin-top: 0.5rem;
+  max-height: min(16rem, 32dvh);
+  border: 1px solid var(--border);
+  border-radius: 0.5rem;
+  box-shadow: none;
+}
 .contribution-permission {
   display: flex;
   align-items: flex-start;

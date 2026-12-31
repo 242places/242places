@@ -14,7 +14,7 @@ async function photoDatabase(t: { after(fn: () => unknown): void }) {
   t.after(() => database.close());
   await database.exec('CREATE ROLE places_intake; CREATE ROLE places_editor; CREATE ROLE places_reader');
   for (const migration of ['001_roles_and_schemas', '002_staff_access', '006_contributions',
-    '007_contribution_review', '009_contribution_photos', '014_contribution_photo_uploads']) {
+    '007_contribution_review', '009_contribution_photos', '011_staff_place_drafts', '014_contribution_photo_uploads', '019_photo_transfers']) {
     const file = new URL('../../../database/migrations/' + migration + '.sql', import.meta.url);
     await database.exec(await readFile(file, 'utf8'));
   }
@@ -142,6 +142,16 @@ test('pending and failed photos cannot be approved, and rejection removes origin
   assert.equal(await decide(corrupt.id, 'approve'), 'photos-not-ready');
   assert.equal(await decide(corrupt.id, 'reject'), 'accepted');
 
+  const approved = await submit([validPhoto]);
+  await database.exec('RESET ROLE; SET ROLE places_intake');
+  assert.equal(await processNextPhotoUpload(database), true);
+  await database.exec('RESET ROLE; SET ROLE places_editor');
+  const queued = async () => (await database.query(
+    'SELECT DISTINCT contribution_id FROM editorial.photo_transfer')).rows;
+  assert.deepEqual(await queued(), []);
+  assert.equal(await decide(approved.id, 'approve'), 'accepted');
+  assert.deepEqual(await queued(), [{ contribution_id: approved.id }]);
+
   const processed = await submit([validPhoto]);
   await database.exec('RESET ROLE; SET ROLE places_intake');
   assert.equal(await processNextPhotoUpload(database), true);
@@ -151,6 +161,15 @@ test('pending and failed photos cannot be approved, and rejection removes origin
   assert.equal(await moderation.photo(processed.id, 1), undefined);
   await database.exec('RESET ROLE');
   assert.equal((await database.query('SELECT count(*)::int AS count FROM editorial.contribution_photo_upload')).rows[0]?.count, 0);
+});
+
+test('a deleted POI category produces an actionable conflict during moderation', async () => {
+  const moderation = postgresModeration({async query(){
+    throw Object.assign(new Error('missing category'),{code:'23503',constraint:'point_of_interest_primary_category_code_fkey'});
+  }});
+  assert.equal(await moderation.decide(randomUUID(),randomUUID(),{
+    decision:'approve',revision:1,reason:'',requestId:randomUUID()
+  }),'category-missing');
 });
 
 test('temporary processor saturation preserves the original and does not spend an attempt', async t => {

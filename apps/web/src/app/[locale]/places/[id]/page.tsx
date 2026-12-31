@@ -4,11 +4,12 @@ import { headers } from "next/headers";
 import { Suspense } from "react";
 import { details } from "@/lib/catalog";
 import { text, label, type Locale } from "@/lib/i18n";
+import { PoiList } from "@/components/poi-list";
 import { Explorer } from "@/components/explorer";
 import { ShareLink } from "@/components/share-link";
 import { Button } from "@/components/ui/button";
 import { PlaceGallery } from "@/components/place-gallery";
-import { placePhotos } from "@/lib/place-photos";
+import { placePhotos, poiPhotos } from "@/lib/place-photos";
 import { describePlace } from "@/lib/place-description";
 import { pageMetadata, siteOrigin, jsonLd } from "@/lib/seo";
 export async function generateMetadata({
@@ -116,33 +117,22 @@ export default async function PlacePage({
         placeName={place.name}
         locale={locale}
       />
+      <PoiList key={id} name={place.name} parent={id} locale={locale}
+        items={place.points.pois} categories={place.points.categories}
+        photos={await poiPhotos(place.points.pois.map(item => item.id))}
+        canAdd={!["countries","departments"].includes(place.resource)} />
       <div className="place-detail-grid">
         <div>
-          <h2>
-            {text(
-              locale,
-              "Les lieux rattachés",
-              "Places within this territory",
-            )}
-          </h2>
-          <p>
-            {place.children.total}{" "}
-            {text(
-              locale,
-              "lieux directement rattachés répertoriés.",
-              "recorded places directly attached.",
-            )}
-          </p>
           <Suspense>
-            <Explorer locale={locale} parent={id} direct />
+            <Explorer locale={locale} parent={id} parentName={place.name} direct />
           </Suspense>
         </div>
         <aside className="place-sidebar" data-reveal>
           <h2>
             {text(
               locale,
-              "Où se situe ce lieu ?",
-              "Where does this place belong?",
+              "Où se situe cette localité ?",
+              "Where is this locality?",
             )}
           </h2>
           <ol className="ancestry">
@@ -173,8 +163,8 @@ export default async function PlacePage({
           <Link href={"/" + locale + "/explore?parent=" + id}>
             {text(
               locale,
-              "Explorer tous les descendants",
-              "Explore all descendants",
+              "Explorer les subdivisions",
+              "Explore subdivisions",
             )}{" "}
           </Link>
         </aside>

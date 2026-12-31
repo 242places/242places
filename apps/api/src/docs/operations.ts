@@ -1,4 +1,5 @@
-import { getResource, queryRelated, queryResources, discoverPlaces, placeAncestors, placeSummary, type GeographicCatalog, type ResourceName } from '242places';
+import { poiPage } from '../routes/pois.ts';
+import { publishedPois, getResource, queryRelated, queryResources, discoverPlaces, placeAncestors, placeSummary, type GeographicCatalog, type ResourceName } from '242places';
 import { resourcePaths } from '../schemas/resources.ts';
 import { meta } from '../routes/resources.ts';
 import { coverageResponse, datasetResponse } from '../routes/reference.ts';
@@ -14,7 +15,8 @@ export interface ReferenceOperation {
 }
 
 const singular: Record<string, [string, string]> = {
-  discovery: ['un lieu', 'a place'],
+  pois: ['un lieu','a point of interest'], 'poi-categories': ['une catégorie','a category'],
+  discovery: ['une localité', 'a locality'],
   countries: ['un pays', 'a country'], departments: ['un département', 'a department'],
   communes: ['une commune', 'a commune'], districts: ['un district', 'a district'],
   arrondissements: ['un arrondissement', 'an arrondissement'],
@@ -57,6 +59,12 @@ const resourceForPath = (path: string) => Object.entries(resourcePaths).find(([,
 
 /** Examples use the same queries/response builders as HTTP routes, never invented records. */
 function operationExample(catalog: GeographicCatalog, operation: ReferenceOperation): { response: unknown; id?: string | undefined } {
+  if (operation.group === 'poi-categories') return { response: {data:publishedPois(catalog).categories, meta:meta(catalog)} };
+  if (operation.group === 'pois') {
+    if (operation.slug === 'list') return {response:poiPage(catalog)};
+    const data = poiPage(catalog,{limit:1}).data[0];
+    return data ? {id:data.id,response:{data,meta:meta(catalog)}} : {response:undefined};
+  }
   if (operation.path === '/v1/congo') return { response: { data: catalog.resources.countries[0], meta: meta(catalog) } };
   if (operation.group === 'discovery') {
     if (operation.slug === 'get') { const id = catalog.resources.communes.find(row => row.name === 'Brazzaville')!.id; return { id, response: { data: { ...placeSummary(catalog,id), ancestors: placeAncestors(catalog,id) }, meta: meta(catalog) } }; }

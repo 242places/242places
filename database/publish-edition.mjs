@@ -96,6 +96,65 @@ export function applyPhotoWithdrawals(edition, withdrawals, photos) {
   }
 }
 
+async function attachPublicPois(client, edition) {
+  const parents = new Set(edition.entities.map(entity => entity.id));
+  const {rows} = await client.query(`
+    SELECT p.id,p.name,p.administrative_id AS "administrativeId",p.primary_category_code AS category,
+      p.revision,array_agg(DISTINCT e.public_credit ORDER BY e.public_credit) AS credits
+    FROM editorial.point_of_interest p
+    JOIN editorial.poi_revision r ON r.poi_id=p.id AND r.revision=p.revision
+    JOIN editorial.contribution c ON c.id=r.contribution_id AND c.status IN ('approved','published')
+    JOIN editorial.poi_evidence e ON e.poi_id=p.id AND e.revision=p.revision
+    WHERE p.status='approved' AND p.withdrawn_at IS NULL
+      AND c.proposal->>'title'=p.name AND c.proposal->>'category'=p.primary_category_code
+      AND c.proposal->>'parentId'=p.administrative_id::text
+      AND e.fact IN ('name','administrative_id','category')
+    GROUP BY p.id
+    HAVING count(DISTINCT e.fact)=3 AND bool_and(e.reuse_decision='approved')
+    ORDER BY p.id`);
+  edition.pois = rows.filter(row => parents.has(row.administrativeId));
+  // Secondary codes are part of the approved category set. Address has separate reuse clearance.
+  const {rows: details} = await client.query(`
+    SELECT p.id,p.address,c.proposal->>'address' AS submitted,
+      c.proposal->'secondaryCategories' AS categories,
+      ARRAY(SELECT category_code FROM editorial.poi_secondary_category WHERE poi_id=p.id ORDER BY category_code) AS codes,
+      (SELECT array_agg(public_credit) FROM editorial.poi_evidence
+       WHERE poi_id=p.id AND revision=p.revision AND fact='address' HAVING bool_and(reuse_decision='approved')) AS credits
+    FROM editorial.point_of_interest p JOIN editorial.poi_revision r ON r.poi_id=p.id AND r.revision=p.revision
+    JOIN editorial.contribution c ON c.id=r.contribution_id
+    WHERE p.address IS NOT NULL OR c.proposal ? 'secondaryCategories'`);
+  const visible = new Map(edition.pois.map(row => [row.id,row]));
+  for (const row of details) {
+    const poi = visible.get(row.id);
+    if (!poi) continue;
+    if (row.address && row.address === row.submitted && row.credits?.length) {
+      poi.address = row.address;
+      poi.credits = [...new Set([...poi.credits,...row.credits])].sort();
+    }
+    if (row.codes.length && row.codes.length === row.categories?.length && row.codes.every(code => row.categories.includes(code)))
+      poi.secondaryCategories = row.codes;
+  }
+  edition.poiCategories = (await client.query(
+    'SELECT code,label_fr AS fr,label_en AS en FROM editorial.poi_category ORDER BY code')).rows;
+  edition.coverage.poiCount = edition.pois.length;
+  const {rows: cleared} = await client.query(`SELECT e.poi_id, e.source_ref, e.public_credit
+    FROM editorial.poi_evidence e JOIN editorial.point_of_interest p
+      ON p.id=e.poi_id AND p.revision=e.revision
+    WHERE e.fact='position' AND e.reuse_decision='approved'`);
+  if (!cleared.length) return;
+  const {rows: observations} = await client.query(`SELECT id,poi_id,role,
+      ST_X(point) AS longitude,ST_Y(point) AS latitude
+    FROM editorial.geographic_observation WHERE is_current AND point IS NOT NULL
+    ORDER BY role='entrance' DESC, id`);
+  const credits = new Map(cleared.map(e => [e.poi_id + '/' + e.source_ref, e.public_credit]));
+  const indexed = new Map(edition.pois.map(p => [p.id, p]));
+  for (const {id,poi_id,role,longitude,latitude} of observations) {
+    const poi = indexed.get(poi_id);
+    const credit = credits.get(poi_id + '/' + id);
+    if (poi && !poi.position && credit) poi.position = {longitude,latitude,role,credit};
+  }
+}
+
 async function projection(client, id) {
   const read = async name => JSON.parse(await readFile(new URL(`../reference/${name}`, import.meta.url), 'utf8'));
   const [raw, registry] = await Promise.all([read('congo.json'), read('identities.json')]);
@@ -111,10 +170,24 @@ async function projection(client, id) {
     FROM editorial.administrative_unit unit LEFT JOIN editorial.administrative_evidence proof
       ON proof.unit_id=unit.id AND proof.dataset_version=$1
     GROUP BY unit.id`, [baseline]);
-  if (rows.length !== reference.entities.length) throw new Error('The reviewed baseline has missing or unapproved rows');
+  // Staff approvals update the catalogue. Only a reviewed baseline can release
+  // new localities or names. Unexpected changes must still fail projection.
+  const {rows: changes} = await client.query(`SELECT id, proposal->>'type' AS kind,
+    proposal->>'placeId' AS target, proposal->>'title' AS title FROM editorial.contribution
+    WHERE staff_author_id IS NOT NULL AND status IN ('approved','published')
+      AND proposal->>'type' IN ('new-place','correction')`);
+  const created = new Set(changes.filter(change => change.kind === 'new-place').map(change => change.id));
+  const renamed = new Set(changes.filter(change => change.kind === 'correction')
+    .map(change => change.target + ':' + change.title));
+  const names = new Map(reference.entities.map(entity => [entity.id, entity.name]));
+  const reviewedRows = rows.filter(row => names.has(row.id) || !created.has(row.id))
+    .map(row => names.has(row.id) && renamed.has(row.id + ':' + row.name)
+      ? { ...row, name: names.get(row.id) } : row);
+  if (reviewedRows.length !== reference.entities.length) throw new Error('The reviewed baseline has missing or unapproved rows');
   const {rows: sources} = await client.query(
     'SELECT id, detail FROM editorial.reference_source WHERE dataset_version=$1', [baseline]);
-  const edition = approvedProjection(id, reference, rows, sources);
+  const edition = approvedProjection(id, reference, reviewedRows, sources);
+  await attachPublicPois(client, edition);
   const {rows: withdrawals} = await client.query(`SELECT proposal->>'placeId' AS "placeId",
     proposal->'removedPhotoIds' AS "removedPhotoIds" FROM editorial.contribution
     WHERE staff_author_id IS NOT NULL AND status IN ('approved','published') AND proposal->>'type' = 'correction'

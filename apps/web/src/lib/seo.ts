@@ -53,11 +53,12 @@ export function pageMetadata(
     },
   };
 }
-export function placeSitemap(ids: readonly string[]): MetadataRoute.Sitemap {
+export function placeSitemap(ids: readonly string[], pointIds: readonly string[] = []): MetadataRoute.Sitemap {
   const paths = [
     "",
     "/congo",
     "/project",
+    ...[...new Set(pointIds)].map((id) => "/pois/" + encodeURIComponent(id)),
     ...[...new Set(ids)].map((id) => "/places/" + encodeURIComponent(id)),
   ];
   return paths.flatMap((path) =>

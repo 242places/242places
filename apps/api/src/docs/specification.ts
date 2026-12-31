@@ -44,18 +44,30 @@ export function chapterSpecification(document: unknown, locale: Locale, slug: st
         : `${detail ? 'Get one resource from' : 'List'} ${name}${relationship ? ' by parent' : ''}`;
     }
     const geographicDescription = locale === 'fr'
-      ? (relationship ? 'Retourne les descendants documentés du parent, sans modifier leur rattachement réel.' : 'Retourne les lieux connus du référentiel. Les identifiants UUID restent stables entre l’API et les exports.')
-      : (relationship ? 'Returns documented descendants while preserving their actual direct parents.' : 'Returns known places in the reference. UUIDs remain stable across API responses and exports.');
-    operation.description = slug === 'health'
+      ? (relationship ? 'Retourne les descendants documentés du parent, sans modifier leur rattachement réel.' : 'Retourne les localités connues du référentiel. Les identifiants UUID restent stables entre l’API et les exports.')
+      : (relationship ? 'Returns documented descendants while preserving their actual direct parents.' : 'Returns known localities in the reference. UUIDs remain stable across API responses and exports.');
+    operation.description = slug === 'pois'
+      ? (locale === 'fr' ? 'Lieu publié, catégorie et localité de rattachement.' : 'Published point of interest, category and parent locality.')
+      : slug === 'health'
       ? (locale === 'fr' ? 'Indique si le processus répond ou si le service est prêt à recevoir les requêtes.' : 'Reports whether the process is alive or the service is ready to receive requests.')
       : slug === 'reference'
         ? (locale === 'fr' ? 'Décrit la version des données, leurs sources et leur couverture partielle. Les nombres indiquent les enregistrements connus.' : 'Describes the dataset version, sources and partial coverage. Counts indicate known records.')
         : geographicDescription;
     for (const parameter of operation.parameters ?? []) {
-      parameter.description = parameter.name === 'q' ? (locale === 'fr' ? 'Partie du nom, sans distinction de casse ni d’accents.' : 'Name substring, ignoring case and accents.')
+      const labels: Record<string, [string,string]> = {
+        administrativeId: ['UUID de la localité obtenu via /v1/search.', 'Locality UUID from /v1/search.'],
+        scope: ['descendants inclut les subdivisions. direct cible uniquement la localité.', 'descendants includes subdivisions. direct targets only the locality.'],
+        category: ['Code de catégorie principale ou secondaire.', 'Primary or secondary category code.'],
+        resource: ['Type de localité.', 'Locality type.'],
+        parent: ['UUID de la localité parente.', 'Parent locality UUID.'],
+        direct: ['Limiter aux localités directement rattachées.', 'Only include direct child localities.'],
+        id: slug === 'pois' ? ['UUID du lieu.', 'Point of interest UUID.'] : ['UUID de la localité.', 'Locality UUID.'],
+      };
+      if (slug === 'pois') labels.q = ['Nom ou catégorie en français ou en anglais, sans distinction de casse ni d’accents.', 'Name or category in French or English, ignoring case and accents.'];
+      parameter.description = labels[parameter.name]?.[locale === 'fr' ? 0 : 1] ?? (parameter.name === 'q' ? (locale === 'fr' ? 'Partie du nom, sans distinction de casse ni d’accents.' : 'Name substring, ignoring case and accents.')
         : parameter.name === 'limit' ? (locale === 'fr' ? 'Taille de la page : 50 par défaut, 100 au maximum.' : 'Page size: 50 by default, up to 100.')
         : parameter.name === 'offset' ? (locale === 'fr' ? 'Nombre de résultats à ignorer, à partir de zéro.' : 'Number of results to skip, starting at zero.')
-        : (locale === 'fr' ? 'UUID du lieu ou du parent direct documenté.' : 'UUID of the place or its documented direct parent.');
+        : (locale === 'fr' ? 'UUID de la localité ou de son parent direct.' : 'UUID of the locality or its direct parent.'));
     }
     for (const [code, response] of Object.entries(operation.responses ?? {})) {
       const descriptions: Record<string, [string, string]> = {
