@@ -50,6 +50,7 @@ const editionToken = process.env.PUBLISHED_DATABASE_URL ? randomBytes(32).toStri
 launch(["apps/api/dist/server.js"], { API_HOST: "127.0.0.1", PORT: apiPort, PUBLISHED_EDITION_INTERNAL_TOKEN: editionToken });
 launch(
   [
+    ...(process.env.NEXT_STANDALONE === "1" ? ["apps/web/server.js"] : [
     require.resolve("next/dist/bin/next"),
     "start",
     "apps/web",
@@ -57,8 +58,10 @@ launch(
     "0.0.0.0",
     "--port",
     port,
+    ]),
   ],
     {
+    HOSTNAME: "0.0.0.0", PORT: port,
     API_INTERNAL_ORIGIN: "http://127.0.0.1:" + apiPort,
     PUBLISHED_EDITION_READS: process.env.PUBLISHED_DATABASE_URL ? "1" : "0",
     PUBLISHED_EDITION_INTERNAL_TOKEN: editionToken,
