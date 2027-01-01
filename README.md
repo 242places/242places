@@ -2,7 +2,7 @@
 
 [Français](README.fr.md) · [Getting started](docs/getting-started.md) · [Formats](docs/formats.md) · [HTTP API](docs/api.md) · [Contributing](CONTRIBUTING.md)
 
-Get Republic of the Congo (CG/COG) geographic data as readable lists or application resources. Choose Excel category tabs, CSV files with place names, separate JSON collections, or database exports with stable UUIDs and configurable business tables. Generated files need no permanent project dependency.
+Get Republic of the Congo (CG/COG) geographic data as readable lists or application resources. Choose Excel category tabs, CSV files with locality names, separate JSON collections, or database exports with stable UUIDs and configurable business tables. Generated files need no permanent project dependency.
 
 Version **1.2.1** provides the Congo resource exports. Use `npx 242places@1.2.1` to select this version explicitly. Earlier releases were published under the georeference package name.
 
@@ -34,6 +34,8 @@ A CSV contains one table, not tabs. Choose XLSX for a multi-sheet workbook. CSV/
 ## A dated, partial Congo reference
 
 The enriched reference contains **4,353 records**: 1 country, 15 departments, 16 communes, 23 arrondissements, 92 districts, 47 urban communities, 92 rural communities, 782 neighborhoods and 3,285 villages. Existing UUIDs are retained. The maintainer-supplied administrative cascade was received on November 14, 2026; its observation dates are unknown. Coverage remains partial and geometry is not invented.
+
+The [website](docs/website.md) and [API](docs/api.md) distinguish **localities** (communes, neighborhoods, villages) from **places** (markets, hotels and other points of interest). Find a locality at `/v1/search`, then pass its UUID to `/v1/pois?administrativeId={id}` to list published places in that area.
 
 Same-name communes/departments have distinct UUIDs. A neighborhood's documented parent can be a commune, arrondissement or urban community. Empty results mean missing observations, not proof that no places exist. See [the reference and sources](docs/congo-reference.md).
 

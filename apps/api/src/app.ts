@@ -9,6 +9,7 @@ import { registerSecurity } from './plugins/security.ts';
 import { registerCache } from './http/cache.ts';
 import { registerAdministrationRoutes } from './routes/administration.ts';
 import { registerHealthRoutes } from './routes/health.ts';
+import { registerPois } from './routes/pois.ts';
 import { registerPlacesRoutes } from './routes/places.ts';
 import { registerReferenceRoutes } from './routes/reference.ts';
 import { registerRepository, type RepositoryFetch } from './docs/repository.ts';
@@ -50,6 +51,7 @@ export async function buildApp(options: AppOptions = {}) {
   registerHealthRoutes(app);
   registerAdministrationRoutes(app, catalog);
   registerPlacesRoutes(app, catalog);
+  registerPois(app, catalog);
   registerReferenceRoutes(app, catalog);
   registerDiscoveryRoutes(app, catalog);
   registerRepository(app, options.repositoryFetch);

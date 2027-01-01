@@ -24,7 +24,7 @@
 }
 .search-capsule {
   position: relative;
-  background: var(--background);
+  background: var(--surface);
   border-radius: 100px;
   box-shadow:
     0 8px 28px #0000000c,

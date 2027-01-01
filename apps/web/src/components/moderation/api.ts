@@ -1,8 +1,8 @@
 import type { PhotoThumbnail } from "@/lib/place-photo";
 
-export type ProposalStatus = "pending" | "changes-requested" | "rejected" | "approved" | "published";
+export type ProposalStatus = "pending" | "changes-requested" | "rejected" | "superseded" | "approved" | "published";
 export type QueueFilter = ProposalStatus | "all" | "resolved";
-export type ProposalType = "correction" | "new-place" | "observation" | "duplicate" | "photos";
+export type ProposalType = "correction" | "new-place" | "new-poi" | "edit-poi" | "withdraw-poi" | "observation" | "duplicate" | "photos";
 export type DecisionAction = "request-changes" | "reject" | "approve";
 
 export type Session = {
@@ -22,6 +22,7 @@ export type ProposalSummary = {
 
 export type Proposal = ProposalSummary & {
   revision: number;
+  ownSubmission?: boolean;
   description: string;
   source: string;
   photos?: ReadonlyArray<{ slot: number; removed: boolean }>;
@@ -29,11 +30,17 @@ export type Proposal = ProposalSummary & {
   removedPhotos?: readonly PhotoThumbnail[];
   sourceLicense?: string | null;
   parentLabel?: string | null;
+  category?: string;
+  poiId?: string;
+  baseRevision?: number;
   placeKind?: string;
   comparison: ReadonlyArray<{ label: string; current?: string | null; proposed?: string | null }>;
   history: ReadonlyArray<{ decision: DecisionAction; reason: string; createdAt: string }>;
   duplicates?: ReadonlyArray<{ id: string; label: string }>;
-  location?: { latitude: number; longitude: number };
+  observationDate?:string;
+  address?:string;
+  secondaryCategories?:string[];
+  location?: { latitude: number; longitude: number; role?:"entrance"|"centre" };
 };
 
 export type Decision = {
@@ -45,9 +52,11 @@ export type Decision = {
 
 export class ModerationError extends Error {
   readonly status: number;
-  constructor(status: number) {
+  readonly code: string | undefined;
+  constructor(status: number, code?: string) {
     super("Moderation request failed");
     this.status = status;
+    this.code = code;
   }
 }
 
@@ -64,7 +73,10 @@ export function safeSourceUrl(source: string): string | undefined {
 
 export async function request(path: string, options?: RequestInit): Promise<Response> {
   const response = await fetch(path, { credentials: "same-origin", cache: "no-store", ...options });
-  if (!response.ok) throw new ModerationError(response.status);
+  if (!response.ok) {
+    const body = response.status === 409 ? await response.json().catch(()=>null) : null;
+    throw new ModerationError(response.status,body?.error?.code);
+  }
   return response;
 }
 

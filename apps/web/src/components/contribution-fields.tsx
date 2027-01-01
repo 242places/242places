@@ -2,6 +2,9 @@ import { contributionLimits, type ContributionDraft, type ContributionPlace, typ
 import { contributionTypeLabel, contributionTypes } from "@/lib/contribution-copy";
 import { text, type Locale } from "@/lib/i18n";
 import Link from "next/link";
+import { pointFields } from "@/lib/poi-details";
+import { PoiFields } from "./poi-details";
+import { PoiCategory, type useCategories } from "./poi-category";
 import { Checkbox } from "./ui/checkbox";
 import { ContributionDate } from "./contribution-date";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
@@ -13,9 +16,10 @@ export type EditableContribution = Omit<ContributionDraft, "place">;
 const proposalId = "contribution";
 
 export function ContributionFields({
-  locale, draft, update, query, placeLabel, titleLabel, onPlaceQuery, onPlaceSelect,
+  locale, categories, draft, update, query, placeLabel, titleLabel, onPlaceQuery, onPlaceSelect,
 }: {
   locale: Locale;
+  categories: ReturnType<typeof useCategories>;
   draft: EditableContribution;
   update: <Field extends keyof EditableContribution>(field: Field, value: EditableContribution[Field]) => void;
   query: string;
@@ -60,6 +64,14 @@ export function ContributionFields({
           onChange={(event) => update("title", event.target.value)}
         />
       </div>
+      {draft.type === "new-poi" && <>
+        <PoiCategory locale={locale} categories={categories} value={draft.category ?? ""} change={value=>{
+          update("category", value);
+          if (draft.details) update("details",{...draft.details,secondaryCategories:draft.details.secondaryCategories.filter(code=>code!==value)});
+        }}/>
+        <PoiFields locale={locale} fields={draft.details ?? pointFields()} change={value=>update("details",value)}
+          category={draft.category} categories={categories}/>
+      </>}
       <div className="contribution-field">
         <label htmlFor={`${proposalId}-source`}>Source</label>
         <Input
