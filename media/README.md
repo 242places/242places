@@ -6,6 +6,8 @@
 
 The initial batch contains three previously published city photographs and eight new **pending** candidates for Bacongo, Talangaï and Poto-Poto. It is partial photographic coverage, not a photograph for every catalog entry. Files that depict unrelated people, phone screens or redundant views were excluded during curation.
 
+A second batch adds sixteen **pending** Wikimedia Commons candidates for communes, urban communities, arrondissements, districts and neighborhoods without a photograph: Djambala, Kinkala, Kintélé, Madingou, Ouesso, Owando, Mbamou Island, Loango, Loukoléla, Makoua, Mindouli, Mfilou, Ngoyo, Djéno, Marché Total and Stade municipal. Each photograph is attached to one record only, without `relatedPlaceIds`: a district sharing a town's name does not inherit its photograph before review. Two images were excluded: a general view of Brazzaville proposed for Makélékélé and a private residence in Oyo. Historical engravings and photographs (Loango, Mindouli) carry their date in the caption.
+
 ## Review
 
 Normal servers show only `reviewStatus: "approved"`. To review candidates locally, set `PLACE_PHOTO_REVIEW=1` **before starting the server**. Do not enable this setting on production. The review site uses actual candidate photos; there is no demonstration badge and no generated photo pretending to document a place.
