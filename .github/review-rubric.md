@@ -59,5 +59,6 @@ Answer with one JSON object and nothing else:
 
 - `criteria` lists every criterion id it was given, once each, in any order.
 - `kind` is `contradiction`, `scope` or `code-shape`. At most 20 findings.
+- Each criterion and each finding cites at most 5 evidence items.
 - `summary` is at most 600 characters, `reason` and `message` at most 500.
 - No other field is allowed. A report that does not match this shape is discarded and nothing is posted.
